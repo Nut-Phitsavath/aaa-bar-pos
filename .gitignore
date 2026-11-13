@@ -59,4 +59,5 @@ current_main_pos.tsx
 
 
 # upload pic
-/public/uploads.superpowers/
+/public/uploads
+.superpowers/

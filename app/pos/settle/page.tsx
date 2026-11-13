@@ -12,7 +12,7 @@ import { ReceiptDialog } from "@/components/receipt-dialog"
 import { QRCodeSVG } from "qrcode.react"
 import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban } from "lucide-react"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
-import { billQrChoices } from "@/lib/bank-qr"
+import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { formatTHB } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount } from "@/lib/payments"
@@ -78,10 +78,8 @@ function SettleScreen() {
     // customer scans it, and only written as a tender once staff confirm.
     const [transferAmount, setTransferAmount] = useState<number | null>(null)
     const [transferQrUrl, setTransferQrUrl] = useState<string | null>(null)
-    const [onepayReady, setOnepayReady] = useState(false)
-    const [qrDefault, setQrDefault] = useState<string | null>(null)
-    const [bankLabel, setBankLabel] = useState("")
     const [pickingQr, setPickingQr] = useState(false)
+    const qr = useBillQrChoices()
     const [receiptSrc, setReceiptSrc] = useState<string | null>(null)
     // A settled bill returns to the floor plan - but only once the slip has
     // been dealt with. Navigating straight away would unmount the dialog under
@@ -194,16 +192,8 @@ function SettleScreen() {
     useEffect(() => {
         fetch("/api/settings")
             .then((r) => (r.ok ? r.json() : {}))
-            .then((s: any) => {
-                setTransferQrUrl(s?.transfer_qr_url ?? null)
-                setQrDefault(s?.bill_qr_mode ?? null)
-                setBankLabel(s?.transfer_bank_label ?? "")
-            })
+            .then((s: any) => setTransferQrUrl(s?.transfer_qr_url ?? null))
             .catch(() => setTransferQrUrl(null))
-        fetch("/api/payments/onepay/configured")
-            .then((r) => (r.ok ? r.json() : {}))
-            .then((d: any) => setOnepayReady(Boolean(d?.configured)))
-            .catch(() => setOnepayReady(false))
     }, [])
 
     // BCEL has no callback into this app; the till asks until the bank says yes.
@@ -386,22 +376,21 @@ function SettleScreen() {
 
     // The bill usually goes to the table before anyone pays, so the QR on it is
     // chosen here. Only asked when there really are two to choose from.
-    const qrChoices = billQrChoices({ onepayReady, hasBankQr: Boolean(transferQrUrl) })
-    const printBill = async (qr?: "ONEPAY" | "BANK") => {
+    const printBill = async (pick?: BillQrPick) => {
         // Always asked while anything can be printed: staff learn the choice
         // now, and OnePay simply lights up once BCEL is live.
-        if (!qr && qrChoices.length > 0) { setPickingQr(true); return }
+        if (!pick && qr.shouldAsk) { setPickingQr(true); return }
         setPickingQr(false)
         setBusy(true)
         try {
             const res = await fetch(`/api/table-sessions/${bill.id}/print`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(qr ? { qr } : {}),
+                body: JSON.stringify(pick ? { qr: pick } : {}),
             })
             const data = await res.json().catch(() => ({}))
             if (data.qrError) toast.error(data.qrError)
-            setReceiptSrc(`/receipt?session=${bill.id}${qr ? `&qr=${qr}` : ""}`)
+            setReceiptSrc(`/receipt?session=${bill.id}${pick ? `&qr=${pick}` : ""}`)
             await load()
         } finally { setBusy(false) }
     }
@@ -787,36 +776,15 @@ function SettleScreen() {
             {/* The shop's own QR. Unlike BCEL there is nothing to poll, so the
                 staff member is the confirmation - which is why the amount is
                 the loudest thing here: it is what they are agreeing arrived. */}
-            <Dialog open={pickingQr} onOpenChange={setPickingQr}>
-                <DialogContent className="max-w-sm">
-                    <DialogHeader><DialogTitle>{t.bill_qr_pick}</DialogTitle></DialogHeader>
-                    <div className="grid gap-2">
-                        {(["ONEPAY", "BANK"] as const).map((q) => {
-                            const ready = qrChoices.includes(q)
-                            // Settings' choice is the usual one, so it is the one already lit.
-                            const lit = ready && (qrChoices.includes(qrDefault as "ONEPAY" | "BANK") ? qrDefault === q : qrChoices[0] === q)
-                            return (
-                            <button
-                                key={q}
-                                onClick={() => printBill(q)}
-                                disabled={busy || !ready}
-                                className={`w-full min-h-16 px-4 py-3 rounded-xl border-2 text-start transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${lit
-                                    ? "border-amber-500 bg-amber-50" : "border-slate-200 hover:bg-slate-50"}`}
-                            >
-                                <span className="block text-base font-black text-slate-900">
-                                    {q === "ONEPAY" ? "BCEL OnePay" : t.bill_qr_bank}
-                                </span>
-                                <span className="block text-sm text-slate-600 leading-[1.7]">
-                                    {!ready
-                                        ? (q === "ONEPAY" ? t.bill_qr_onepay_not_set_up : t.bill_qr_needs_upload)
-                                        : q === "ONEPAY" ? t.onepay_pick_desc : bankLabel || t.bank_account_missing}
-                                </span>
-                            </button>
-                            )
-                        })}
-                    </div>
-                </DialogContent>
-            </Dialog>
+            <BillQrPicker
+                open={pickingQr}
+                onOpenChange={setPickingQr}
+                onPick={(pick) => printBill(pick)}
+                choices={qr.choices}
+                defaultPick={qr.defaultPick}
+                bankLabel={qr.bankLabel}
+                busy={busy}
+            />
 
             <VoidDialog target={voiding} onClose={() => setVoiding(null)} onVoided={load} />
 

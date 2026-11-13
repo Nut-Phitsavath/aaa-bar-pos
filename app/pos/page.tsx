@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, memo, Suspense } fro
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import { TicketPanel, type TicketBill } from "@/components/pos/ticket-panel"
+import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { cartKey, COUNTER_CART_KEY } from "@/lib/cart-storage"
 import { SessionBanner, type Waiter } from "@/components/session-banner"
@@ -219,21 +220,30 @@ function POSPageInner() {
   }, [sessionIdParam])
 
   /** Print the bill with a QR for the balance, from the ticket screen. */
-  const printBill = useCallback(async () => {
+  // The same question as the Pay screen's Print bill (components/pos/bill-qr-picker).
+  const billQr = useBillQrChoices()
+  const [pickingQr, setPickingQr] = useState(false)
+  const printBill = useCallback(async (pick?: BillQrPick) => {
     if (!sessionIdParam) return
+    if (!pick && billQr.shouldAsk) { setPickingQr(true); return }
+    setPickingQr(false)
     setIsProcessing(true)
     try {
-      const res = await fetch(`/api/table-sessions/${sessionIdParam}/print`, { method: "POST" })
+      const res = await fetch(`/api/table-sessions/${sessionIdParam}/print`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pick ? { qr: pick } : {}),
+      })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { toast.error(data.error || "Failed"); return }
       // A dead line only costs the QR; the bill still prints and cash still works.
       if (data.qrError) toast.error(data.qrError)
-      setReceiptSrc(`/receipt?session=${sessionIdParam}`)
+      setReceiptSrc(`/receipt?session=${sessionIdParam}${pick ? `&qr=${pick}` : ""}`)
       await loadSession()
     } finally {
       setIsProcessing(false)
     }
-  }, [sessionIdParam, loadSession])
+  }, [sessionIdParam, loadSession, billQr.shouldAsk])
 
   const changeWaiter = useCallback((id: string) => {
     setWaiterId(id)
@@ -1491,7 +1501,7 @@ function POSPageInner() {
           }
           onRemove={(lineId) => setCart((prev) => prev.filter((i) => i.id !== lineId))}
           onSend={sendToTable}
-          onPrint={printBill}
+          onPrint={() => printBill()}
           onVoided={loadSession}
           busy={isProcessing}
         />
@@ -2450,6 +2460,15 @@ function POSPageInner() {
           />
         )}
 
+        <BillQrPicker
+          open={pickingQr}
+          onOpenChange={setPickingQr}
+          onPick={(pick) => printBill(pick)}
+          choices={billQr.choices}
+          defaultPick={billQr.defaultPick}
+          bankLabel={billQr.bankLabel}
+          busy={isProcessing}
+        />
         <ReceiptDialog src={receiptSrc} onClose={() => setReceiptSrc(null)} />
       </div>
       </div>
