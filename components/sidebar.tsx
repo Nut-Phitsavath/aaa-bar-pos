@@ -98,6 +98,20 @@ export function Sidebar() {
             : document.documentElement.requestFullscreen()
         done.catch(() => { })
     }
+    // A window control, so it sits with the collapse arrow, not in the nav.
+    const fullscreenLabel = isFullscreen ? t.exit_full_screen : t.full_screen
+    const fullscreenButton = (
+        <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
+            title={fullscreenLabel}
+            aria-label={fullscreenLabel}
+            className="h-11 w-11 text-stone-400 hover:bg-stone-700 hover:text-amber-300"
+        >
+            {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+        </Button>
+    )
 
     const currentCash = (startCash || 0) + (cashPayments || 0)
 
@@ -172,20 +186,24 @@ export function Sidebar() {
                     </div>
 
                     {!isCollapsed && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => { e.stopPropagation(); toggleSidebar(); }}
-                            className="h-11 w-11 text-stone-400 hover:bg-stone-700 hover:text-amber-300"
-                        >
-                            <ChevronLeft className="w-5 h-5" />
-                        </Button>
+                        <div className="flex items-center shrink-0">
+                            {fullscreenButton}
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => { e.stopPropagation(); toggleSidebar(); }}
+                                className="h-11 w-11 text-stone-400 hover:bg-stone-700 hover:text-amber-300"
+                            >
+                                <ChevronLeft className="w-5 h-5" />
+                            </Button>
+                        </div>
                     )}
                 </div>
 
                 {/* Mini Toggle for collapsed mode */}
                 {isCollapsed && (
-                    <div className="flex justify-center py-2 border-b border-stone-700">
+                    <div className="flex flex-col items-center gap-1 py-2 border-b border-stone-700">
+                        {fullscreenButton}
                         <Button
                             variant="ghost"
                             size="icon"
@@ -316,18 +334,6 @@ export function Sidebar() {
                             </Link>
                         )
                     })}
-
-                    <button
-                        onClick={toggleFullscreen}
-                        title={isCollapsed ? (isFullscreen ? t.exit_full_screen : t.full_screen) : ""}
-                        className={cn(
-                            "w-full flex items-center gap-4 rounded-xl text-stone-300 hover:bg-stone-700 hover:text-stone-50 transition-all font-semibold",
-                            isCollapsed ? "justify-center h-12" : "px-4 h-14"
-                        )}
-                    >
-                        {isFullscreen ? <Minimize className="w-6 h-6 shrink-0" /> : <Maximize className="w-6 h-6 shrink-0" />}
-                        {!isCollapsed && <span className="text-[15px] whitespace-nowrap">{isFullscreen ? t.exit_full_screen : t.full_screen}</span>}
-                    </button>
 
                     <button
                         onClick={handleLogout}
