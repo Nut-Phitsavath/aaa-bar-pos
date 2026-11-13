@@ -668,14 +668,19 @@ export default function ReportsPage() {
                 <CardContent className="h-[350px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
+                      {/* Named in the bar's words (Tables / Counter), in the UI
+                          language. Amounts sit in the legend: labels outside
+                          the ring were cut off at the card edge. */}
                       <Pie
-                        data={data?.serviceStats || []}
+                        data={(data?.serviceStats || []).map((s: any) => ({
+                          ...s,
+                          name: `${s.name === 'Tables' ? t.tables : t.walk_in} · ${formatTHB(s.revenue)}`,
+                        }))}
                         dataKey="revenue"
                         nameKey="name"
                         innerRadius={60}
                         outerRadius={100}
                         paddingAngle={5}
-                        label={(e) => `${e.name}: ${formatTHB(e.revenue)}`}
                       >
                         {(data?.serviceStats || []).map((entry: any, index: number) => (
                           <Cell key={`cell-${index}`} fill={index === 0 ? '#d39d40' : '#2563eb'} />

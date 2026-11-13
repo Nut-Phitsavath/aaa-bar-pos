@@ -6,6 +6,7 @@ import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { DEFAULT_RATE_LAK } from '@/lib/currency'
+import { closeOutTable } from '@/lib/close-out'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,6 +111,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     payLaterApprovedById: approval.manager.id
                 }
             })
+
+            // Same as a paid bill: the guests left, so the table needs clearing.
+            await closeOutTable(tx, id, session.tableId)
         })
 
         return NextResponse.json({

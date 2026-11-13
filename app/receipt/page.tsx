@@ -182,6 +182,7 @@ function ReceiptContent() {
                     total: bill.total,
                     paid,
                     balance: bill.balance,
+                    tabCustomer: bill.status === "CLOSED" && bill.balance > 0 ? (bill.customer?.name ?? null) : null,
                     tenders: tendersOf(bill.payments ?? []),
                     cashReceived: cash?.received ?? null,
                     change: cash?.change ?? null,

@@ -56,6 +56,8 @@ export type ReceiptData = {
     /** Table bills only: settled so far, and what is still owed. */
     paid?: number
     balance?: number
+    /** Set when the bill was closed onto this customer's tab (pay later). */
+    tabCustomer?: string | null
     /** How it was paid, one line per method. Confirmed money only. */
     tenders?: Tender[]
 
@@ -299,12 +301,28 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                                 </div>
                             </>
                         )}
-                        {data.balance != null && (
+                        {data.balance != null && !data.tabCustomer && (
                             <div className="flex justify-between gap-4 font-black text-lg">
                                 <span>{t.balance_due}</span>
                                 <span>{formatTHB(data.balance)}</span>
                             </div>
                         )}
+                    </div>
+                )}
+
+                {/* Pay later: the bill closed with money still owed, on a named
+                    customer's tab. Without this the slip read as a bill nobody
+                    paid and nobody owes. */}
+                {data.tabCustomer && (data.balance ?? 0) > 0 && (
+                    <div className="mt-5 pt-3 border-t border-dashed border-slate-300 space-y-1">
+                        <div className="flex justify-between gap-4 text-sm font-bold">
+                            <span>{t.status_tab}</span>
+                            <span className="min-w-0 truncate">{data.tabCustomer}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 font-black text-lg">
+                            <span>{t.balance_due}</span>
+                            <span className="shrink-0 whitespace-nowrap">{formatTHB(data.balance!)}</span>
+                        </div>
                     </div>
                 )}
 

@@ -20,6 +20,7 @@ import { canManageTables } from "@/lib/roles"
 import { notify } from "@/components/ui/sonner"
 import { useConfirm } from "@/components/confirm-provider"
 import { isCounter } from "@/lib/counter"
+import { nextSlots, nudge } from "@/lib/reserve-time"
 import { billLabel, orderBills } from "@/lib/table-ops"
 
 type TableBill = {
@@ -853,44 +854,95 @@ export default function TablesPage() {
             </div>
           )}
 
-          <div className="space-y-3">
-            {/* Only tables nobody is sitting at. Booking an occupied table is a
-                different promise - "when they leave" - and this does not make
-                that promise. */}
-            <select
-              value={reserveTable}
-              onChange={(e) => setReserveTable(e.target.value)}
-              className="w-full h-11 rounded-xl border-2 border-slate-300 px-3 font-bold text-slate-800 bg-white"
-            >
-              <option value="">{t.tables}…</option>
-              {floor.filter((x) => x.sessions.length === 0).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name} · {areaLabel(x.area)}
-                  {x.minSpend ? ` · ${formatTHB(x.minSpend)}` : ""}
-                </option>
-              ))}
-            </select>
-            <Input
-              className="h-11"
-              placeholder={t.reserve_for}
-              value={reserveName}
-              onChange={(e) => setReserveName(e.target.value)}
-              maxLength={80}
-            />
-            {/* A native time input: staff already know it, it validates itself,
-                and it is one tap on a tablet keyboard. */}
-            <Input
-              className="h-11"
-              type="time"
-              value={reserveTime}
-              onChange={(e) => setReserveTime(e.target.value)}
-            />
+          {/* Built for a finger: tables and times are taps, the same chips as
+              the server picker; only the name needs typing. */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-slate-700 leading-[1.7]">{t.reserve_pick_table}</p>
+              {/* Only tables nobody is sitting at and nobody has booked. Booking an
+                  occupied table is a different promise - "when they leave". */}
+              <div className="grid grid-cols-4 gap-2 max-h-64 overflow-y-auto no-scrollbar">
+                {floor.filter((x) => x.sessions.length === 0 && !states.get(x.id)?.reservation).map((x) => {
+                  const on = reserveTable === x.id
+                  return (
+                    <button
+                      key={x.id}
+                      onClick={() => setReserveTable(x.id)}
+                      aria-pressed={on}
+                      className={`min-h-14 px-2 py-1.5 rounded-xl border-2 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${on
+                        ? "bg-slate-900 border-slate-900 text-white"
+                        : "bg-white border-slate-300 text-slate-800 hover:border-amber-400 hover:bg-amber-50"}`}
+                    >
+                      <span className="block font-black leading-tight">{x.name}</span>
+                      <span className={`block text-xs truncate leading-[1.7] ${on ? "text-slate-300" : "text-slate-600"}`}>
+                        {areaLabel(x.area)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="reserve-name" className="block text-sm font-semibold text-slate-700 leading-[1.7]">{t.reserve_for}</label>
+              <Input
+                id="reserve-name"
+                className="h-12 text-base"
+                value={reserveName}
+                onChange={(e) => setReserveName(e.target.value)}
+                maxLength={80}
+                autoComplete="off"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-slate-700 leading-[1.7]">{t.reserve_at}</p>
+              <div className="grid grid-cols-5 gap-2">
+                {nextSlots(now, 5).map((slot) => (
+                  <button
+                    key={slot}
+                    onClick={() => setReserveTime(slot)}
+                    aria-pressed={reserveTime === slot}
+                    className={`h-12 rounded-xl border-2 font-bold tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${reserveTime === slot
+                      ? "bg-slate-900 border-slate-900 text-white"
+                      : "bg-white border-slate-300 text-slate-700 hover:border-amber-400 hover:bg-amber-50"}`}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+              {/* A party booked for 20:15: pick 20:00, nudge once. */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setReserveTime((v) => v && nudge(v, -15))}
+                  disabled={!reserveTime}
+                  aria-label="-15"
+                  className="h-11 px-4 rounded-xl border-2 border-slate-300 font-bold text-slate-700 tabular-nums hover:bg-slate-50 disabled:opacity-40"
+                >
+                  −15
+                </button>
+                <span className={`flex-1 text-center text-2xl font-black tabular-nums ${reserveTime ? "text-slate-900" : "text-slate-400"}`}>
+                  {reserveTime || "--:--"}
+                </span>
+                <button
+                  onClick={() => setReserveTime((v) => v && nudge(v, 15))}
+                  disabled={!reserveTime}
+                  aria-label="+15"
+                  className="h-11 px-4 rounded-xl border-2 border-slate-300 font-bold text-slate-700 tabular-nums hover:bg-slate-50 disabled:opacity-40"
+                >
+                  +15
+                </button>
+              </div>
+            </div>
+
             <Button
-              className="w-full h-12 bg-amber-600 hover:bg-amber-700 font-bold"
+              className="w-full h-12 bg-amber-600 hover:bg-amber-700 text-amber-950 font-bold"
               disabled={savingReserve || !reserveTable || !reserveName.trim() || !reserveTime}
               onClick={saveReservation}
             >
-              {savingReserve ? `${t.reserve_table}…` : t.reserve_table}
+              {t.reserve_table}
+              {reserveTable && reserveTime && ` ${floor.find((x) => x.id === reserveTable)?.name} · ${reserveTime}`}
+              {savingReserve && "…"}
             </Button>
           </div>
         </DialogContent>

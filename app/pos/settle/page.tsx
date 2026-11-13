@@ -660,7 +660,7 @@ function SettleScreen() {
                     </button>
                 </div>
 
-                <div className="h-16 grid grid-cols-4 gap-px shrink-0">
+                <div className="h-16 grid grid-cols-3 gap-px shrink-0">
                     <button
                         onClick={openPromo}
                         disabled={busy}
