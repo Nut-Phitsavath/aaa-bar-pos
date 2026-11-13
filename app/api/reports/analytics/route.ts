@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
+import { getSessionUser } from '@/lib/auth'
 import { barHour, tradingDay, tradingHours } from '@/lib/trading-day'
 import { recipeCost, pourCost, verdictFor, bandFor } from '@/lib/pour-cost'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
@@ -749,6 +750,10 @@ export async function GET(request: Request) {
         })
         const owed = owedIn(tabSessions, startDate, endDate)
 
+        // Accounting reads the money, never the warehouse (feedback 5): the
+        // stock tab is hidden for them, so its data is not sent either.
+        const isStaff = (await getSessionUser())?.role === 'STAFF'
+
         return NextResponse.json({
             owed,
             dailyTrend,
@@ -764,7 +769,7 @@ export async function GET(request: Request) {
             promoImpact,
             serverSales,
             complimentaryDetails,
-            inventoryStats: {
+            inventoryStats: isStaff ? null : {
                 mostAdded,
                 depletion,
                 transactionTypes,

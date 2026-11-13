@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js (read `node_modules/next/dist/docs/` before touching routing or the proxy), Prisma + SQLite, Tailwind, `node --experimental-strip-types --test lib/*.test.ts` (`npm test`).
 
-**Spec:** [feedback.md](../../../feedback.md)
+**Spec:** the on-site feedback notes (`feedback.md`, kept locally and not in git)
 
 ## Out of scope (decided 2026-11-13)
 
