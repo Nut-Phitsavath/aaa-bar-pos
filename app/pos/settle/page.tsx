@@ -388,7 +388,9 @@ function SettleScreen() {
     // chosen here. Only asked when there really are two to choose from.
     const qrChoices = billQrChoices({ onepayReady, hasBankQr: Boolean(transferQrUrl) })
     const printBill = async (qr?: "ONEPAY" | "BANK") => {
-        if (!qr && qrChoices.length > 1) { setPickingQr(true); return }
+        // Always asked while anything can be printed: staff learn the choice
+        // now, and OnePay simply lights up once BCEL is live.
+        if (!qr && qrChoices.length > 0) { setPickingQr(true); return }
         setPickingQr(false)
         setBusy(true)
         try {
@@ -789,23 +791,29 @@ function SettleScreen() {
                 <DialogContent className="max-w-sm">
                     <DialogHeader><DialogTitle>{t.bill_qr_pick}</DialogTitle></DialogHeader>
                     <div className="grid gap-2">
-                        {qrChoices.map((q) => (
+                        {(["ONEPAY", "BANK"] as const).map((q) => {
+                            const ready = qrChoices.includes(q)
+                            // Settings' choice is the usual one, so it is the one already lit.
+                            const lit = ready && (qrChoices.includes(qrDefault as "ONEPAY" | "BANK") ? qrDefault === q : qrChoices[0] === q)
+                            return (
                             <button
                                 key={q}
                                 onClick={() => printBill(q)}
-                                disabled={busy}
-                                // Settings' choice is the usual one, so it is the one already lit.
-                                className={`w-full min-h-16 px-4 py-3 rounded-xl border-2 text-start transition-colors duration-150 ${(qrDefault ?? "BANK") === q
+                                disabled={busy || !ready}
+                                className={`w-full min-h-16 px-4 py-3 rounded-xl border-2 text-start transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${lit
                                     ? "border-amber-500 bg-amber-50" : "border-slate-200 hover:bg-slate-50"}`}
                             >
                                 <span className="block text-base font-black text-slate-900">
                                     {q === "ONEPAY" ? "BCEL OnePay" : t.bill_qr_bank}
                                 </span>
                                 <span className="block text-sm text-slate-600 leading-[1.7]">
-                                    {q === "ONEPAY" ? t.onepay_pick_desc : bankLabel || t.bank_account_missing}
+                                    {!ready
+                                        ? (q === "ONEPAY" ? t.bill_qr_onepay_not_set_up : t.bill_qr_needs_upload)
+                                        : q === "ONEPAY" ? t.onepay_pick_desc : bankLabel || t.bank_account_missing}
                                 </span>
                             </button>
-                        ))}
+                            )
+                        })}
                     </div>
                 </DialogContent>
             </Dialog>

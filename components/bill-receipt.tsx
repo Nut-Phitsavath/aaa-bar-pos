@@ -258,7 +258,9 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 {/* This is the row the printed slip showed as "ລວມທັງໝົດ฿50",
                     label welded to amount, because justify-between guarantees
                     no minimum space between two items that fill the width. */}
-                <div className="flex justify-between items-baseline gap-4 font-black text-xl mt-3 pt-3 border-t border-dashed border-slate-300">
+                {/* Its own rule only under discount lines; with nothing above it
+                    the section's rule is enough, or the slip shows two. */}
+                <div className={`flex justify-between items-baseline gap-4 font-black text-xl ${(data.discount ?? 0) > 0 ? "mt-3 pt-3 border-t border-dashed border-slate-300" : ""}`}>
                     <span>{t.total_caps}</span>
                     <span className="whitespace-nowrap">{formatTHB(data.total)}</span>
                 </div>
