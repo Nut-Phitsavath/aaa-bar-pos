@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {
     formatTHB, formatLAK,
     thbToLak,
-    calculateChange, calculateInclusiveTax,
+    calculateChange,
     DEFAULT_RATE_LAK,
     billRates,
 } from './currency.ts'
@@ -72,54 +72,27 @@ test('change short of the total is reported negative, not broken up', () => {
     assert.deepEqual(denominations, [])
 })
 
-test('inclusive tax is unchanged by the currency switch', () => {
-    assert.equal(calculateInclusiveTax(110, 10), 10)
-    assert.equal(calculateInclusiveTax(100, 0), 0)
-})
-
 test('shipped defaults are sane', () => {
     // Market was ~680 LAK/THB when this was written; the owner
     // sets the real counter rate in settings.
     assert.ok(DEFAULT_RATE_LAK > 100 && DEFAULT_RATE_LAK < 2000)
 })
 
-// Requirement #18, generalised: a rate is a per-transaction fact. FX and VAT
-// are both stamped at close, and these tests are the only thing standing
-// between a settings edit and what last night's bills say they charged.
+// Requirement #18: the exchange rate is a per-transaction fact, stamped at
+// close. VAT was removed (on-site feedback, Nov 2026): every bill shows none,
+// whatever an old bill had stamped.
 
-test('a closed bill keeps the rates it was settled at', () => {
-    // Owner moves the counter rate and registers for VAT this morning. The bill
-    // closed last night was charged at 690 and 7%, and stays that way.
+test('a closed bill keeps the exchange rate it was settled at, and shows no VAT', () => {
     const bill = { status: 'CLOSED', fxRateLAK: 690, taxRate: 7 }
-    assert.deepEqual(
-        billRates(bill, { lak: 720, tax: 10 }),
-        { lak: 690, tax: 7 }
-    )
+    assert.deepEqual(billRates(bill, { lak: 720 }), { lak: 690, tax: 0 })
 })
 
-test('an open bill quotes the current rates', () => {
-    // Nothing stamped yet - a table still drinking is quoted at today's rates.
+test('an open bill quotes the current exchange rate, and no VAT', () => {
     const bill = { status: 'OPEN', fxRateLAK: null, taxRate: null }
-    assert.deepEqual(
-        billRates(bill, { lak: 720, tax: 10 }),
-        { lak: 720, tax: 10 }
-    )
+    assert.deepEqual(billRates(bill, { lak: 720 }), { lak: 720, tax: 0 })
 })
 
 test('a bill closed before rates were stamped shows no conversion and no VAT', () => {
-    // Bills that predate the columns have no rate to show. Null prints no LAK
-    // line and no VAT line, which is honest; today's rates would be a lie about
-    // what that customer was charged.
     const bill = { status: 'CLOSED', fxRateLAK: null, taxRate: null }
-    assert.deepEqual(
-        billRates(bill, { lak: 720, tax: 10 }),
-        { lak: null, tax: null }
-    )
-})
-
-test('a zero VAT rate stamped at close survives a later registration', () => {
-    // 0 is a real answer, not a missing one: a bar not registered for VAT
-    // charged no VAT, and `?? live` would quietly backfill today's 10%.
-    const bill = { status: 'CLOSED', fxRateLAK: 690, taxRate: 0 }
-    assert.equal(billRates(bill, { lak: 720, tax: 10 }).tax, 0)
+    assert.deepEqual(billRates(bill, { lak: 720 }), { lak: null, tax: 0 })
 })

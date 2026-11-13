@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { owedIn } from '@/lib/z-report'
+import { getSessionUser } from '@/lib/auth'
 import { barHour, tradingDay, tradingHours } from '@/lib/trading-day'
 import { recipeCost, pourCost, verdictFor, bandFor } from '@/lib/pour-cost'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
@@ -677,24 +679,6 @@ export async function GET(request: Request) {
             .sort((a, b) => b.valueAtCost - a.valueAtCost)
             .slice(0, 10)
 
-        // Unopened bottles carried back to the shelf at cleanup (req #14).
-        // Every one of these is stock returned on a member of staff's word
-        // with nobody checking it arrived, which is exactly what a short count
-        // the next morning is asking about.
-        const returnedMap = new Map()
-        inventoryTransactions
-            .filter(t => t.type === 'RETURN_UNOPENED' && t.toStore)
-            .forEach(t => {
-                const name = t.ingredient.name
-                if (!returnedMap.has(name)) {
-                    returnedMap.set(name, { name, quantity: 0, unit: t.ingredient.unit, transactions: 0 })
-                }
-                const entry = returnedMap.get(name)
-                entry.quantity += t.quantity
-                entry.transactions += 1
-            })
-        const returnedUnopened = Array.from(returnedMap.values()).sort((a, b) => b.quantity - a.quantity).slice(0, 10)
-
         // b. Wastage cost (WITHDRAW or SHOP_ADJUST transactions labelled as waste/spill)
         const wastageTransactions = inventoryTransactions.filter(t =>
             // Withdrawals are usually considered usage or waste depending on context, but let's keep WITHDRAW as intentional waste if it had those notes before, 
@@ -754,7 +738,24 @@ export async function GET(request: Request) {
             voidedBack: countOf('SALE_VOID'),
         }
 
+        // Debt (ໜີ້) run up in the window: the Z report's rule, so the figures match.
+        const tabSessions = await prisma.tableSession.findMany({
+            where: { closedAt: { gte: startDate, lte: endDate }, customerId: { not: null } },
+            include: {
+                table: { select: { name: true } },
+                customer: { select: { name: true } },
+                orders: { select: { status: true, total: true, tax: true, items: { select: { total: true, voidedAt: true } } } },
+                payments: true,
+            },
+        })
+        const owed = owedIn(tabSessions, startDate, endDate)
+
+        // Accounting reads the money, never the warehouse (feedback 5): the
+        // stock tab is hidden for them, so its data is not sent either.
+        const isStaff = (await getSessionUser())?.role === 'STAFF'
+
         return NextResponse.json({
+            owed,
             dailyTrend,
             categoryShare,
             hourlySales,
@@ -768,10 +769,9 @@ export async function GET(request: Request) {
             promoImpact,
             serverSales,
             complimentaryDetails,
-            inventoryStats: {
+            inventoryStats: isStaff ? null : {
                 mostAdded,
                 depletion,
-                returnedUnopened,
                 transactionTypes,
                 recentTransactions: inventoryTransactions.slice(0, 20).map(t => ({
                     id: t.id,

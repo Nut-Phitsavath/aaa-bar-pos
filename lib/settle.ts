@@ -1,7 +1,8 @@
 import { prisma } from './prisma'
 import { sessionTotal, sessionBillTotal } from './sessions'
 import { isFullySettled, isConfirmed } from './payments'
-import { DEFAULT_RATE_LAK, taxRateOf } from './currency'
+import { DEFAULT_RATE_LAK } from './currency'
+import { closeOutTable } from './close-out'
 
 /**
  * Server-side settlement. The one place a table bill becomes closed.
@@ -46,7 +47,7 @@ export async function closeSessionIfSettled(sessionId: string): Promise<{
         return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
     }
     const fxRateLAK = rateOf('rate_lak', DEFAULT_RATE_LAK)
-    const taxRate = taxRateOf(valueOf('taxRate') ?? valueOf('tax_rate'))
+    const taxRate = 0 // VAT removed (Nov 2026); column kept for old bills
 
     const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
     const closedAt = new Date()
@@ -73,38 +74,13 @@ export async function closeSessionIfSettled(sessionId: string): Promise<{
             }
         })
 
-        // A QR printed on the bill that the customer never used would sit on a
-        // settled bill looking unresolved. It never counted towards the balance,
-        // so retiring it changes no money - only the reading.
-        await tx.payment.updateMany({
-            where: { sessionId, method: 'ONEPAY', paymentStatus: 'PENDING' },
-            data: { paymentStatus: 'CANCELLED' }
-        })
-
         const closedSession = await tx.tableSession.update({
             where: { id: sessionId },
             data: { status: 'CLOSED', closedAt, fxRateLAK, taxRate }
         })
 
-        // The party has paid and left; the glasses have not. Marking the table
-        // rather than freeing it is what stops a host seating somebody onto a
-        // table nobody has collected - the floor plan used to call it free the
-        // instant this row changed.
-        //
-        // Only when the last bill goes: a split table with one half still
-        // drinking is not ready to be cleared.
-        const stillOpen = await tx.tableSession.count({
-            where: {
-                tableId: closedSession.tableId,
-                status: { not: 'CLOSED' },
-            },
-        })
-        if (stillOpen === 0) {
-            await tx.table.update({
-                where: { id: closedSession.tableId },
-                data: { needsClearing: true },
-            })
-        }
+        // Retire an unused printed QR and leave the table to be cleared.
+        await closeOutTable(tx, sessionId, closedSession.tableId)
     })
 
     return { closed: true, total }

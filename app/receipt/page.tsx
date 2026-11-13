@@ -11,6 +11,7 @@ import { APP_NAME } from "@/lib/shop"
 import { summariseSwaps } from "@/lib/packages"
 import { tendersOf, counterTenders } from "@/lib/bills"
 import { splitSuffix } from "@/lib/table-ops"
+import { cashChange } from "@/lib/payments"
 
 /** One set of print rules, whether the slip is a page or inside the dialog. */
 const PRINT_CSS = `
@@ -46,6 +47,7 @@ function ReceiptContent() {
     const sessionId = searchParams.get("session")
     // Rendered inside the till's preview dialog: the slip alone, no page chrome.
     const embed = searchParams.get("embed") === "1"
+    const qrPick = searchParams.get("qr")
 
     const [data, setData] = useState<ReceiptData | null>(null)
     const [settings, setSettings] = useState<any>(null)
@@ -54,9 +56,11 @@ function ReceiptContent() {
     useEffect(() => {
         fetch("/api/settings")
             .then((r) => (r.ok ? r.json() : {}))
-            .then(setSettings)
+            // Print bill may pick a QR for this one slip (?qr=); it outranks
+            // the Settings default, which is only the usual choice.
+            .then((s) => setSettings(qrPick ? { ...s, bill_qr_mode: qrPick } : s))
             .catch((e) => console.error(e))
-    }, [])
+    }, [qrPick])
 
     useEffect(() => {
         if (!orderId) return
@@ -143,6 +147,7 @@ function ReceiptContent() {
                 const posStaff = Array.from(new Set(live.map((o: any) => o.user?.name).filter(Boolean)))
                 const servers = Array.from(new Set(live.map((o: any) => o.waiter?.name).filter(Boolean)))
                 const paid = bill.total - bill.balance
+                const cash = cashChange(bill.payments ?? [])
                 const qr = (bill.payments ?? []).find(
                     (p: any) => p.method === "ONEPAY" && p.paymentStatus === "PENDING" && p.qrCodeData
                 )
@@ -177,7 +182,10 @@ function ReceiptContent() {
                     total: bill.total,
                     paid,
                     balance: bill.balance,
+                    tabCustomer: bill.status === "CLOSED" && bill.balance > 0 ? (bill.customer?.name ?? null) : null,
                     tenders: tendersOf(bill.payments ?? []),
+                    cashReceived: cash?.received ?? null,
+                    change: cash?.change ?? null,
                     fxRateLAK: bill.fxRateLAK,
                     qrCodeData: qr?.qrCodeData ?? null,
                 })

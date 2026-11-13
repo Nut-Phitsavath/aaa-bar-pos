@@ -50,9 +50,14 @@ export type ReceiptData = {
 
     paymentMethod?: string | null
     cashReceived?: number | null
+    /** Table bills: change worked out per cash payment (lib/payments cashChange).
+     *  Absent on a counter sale, where it is cashReceived less the total. */
+    change?: number | null
     /** Table bills only: settled so far, and what is still owed. */
     paid?: number
     balance?: number
+    /** Set when the bill was closed onto this customer's tab (pay later). */
+    tabCustomer?: string | null
     /** How it was paid, one line per method. Confirmed money only. */
     tenders?: Tender[]
 
@@ -100,7 +105,14 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
         // Lao sets vowel marks above AND below the baseline, so the tight
         // leading that suits Latin crushes them into the line above and below.
         // Relaxed leading is what stops the slip reading as a solid block.
-        <div id="printable-receipt" className="w-[80mm] mx-auto bg-white text-slate-900 px-4 py-5 text-sm leading-relaxed">
+        <div id="printable-receipt" className="bill-print w-[80mm] mx-auto bg-white text-slate-900 px-4 py-5 text-sm leading-relaxed">
+            {/* A thermal head has one shade: black. Greys, faded and italic
+                lines and 10px type print as broken dots, so on paper every
+                line is solid black, bold, and no smaller than 13px. */}
+            <style>{`@media print {
+                .bill-print, .bill-print * { color: #000 !important; opacity: 1 !important; font-style: normal !important; font-weight: 700 !important; }
+                .bill-print .text-\\[10px\\], .bill-print .text-\\[11px\\], .bill-print .text-xs { font-size: 13px !important; }
+            }`}</style>
             <div className="text-center mb-4">
                 {settings?.shopLogo && (
                     // Thermal heads are one-bit: a colour photo dithers into grey
@@ -241,21 +253,14 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         <span>-{formatTHB(data.discount!)}</span>
                     </div>
                 )}
-                <div className="flex justify-between gap-4 opacity-70 text-[11px]">
-                    <span>{t.subtotal_net}</span>
-                    <span>{formatTHB(data.total - data.tax)}</span>
-                </div>
-                {data.tax > 0 && (
-                    <div className="flex justify-between gap-4 opacity-70 text-[11px]">
-                        <span>VAT ({data.taxRate ?? settings?.taxRate ?? 0}%)</span>
-                        <span>{formatTHB(data.tax)}</span>
-                    </div>
-                )}
+                {/* No VAT line: tax was removed (Nov 2026). */}
 
                 {/* This is the row the printed slip showed as "ລວມທັງໝົດ฿50",
                     label welded to amount, because justify-between guarantees
                     no minimum space between two items that fill the width. */}
-                <div className="flex justify-between items-baseline gap-4 font-black text-xl mt-3 pt-3 border-t border-dashed border-slate-300">
+                {/* Its own rule only under discount lines; with nothing above it
+                    the section's rule is enough, or the slip shows two. */}
+                <div className={`flex justify-between items-baseline gap-4 font-black text-xl ${(data.discount ?? 0) > 0 ? "mt-3 pt-3 border-t border-dashed border-slate-300" : ""}`}>
                     <span>{t.total_caps}</span>
                     <span className="whitespace-nowrap">{formatTHB(data.total)}</span>
                 </div>
@@ -294,16 +299,32 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                                 </div>
                                 <div className="flex justify-between gap-4 font-black text-lg text-emerald-700">
                                     <span>{t.change}</span>
-                                    <span>{formatTHB(Math.max(0, data.cashReceived - data.total))}</span>
+                                    <span>{formatTHB(data.change ?? Math.max(0, data.cashReceived - data.total))}</span>
                                 </div>
                             </>
                         )}
-                        {data.balance != null && (
+                        {data.balance != null && !data.tabCustomer && (
                             <div className="flex justify-between gap-4 font-black text-lg">
                                 <span>{t.balance_due}</span>
                                 <span>{formatTHB(data.balance)}</span>
                             </div>
                         )}
+                    </div>
+                )}
+
+                {/* Pay later: the bill closed with money still owed, on a named
+                    customer's tab. Without this the slip read as a bill nobody
+                    paid and nobody owes. */}
+                {data.tabCustomer && (data.balance ?? 0) > 0 && (
+                    <div className="mt-5 pt-3 border-t border-dashed border-slate-300 space-y-1">
+                        <div className="flex justify-between gap-4 text-sm font-bold">
+                            <span>{t.status_tab}</span>
+                            <span className="min-w-0 truncate">{data.tabCustomer}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 font-black text-lg">
+                            <span>{t.balance_due}</span>
+                            <span className="shrink-0 whitespace-nowrap">{formatTHB(data.balance!)}</span>
+                        </div>
                     </div>
                 )}
 
@@ -314,6 +335,8 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                             <QRCodeSVG value={qr.payload} size={150} level="H" />
                         </div>
                         <p className="font-black mt-1">{formatTHB(qr.thb)}</p>
+                        {/* Which app to open: the customer has several. */}
+                        <p className="text-[11px] font-bold mt-1">BCEL OnePay</p>
                     </div>
                 )}
 
@@ -323,7 +346,10 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     are one-bit and a small or smoothed QR stops scanning. */}
                 {bankQr && (
                     <div className="text-center mt-5 pt-4 border-t border-dashed border-slate-300">
-                        <p className="text-[10px] font-black">{t.scan_with_lao_bank_app}</p>
+                        {/* The bank, above the QR: which app to open is the first
+                            thing the customer needs. */}
+                        {/* No bank name set yet: the old generic hint, never nothing. */}
+                        <p className="text-[11px] font-black leading-[1.7] break-words">{settings?.transfer_bank_label || t.scan_with_lao_bank_app}</p>
                         {bankQrPayload ? (
                             // Redrawn from what the picture says: vector squares
                             // stay crisp through the thermal driver.

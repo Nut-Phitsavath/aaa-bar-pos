@@ -29,7 +29,7 @@ export async function POST(request: Request) {
             prisma.ingredient.update({
                 where: { id: ingredientId },
                 data: {
-                    mainStock: { increment: quantity }
+                    subStock: { increment: quantity } // the single stock figure since Nov 2026
                 }
             }),
             prisma.stockTransaction.create({

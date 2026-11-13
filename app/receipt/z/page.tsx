@@ -135,7 +135,6 @@ function ZSlip() {
             <Row label={t.gross_sales} value={formatTHB(z.gross)} />
             {z.discounts > 0 && <Row label={t.apply_discount} value={`-${formatTHB(z.discounts)}`} />}
             <Row label={t.net_sales} value={formatTHB(z.net)} bold />
-            <Row label={t.tax_included} value={formatTHB(z.tax)} indent />
             <Row label={t.tickets} value={z.tickets > 0 ? `${z.tickets} · ${t.average} ${formatTHB(Math.round(z.net / z.tickets))}` : "0"} />
             <Row label={t.voids} value={`${z.voids.count} · ${formatTHB(z.voids.value)}`} />
             <Row label={t.refunded} value={`${z.refunds.count} · ${formatTHB(z.refunds.value)}`} />

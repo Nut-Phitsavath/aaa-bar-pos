@@ -117,7 +117,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
         if (role === 'ADMIN') return t.admin
         if (role === 'MANAGER') return t.role_manager_label
         if (role === 'WAITER') return t.role_server_label
-        return t.staff
+        return t.role_accounting
     }
 
     const roleDescription = (role: string) => {
@@ -158,7 +158,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                             <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{t.role_manager_label}</Badge>
                         )}
                         {staff.role === 'STAFF' && (
-                            <Badge variant="outline" className="text-slate-600 border-slate-300">{t.staff}</Badge>
+                            <Badge variant="outline" className="text-slate-600 border-slate-300">{t.role_accounting}</Badge>
                         )}
                         {!staff.isActive && <Badge variant="destructive">{t.inactive}</Badge>}
                     </div>

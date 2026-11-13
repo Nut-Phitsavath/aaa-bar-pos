@@ -9,9 +9,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input"
 import { ManagerApproval } from "@/components/manager-approval"
 import { ReceiptDialog } from "@/components/receipt-dialog"
-import { ReturnsDialog } from "@/components/pos/returns-dialog"
 import { QRCodeSVG } from "qrcode.react"
-import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, PackageOpen, AlertTriangle } from "lucide-react"
+import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban } from "lucide-react"
+import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
+import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { formatTHB } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount } from "@/lib/payments"
@@ -42,6 +43,8 @@ type SettleBill = {
     discount: number
     total: number
     balance: number
+    /** Who the bill is for; Pay later puts the debt on them. */
+    customer: { id: string; name: string } | null
 }
 
 /** The notes a customer actually hands over. */
@@ -69,12 +72,14 @@ function SettleScreen() {
     const [entry, setEntry] = useState("")
     const [selected, setSelected] = useState<Set<string>>(new Set())
     const [busy, setBusy] = useState(false)
+    const [voiding, setVoiding] = useState<VoidTarget | null>(null)
     const [pendingQr, setPendingQr] = useState<{ paymentId: string; qr: string; amount: number } | null>(null)
     // The shop's own bank QR, uploaded in settings. Held here while the
     // customer scans it, and only written as a tender once staff confirm.
     const [transferAmount, setTransferAmount] = useState<number | null>(null)
     const [transferQrUrl, setTransferQrUrl] = useState<string | null>(null)
-    const [returningOpen, setReturningOpen] = useState(false)
+    const [pickingQr, setPickingQr] = useState(false)
+    const qr = useBillQrChoices()
     const [receiptSrc, setReceiptSrc] = useState<string | null>(null)
     // A settled bill returns to the floor plan - but only once the slip has
     // been dealt with. Navigating straight away would unmount the dialog under
@@ -369,13 +374,23 @@ function SettleScreen() {
         } finally { setBusy(false) }
     }
 
-    const printBill = async () => {
+    // The bill usually goes to the table before anyone pays, so the QR on it is
+    // chosen here. Only asked when there really are two to choose from.
+    const printBill = async (pick?: BillQrPick) => {
+        // Always asked while anything can be printed: staff learn the choice
+        // now, and OnePay simply lights up once BCEL is live.
+        if (!pick && qr.shouldAsk) { setPickingQr(true); return }
+        setPickingQr(false)
         setBusy(true)
         try {
-            const res = await fetch(`/api/table-sessions/${bill.id}/print`, { method: "POST" })
+            const res = await fetch(`/api/table-sessions/${bill.id}/print`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(pick ? { qr: pick } : {}),
+            })
             const data = await res.json().catch(() => ({}))
             if (data.qrError) toast.error(data.qrError)
-            setReceiptSrc(`/receipt?session=${bill.id}`)
+            setReceiptSrc(`/receipt?session=${bill.id}${pick ? `&qr=${pick}` : ""}`)
             await load()
         } finally { setBusy(false) }
     }
@@ -411,10 +426,16 @@ function SettleScreen() {
                     {rounds.map((order) => {
                         const on = selected.has(order.id)
                         return (
-                            <button
+                            // A div, not a button: each line holds its own void
+                            // button, and a button cannot sit inside another.
+                            <div
                                 key={order.id}
+                                role="button"
+                                tabIndex={0}
+                                aria-pressed={on}
                                 onClick={() => toggle(order.id)}
-                                className={`w-full text-start border-b transition-colors duration-150 ${on ? "bg-amber-50 border-amber-200" : "bg-white border-slate-100 hover:bg-slate-50"
+                                onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(order.id) } }}
+                                className={`w-full text-start border-b cursor-pointer transition-colors duration-150 ${on ? "bg-amber-50 border-amber-200" : "bg-white border-slate-100 hover:bg-slate-50"
                                     }`}
                             >
                                 <div className={`flex items-center gap-2 px-3 py-2 ${on ? "text-amber-900" : "text-slate-600"}`}>
@@ -438,16 +459,33 @@ function SettleScreen() {
                                         them for the same reason; history and the
                                         void report are where they are kept. */}
                                     {order.items.filter((i) => !i.voidedAt).map((i) => (
-                                        <li key={i.id} className="flex justify-between gap-3 text-base text-slate-700">
+                                        <li key={i.id} className="flex items-center justify-between gap-3 text-base text-slate-700">
                                             <span className="min-w-0 truncate">
                                                 <span className="tabular-nums font-bold text-slate-400 me-2">{i.quantity}</span>
                                                 {i.localName || i.name}
                                             </span>
-                                            <span className="tabular-nums shrink-0">{formatTHB(i.total)}</span>
+                                            <span className="ms-auto tabular-nums shrink-0">{formatTHB(i.total)}</span>
+                                            {/* The guest can't finish it: strike it here, at
+                                                the bill, rather than walking back to the ticket. */}
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    setVoiding({
+                                                        orderId: order.id,
+                                                        itemIds: [i.id],
+                                                        label: `${i.quantity} × ${i.localName || i.name}`,
+                                                        value: i.total,
+                                                    })
+                                                }}
+                                                aria-label={t.void_item}
+                                                className="h-9 w-9 grid place-items-center rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition-colors duration-150"
+                                            >
+                                                <Ban className="w-4 h-4" />
+                                            </button>
                                         </li>
                                     ))}
                                 </ul>
-                            </button>
+                            </div>
                         )
                     })}
                 </div>
@@ -505,6 +543,12 @@ function SettleScreen() {
                         <div className="flex justify-between text-sm text-emerald-600">
                             <span>{t.amount_paid}</span>
                             <span className="tabular-nums">− {formatTHB(paid)}</span>
+                        </div>
+                    )}
+                    {bill.customer && (
+                        <div className="flex justify-between gap-2 text-sm text-slate-700">
+                            <span>{t.customer}</span>
+                            <span className="font-bold truncate min-w-0">{bill.customer.name}</span>
                         </div>
                     )}
                     <div className="flex items-baseline justify-between">
@@ -607,7 +651,7 @@ function SettleScreen() {
                     </button>
                 </div>
 
-                <div className="h-16 grid grid-cols-4 gap-px shrink-0">
+                <div className="h-16 grid grid-cols-3 gap-px shrink-0">
                     <button
                         onClick={openPromo}
                         disabled={busy}
@@ -624,20 +668,8 @@ function SettleScreen() {
                         <Percent className="w-4 h-4" />
                         {t.apply_discount}
                     </button>
-                    {/* Req #10. Here because this is where staff are standing
-                        when the table is cleared - the bottles are in front of
-                        them and the bill is on the screen. It changes stock,
-                        never the total. */}
                     <button
-                        onClick={() => setReturningOpen(true)}
-                        disabled={busy}
-                        className={`${side} flex items-center justify-center gap-2 disabled:opacity-40`}
-                    >
-                        <PackageOpen className="w-4 h-4" />
-                        {t.return_unopened}
-                    </button>
-                    <button
-                        onClick={printBill}
+                        onClick={() => printBill()}
                         disabled={busy}
                         className={`${side} flex items-center justify-center gap-2 disabled:opacity-40`}
                     >
@@ -695,6 +727,13 @@ function SettleScreen() {
                 <button
                     onClick={() => {
                         setApprovalError(null)
+                        // The bill already names its customer: the debt is
+                        // theirs, so skip the picker and go to the manager.
+                        if (bill.customer) {
+                            setTabCustomerId(bill.customer.id)
+                            setApproving("PAY_LATER")
+                            return
+                        }
                         fetch("/api/customers")
                             .then((r) => (r.ok ? r.json() : []))
                             .then((l) => setCustomers(Array.isArray(l) ? l : (l?.customers ?? [])))
@@ -737,12 +776,17 @@ function SettleScreen() {
             {/* The shop's own QR. Unlike BCEL there is nothing to poll, so the
                 staff member is the confirmation - which is why the amount is
                 the loudest thing here: it is what they are agreeing arrived. */}
-            <ReturnsDialog
-                sessionId={bill.id}
-                open={returningOpen}
-                onClose={() => setReturningOpen(false)}
-                onDone={load}
+            <BillQrPicker
+                open={pickingQr}
+                onOpenChange={setPickingQr}
+                onPick={(pick) => printBill(pick)}
+                choices={qr.choices}
+                defaultPick={qr.defaultPick}
+                bankLabel={qr.bankLabel}
+                busy={busy}
             />
+
+            <VoidDialog target={voiding} onClose={() => setVoiding(null)} onVoided={load} />
 
             <Dialog open={transferAmount !== null} onOpenChange={(o) => { if (!o) closeTransfer() }}>
                 <DialogContent className="max-w-sm">
@@ -903,7 +947,7 @@ function SettleScreen() {
                 title={t.approval_required}
                 description={
                     approving === "COMP" ? t.comp_confirm
-                        : approving === "PAY_LATER" ? `${t.pay_later} · ${formatTHB(bill.balance)}`
+                        : approving === "PAY_LATER" ? `${t.pay_later} · ${formatTHB(bill.balance)}${bill.customer ? ` · ${bill.customer.name}` : ""}`
                             : `${t.apply_discount} · ${discountInput}${discountKind === "PERCENT" ? "%" : "฿"}`
                 }
                 busy={busy}

@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { owedIn } from '@/lib/z-report'
+import { tradingDayStart } from '@/lib/trading-day'
+import { getSessionUser } from '@/lib/auth'
 
 export async function GET() {
     try {
         const now = new Date()
+        // Accounting reads the money, never the warehouse (feedback 5).
+        const isStaff = (await getSessionUser())?.role === 'STAFF'
 
         // Use local dates for Today and Yesterday to match user's physical day
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -39,6 +44,21 @@ export async function GET() {
         const allIngredients = await prisma.ingredient.findMany()
         const lowStockItemsDetailed = allIngredients.filter(i => i.subStock <= i.minStock)
         const lowStockCountNum = lowStockItemsDetailed.length
+
+        // Debt (ໜີ້) run up today: the Z report's rule (lib/z-report owedIn), so
+        // the dashboard, the reports page and the Z agree on the figure. From
+        // 06:00 at the bar, like the Z's night, so a 01:00 tab stays tonight's.
+        const nightStart = tradingDayStart(now)
+        const tabSessions = await prisma.tableSession.findMany({
+            where: { closedAt: { gte: nightStart }, customerId: { not: null } },
+            include: {
+                table: { select: { name: true } },
+                customer: { select: { name: true } },
+                orders: { select: { status: true, total: true, tax: true, items: { select: { total: true, voidedAt: true } } } },
+                payments: true,
+            },
+        })
+        const owedToday = owedIn(tabSessions, nightStart, now)
 
         // 5. Active Orders
         const activeOrders = await prisma.order.findMany({
@@ -120,15 +140,21 @@ export async function GET() {
                     type: "currency"
                 },
                 {
+                    title: "Debt",
+                    value: owedToday.total,
+                    change: `${owedToday.tabs.length}`,
+                    type: "currency"
+                },
+                ...(isStaff ? [] : [{
                     title: "Low Stock Items",
                     value: lowStockCountNum,
                     change: "Alert",
                     type: "number"
-                }
+                }])
             ],
             activeOrders,
             topItems: formattedTopItems,
-            lowStockAlerts: lowStockItemsDetailed.slice(0, 10).map(i => ({
+            lowStockAlerts: isStaff ? [] : lowStockItemsDetailed.slice(0, 10).map(i => ({
                 name: i.name,
                 current: i.subStock,
                 unit: i.unit,

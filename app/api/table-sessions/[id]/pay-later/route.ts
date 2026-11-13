@@ -5,7 +5,8 @@ import { getSessionUser } from '@/lib/auth'
 import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
-import { DEFAULT_RATE_LAK, taxRateOf } from '@/lib/currency'
+import { DEFAULT_RATE_LAK } from '@/lib/currency'
+import { closeOutTable } from '@/lib/close-out'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,11 +37,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const user = await getSessionUser()
         if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-        if (!customerId) {
-            // An anonymous tab is a debt with nobody's name on it.
-            return NextResponse.json({ error: 'CUSTOMER_REQUIRED' }, { status: 400 })
-        }
-
         const session = await prisma.tableSession.findUnique({
             where: { id },
             include: {
@@ -53,7 +49,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             return NextResponse.json({ error: 'SESSION_ALREADY_CLOSED' }, { status: 409 })
         }
 
-        const customer = await prisma.customer.findUnique({ where: { id: customerId } })
+        // The bill's own customer unless the till names someone else, so a
+        // debt lands on whoever the bill was opened for, not a second pick.
+        const debtorId = customerId || session.customerId
+        if (!debtorId) {
+            // An anonymous tab is a debt with nobody's name on it.
+            return NextResponse.json({ error: 'CUSTOMER_REQUIRED' }, { status: 400 })
+        }
+        const customer = await prisma.customer.findUnique({ where: { id: debtorId } })
         if (!customer) return NextResponse.json({ error: 'Customer not found' }, { status: 404 })
 
         const approval = await verifyManager(managerUsername, managerPin)
@@ -103,11 +106,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     status: 'CLOSED',
                     closedAt,
                     fxRateLAK: rateOf('rate_lak', DEFAULT_RATE_LAK),
-                    taxRate: taxRateOf(valueOf('taxRate') ?? valueOf('tax_rate')),
-                    customerId: customerId,
+                    taxRate: 0, // VAT removed; column kept for old bills
+                    customerId: debtorId,
                     payLaterApprovedById: approval.manager.id
                 }
             })
+
+            // Same as a paid bill: the guests left, so the table needs clearing.
+            await closeOutTable(tx, id, session.tableId)
         })
 
         return NextResponse.json({

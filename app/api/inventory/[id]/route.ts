@@ -14,7 +14,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
         const body = await request.json()
         const { name, unit, measureType, purchaseUnit, purchaseMultiplier,
-                mainStock, subStock, minStock, maxStock, minStockSub, maxStockSub, cost } = body
+                minStock, maxStock, minStockSub, maxStockSub, cost } = body
 
         const existing = await prisma.ingredient.findUnique({ where: { id } })
         if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -53,8 +53,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
             baseUnit: BASE_UNIT[mt],
             purchaseUnit: purchaseUnit ?? existing.purchaseUnit,
             purchaseMultiplier: multiplier,
-            mainStock: parseFloat(mainStock?.toString() || "0"),
-            subStock: parseFloat(subStock?.toString() || "0"),
+            // No stock here: editing an item used to write subStock = 0 (the
+            // form never sent it). Stock moves by deliveries, counts and adjusts.
             minStock: parseFloat(minStock?.toString() || "0"),
             maxStock: parseFloat(maxStock?.toString() || "0"),
             minStockSub: parseFloat(minStockSub?.toString() || "0"),

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf, changeDue, discountAmount } from '@/lib/payments'
-import { DEFAULT_RATE_LAK, billRates, taxRateOf } from '@/lib/currency'
+import { DEFAULT_RATE_LAK, billRates } from '@/lib/currency'
 import { outstandingForCustomer } from '@/lib/customer-tabs'
 import { componentIndex, contentsOf } from '@/lib/packages'
 import { sellableMenus } from '@/lib/packages-db'
@@ -94,7 +94,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         }
         const { lak: fxRateLAK, tax: taxRate } = billRates(session, {
             lak: live('rate_lak', DEFAULT_RATE_LAK),
-            tax: taxRateOf(valueOf('taxRate') ?? valueOf('tax_rate')),
         })
 
         // What this guest already owes on other nights. The till needs it

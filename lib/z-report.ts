@@ -50,6 +50,28 @@ export type ZSession = {
 
 export type ZWalkIn = { total: number; tax: number | null; paymentMethod: string; items: Item[] }
 
+/**
+ * The debt (ໜີ້) a window ran up: bills closed in it with a balance still on
+ * a customer's tab. One rule for the Z, the dashboard and the reports page, so
+ * the three never show different figures for the same night.
+ */
+export function owedIn(
+    sessions: Pick<ZSession, 'closedAt' | 'customerId' | 'discountType' | 'discountValue' | 'promoDiscount' | 'table' | 'customer' | 'orders' | 'payments'>[],
+    start: Date,
+    end: Date,
+): { total: number; tabs: { table: string; customer: string; amount: number }[] } {
+    let total = 0
+    const tabs: { table: string; customer: string; amount: number }[] = []
+    for (const s of sessions) {
+        if (!s.closedAt || s.closedAt < start || s.closedAt > end || !s.customerId) continue
+        const balance = balanceOf(sessionBillTotal(s), s.payments)
+        if (balance <= 0) continue
+        total += balance
+        tabs.push({ table: s.table.name, customer: s.customer?.name ?? '—', amount: balance })
+    }
+    return { total, tabs }
+}
+
 export function buildZ({ sessions, walkIns, refunds, start, end }: {
     /** Bills closed in the window, plus bills with a payment taken in it. */
     sessions: ZSession[]
@@ -65,7 +87,6 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
     let gross = 0
     let discounts = 0
     let comped = 0
-    let owed = 0
     let cashTaken = 0
     let onOpenBills = 0
     let tax = 0
@@ -74,7 +95,7 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
     let voidedValue = 0
     const byMethod: Record<string, { amount: number; count: number }> = {}
     const comps: { table: string; amount: number }[] = []
-    const tabs: { table: string; customer: string; amount: number }[] = []
+    const { total: owed, tabs } = owedIn(sessions, start, end)
 
     const add = (method: string, amount: number) => {
         const row = byMethod[method] ?? { amount: 0, count: 0 }
@@ -111,11 +132,6 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
             // voided whole is still money rung up and taken back off.
             for (const o of s.orders) countVoids(o.items)
 
-            const balance = balanceOf(total, s.payments)
-            if (balance > 0 && s.customerId) {
-                owed += balance
-                tabs.push({ table: s.table.name, customer: s.customer?.name ?? '—', amount: balance })
-            }
         }
 
         for (const p of s.payments) {

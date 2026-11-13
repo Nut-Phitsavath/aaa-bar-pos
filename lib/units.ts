@@ -94,7 +94,8 @@ export function formatDual(
     const baseUnit = BASE_UNIT[measureType]
     const value = roundFor(measureType, Number(base) || 0)
 
-    const plural = (n: number, unit: string) => `${n} ${unit}${Math.abs(n) === 1 ? '' : 's'}`
+    // No English plural: units are often Lao (ຂວດ), where an added "s" is a typo.
+    const plural = (n: number, unit: string) => `${n} ${unit}`
 
     // Whole-unit stock, or a purchase unit that IS the base unit: one figure.
     if (measureType === 'EACH' || multiplier <= 1) {
@@ -203,7 +204,7 @@ export function describeConversion(input: ConversionInput): ConversionEcho {
     const conversion = measureType === 'EACH' ? '' : ` (${purchaseMultiplier} ${baseUnit})`
 
     const counted = measureType === 'EACH'
-        ? `Stock is counted in whole ${unit}s.`
+        ? `Stock is counted in whole ${unit}.`
         : `Stock is counted in ${baseUnit}.`
 
     // When a purchase unit IS the base unit, cost-per-purchase and

@@ -63,6 +63,12 @@ export function tradingDay(at: Date): string {
     return local.toISOString().slice(0, 10)
 }
 
+/** The instant the trading day `at` belongs to began: 06:00 at the bar. */
+export function tradingDayStart(at: Date): Date {
+    const midnightUtc = Date.parse(`${tradingDay(at)}T00:00:00Z`)
+    return new Date(midnightUtc + (TRADING_DAY_START_HOUR * 60 - BAR_UTC_OFFSET_MINUTES) * 60_000)
+}
+
 /**
  * The 24 hours in the order a night actually runs, starting at the boundary.
  *

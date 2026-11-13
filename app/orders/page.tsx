@@ -15,11 +15,10 @@ import { ManagerApproval } from "@/components/manager-approval"
 import { toast } from "sonner"
 import {
     ChevronRight, Clock, Receipt as ReceiptIcon, Users, Ban, Search,
-    Calendar as CalendarIcon, PackageOpen, StickyNote, ShoppingBag,
+    Calendar as CalendarIcon, StickyNote, ShoppingBag,
 } from "lucide-react"
 import { formatTHB } from "@/lib/currency"
 import { SwapSummary } from "@/components/pos/swap-summary"
-import { ReturnsDialog } from "@/components/pos/returns-dialog"
 import { formatDuration } from "@/lib/sessions"
 
 type Line = {
@@ -100,7 +99,6 @@ export default function BillsPage() {
     const [query, setQuery] = useState("")
     const [expanded, setExpanded] = useState<string | null>(null)
     const [receiptSrc, setReceiptSrc] = useState<string | null>(null)
-    const [returningBill, setReturningBill] = useState<string | null>(null)
     // A range, not a day: "this week" and "the weekend" are questions a manager
     // asks as often as "last night". Opens on today, so the common case is one
     // tap and the range is there when it is wanted. Same picker the reports
@@ -589,21 +587,6 @@ export default function BillsPage() {
                                                         {t.reopen_bill}
                                                     </Button>
                                                 )}
-                                                {/* The unopened bottles turn up when the table is
-                                                    cleared, which is after the customer has paid -
-                                                    so the count needs a home on a settled bill too,
-                                                    not only on the settle screen. Same shift only,
-                                                    which the server enforces. */}
-                                                {b.kind === "TABLE" && (
-                                                    <Button
-                                                        variant="outline"
-                                                        className="h-10"
-                                                        onClick={() => setReturningBill(b.id)}
-                                                    >
-                                                        <PackageOpen className="w-4 h-4 mr-2" />
-                                                        {t.return_unopened}
-                                                    </Button>
-                                                )}
                                                 <Button
                                                     variant="outline"
                                                     className="ms-auto h-10"
@@ -627,13 +610,6 @@ export default function BillsPage() {
                     </div>
                 )}
             </div>
-
-            <ReturnsDialog
-                sessionId={returningBill ?? ""}
-                open={Boolean(returningBill)}
-                onClose={() => setReturningBill(null)}
-                onDone={load}
-            />
 
             <ReceiptDialog src={receiptSrc} onClose={() => setReceiptSrc(null)} />
 

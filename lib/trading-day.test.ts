@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { barHour, tradingDay, tradingHours, TRADING_DAY_START_HOUR } from './trading-day.ts'
+import { barHour, tradingDay, tradingDayStart, tradingHours, TRADING_DAY_START_HOUR } from './trading-day.ts'
 
 // Laos is UTC+7 and has never observed daylight saving, so these instants mean
 // exactly one wall-clock time at the bar, in every month of the year.
@@ -54,4 +54,11 @@ test('the hour axis opens when the bar does, not at midnight', () => {
 test('every hour appears exactly once', () => {
     const hours = tradingHours()
     assert.equal(new Set(hours).size, 24)
+})
+
+test('the trading day starts at 06:00 at the bar, even read after midnight', () => {
+    // 01:00 Saturday at the bar: Friday's night, which began 06:00 Friday (23:00Z Thursday).
+    assert.equal(tradingDayStart(utc('2026-09-11T18:00:00Z')).toISOString(), '2026-09-10T23:00:00.000Z')
+    // 10:00 Friday: the same night.
+    assert.equal(tradingDayStart(utc('2026-09-11T03:00:00Z')).toISOString(), '2026-09-10T23:00:00.000Z')
 })

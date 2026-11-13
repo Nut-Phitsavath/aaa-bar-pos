@@ -2,7 +2,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildZ } from './z-report.ts'
+import { buildZ, owedIn } from './z-report.ts'
 
 // One night's shift: 20 Oct 18:00 to 21 Oct 02:45, Vientiane time (UTC+7).
 const at = (day: number, hh: number, mm = 0) => new Date(Date.UTC(2026, 9, day, hh - 7, mm))
@@ -89,4 +89,19 @@ test('counter sales count, as cash when paid in bank notes; voids and refunds ar
     assert.equal(r.cashTaken, 550)
     assert.deepEqual(r.voids, { count: 1, value: 150 })
     assert.deepEqual(r.refunds, { count: 2, value: 200 })
+})
+
+test('owedIn is the Z report rule: the same debt, for the dashboard and reports', () => {
+    const sessions = [
+        bill({ total: 1000, closedAt: at(20, 21), paid: [{ method: 'CASH', amount: 1000, at: at(20, 21) }] }),
+        bill({ total: 800, closedAt: at(20, 23), customer: 'Somchai', paid: [{ method: 'TRANSFER', amount: 300, at: at(20, 23) }] }),
+        // Owed, but closed on another night: not this window's debt.
+        bill({ total: 400, closedAt: at(19, 23), customer: 'Somchai' }),
+    ]
+    const r = owedIn(sessions, start, end)
+    assert.equal(r.total, 500)
+    assert.deepEqual(r.tabs.map((t) => [t.customer, t.amount]), [['Somchai', 500]])
+    const zr = z(sessions)
+    assert.equal(r.total, zr.owed)
+    assert.deepEqual(r.tabs, zr.tabs)
 })

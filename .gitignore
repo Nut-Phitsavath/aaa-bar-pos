@@ -60,3 +60,7 @@ current_main_pos.tsx
 
 # upload pic
 /public/uploads
+.superpowers/
+
+# temp on-site notes, not for git
+feedback.md

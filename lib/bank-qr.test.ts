@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { billQrFor, billQrMode } from './bank-qr.ts'
+import { billQrFor, billQrMode, billQrChoices } from './bank-qr.ts'
 
 const QR = 'data:image/jpeg;base64,AAAA'
 const owed = { balance: 165, qrCodeData: null, closedAt: null }
@@ -69,4 +69,11 @@ test('OnePay prints the QR it made, which carries its own amount', () => {
 test('when OnePay could not make one, the bank QR stands in - if the owner allowed it', () => {
     assert.deepEqual(billQrFor(owed, onepay), { kind: 'BANK', src: QR, thb: 165 })
     assert.equal(billQrFor(owed, { ...onepay, fallback: false }), null)
+})
+
+test('Print bill offers only the QRs this till can actually print', () => {
+    assert.deepEqual(billQrChoices({ onepayReady: true, hasBankQr: true }), ['ONEPAY', 'BANK'])
+    assert.deepEqual(billQrChoices({ onepayReady: false, hasBankQr: true }), ['BANK'])
+    assert.deepEqual(billQrChoices({ onepayReady: true, hasBankQr: false }), ['ONEPAY'])
+    assert.deepEqual(billQrChoices({ onepayReady: false, hasBankQr: false }), [])
 })
