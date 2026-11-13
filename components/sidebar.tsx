@@ -20,7 +20,9 @@ import {
     ChevronRight,
     Menu,
     ShieldCheck,
-    UserCircle
+    UserCircle,
+    Maximize,
+    Minimize
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -79,6 +81,22 @@ export function Sidebar() {
     const handleLogout = async () => {
         await fetch('/api/auth/logout', { method: 'POST' })
         router.push('/pin-login')
+    }
+
+    // The till has no keyboard, so F11 is out of reach. Esc also leaves full
+    // screen, so the button follows the browser's state rather than its own.
+    const [isFullscreen, setIsFullscreen] = useState(false)
+    useEffect(() => {
+        const sync = () => setIsFullscreen(!!document.fullscreenElement)
+        sync()
+        document.addEventListener('fullscreenchange', sync)
+        return () => document.removeEventListener('fullscreenchange', sync)
+    }, [])
+    const toggleFullscreen = () => {
+        const done = document.fullscreenElement
+            ? document.exitFullscreen()
+            : document.documentElement.requestFullscreen()
+        done.catch(() => { })
     }
 
     const currentCash = (startCash || 0) + (cashPayments || 0)
@@ -298,6 +316,18 @@ export function Sidebar() {
                             </Link>
                         )
                     })}
+
+                    <button
+                        onClick={toggleFullscreen}
+                        title={isCollapsed ? (isFullscreen ? t.exit_full_screen : t.full_screen) : ""}
+                        className={cn(
+                            "w-full flex items-center gap-4 rounded-xl text-stone-300 hover:bg-stone-700 hover:text-stone-50 transition-all font-semibold",
+                            isCollapsed ? "justify-center h-12" : "px-4 h-14"
+                        )}
+                    >
+                        {isFullscreen ? <Minimize className="w-6 h-6 shrink-0" /> : <Maximize className="w-6 h-6 shrink-0" />}
+                        {!isCollapsed && <span className="text-[15px] whitespace-nowrap">{isFullscreen ? t.exit_full_screen : t.full_screen}</span>}
+                    </button>
 
                     <button
                         onClick={handleLogout}

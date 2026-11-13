@@ -11,6 +11,8 @@ import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { ExchangeDialog } from "@/components/pos/exchange-dialog"
 import { SwapSummary } from "@/components/pos/swap-summary"
 import { TableOpsDialog } from "@/components/pos/table-ops-dialog"
+import { NumberPad } from "@/components/number-pad"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 export type TicketOrder = {
     id: string
@@ -102,6 +104,8 @@ export function TicketPanel({
     const [voiding, setVoiding] = useState<VoidTarget | null>(null)
     const [exchanging, setExchanging] = useState<string | null>(null)
     const [opsOpen, setOpsOpen] = useState(false)
+    const [qtyLine, setQtyLine] = useState<{ id: string; quantity: number; name: string } | null>(null)
+    const [qtyDraft, setQtyDraft] = useState("")
 
     useEffect(() => {
         const tick = setInterval(() => setNow(new Date()), 30000)
@@ -289,7 +293,14 @@ export function TicketPanel({
                                     >
                                         <Minus className="w-4 h-4" />
                                     </button>
-                                    <span className="w-8 text-center text-lg font-black tabular-nums">{line.quantity}</span>
+                                    {/* Tap the number to type it: 15 beers is not 15 taps. */}
+                                    <button
+                                        onClick={() => { setQtyLine({ id: line.id, quantity: line.quantity, name: line.localName || line.name }); setQtyDraft("") }}
+                                        aria-label={t.enter_quantity}
+                                        className="h-10 min-w-10 px-1 rounded-lg text-center text-lg font-black tabular-nums underline decoration-dotted decoration-slate-400 underline-offset-4 hover:bg-white"
+                                    >
+                                        {line.quantity}
+                                    </button>
                                     <button
                                         onClick={() => onQtyChange(line.id, 1)}
                                         aria-label="+"
@@ -408,6 +419,34 @@ export function TicketPanel({
                 onClose={() => setVoiding(null)}
                 onVoided={onVoided}
             />
+
+            <Dialog open={!!qtyLine} onOpenChange={(open) => { if (!open) setQtyLine(null) }}>
+                <DialogContent className="sm:max-w-xs">
+                    <DialogHeader>
+                        <DialogTitle className="truncate leading-[1.7]">{qtyLine?.name}</DialogTitle>
+                    </DialogHeader>
+                    {/* Empty draft shows the current count greyed, so it reads as "unchanged". */}
+                    <div className={`h-14 grid place-items-center rounded-lg border-2 border-slate-300 text-3xl font-black tabular-nums ${qtyDraft ? "text-slate-900" : "text-slate-400"}`}>
+                        {qtyDraft || qtyLine?.quantity}
+                    </div>
+                    <NumberPad value={qtyDraft} onChange={(v) => setQtyDraft(v.replace(/^0+/, ""))} maxLength={3} label={t.enter_quantity} />
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                        <Button variant="outline" className="h-12" onClick={() => setQtyLine(null)}>
+                            {t.cancel}
+                        </Button>
+                        <Button
+                            className="h-12 bg-amber-600 hover:bg-amber-700 text-amber-950"
+                            disabled={!qtyDraft}
+                            onClick={() => {
+                                if (qtyLine) onQtyChange(qtyLine.id, Number(qtyDraft) - qtyLine.quantity)
+                                setQtyLine(null)
+                            }}
+                        >
+                            {t.confirm}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }
