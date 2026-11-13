@@ -346,7 +346,11 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     are one-bit and a small or smoothed QR stops scanning. */}
                 {bankQr && (
                     <div className="text-center mt-5 pt-4 border-t border-dashed border-slate-300">
-                        <p className="text-[10px] font-black">{t.scan_with_lao_bank_app}</p>
+                        {/* The bank, above the QR: which app to open is the first
+                            thing the customer needs. */}
+                        {settings?.transfer_bank_label && (
+                            <p className="text-[11px] font-black leading-[1.7] break-words">{settings.transfer_bank_label}</p>
+                        )}
                         {bankQrPayload ? (
                             // Redrawn from what the picture says: vector squares
                             // stay crisp through the thermal driver.
@@ -366,9 +370,6 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         )}
                         <p className="text-[10px] mt-2">{t.amount_to_transfer}</p>
                         <p className="font-black text-lg leading-tight">{formatTHB(bankQr.thb)}</p>
-                        {settings?.transfer_bank_label && (
-                            <p className="text-[11px] font-bold mt-1 leading-[1.7] break-words">{settings.transfer_bank_label}</p>
-                        )}
                     </div>
                 )}
 
