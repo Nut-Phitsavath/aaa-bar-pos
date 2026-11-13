@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { startOfDay } from 'date-fns'
 import { getSessionUser } from '@/lib/auth'
-import { calculateInclusiveTax, DEFAULT_RATE_LAK } from '@/lib/currency'
+import { DEFAULT_RATE_LAK } from '@/lib/currency'
 import { promoBlocker, promoDiscountFor } from '@/lib/promotions'
 import { decrementStock } from '@/lib/stock'
 // A bill's promo is a snapshot; adding a round can change what it is worth.
@@ -150,7 +150,6 @@ export async function POST(request: Request) {
         const settingsRows = await prisma.setting.findMany()
         const settingsMap: Record<string, string> = {}
         settingsRows.forEach(s => { settingsMap[s.key] = s.value })
-        const taxRate = Number(settingsMap.taxRate ?? settingsMap.tax_rate ?? 10) || 0
         const loyaltyRate = Number(settingsMap.loyaltyRate ?? settingsMap.loyalty_rate ?? 1000) || 1000
         // The same fallback settle uses, so a counter sale and a table bill on
         // the same night quote the same kip.
@@ -221,7 +220,7 @@ export async function POST(request: Request) {
             }
 
             serverTotal = Math.max(0, serverSubtotal - serverPromoDiscount - serverLoyaltyDiscount)
-            serverTax = calculateInclusiveTax(serverTotal, taxRate)
+            serverTax = 0 // VAT removed (Nov 2026)
 
             if (Math.round(parseFloat(total) || 0) !== serverTotal) {
                 console.warn(`[orders] Client total ${total} != server total ${serverTotal} (subtotal ${serverSubtotal}, promo ${serverPromoDiscount}, loyalty ${serverLoyaltyDiscount}); using server value.`)

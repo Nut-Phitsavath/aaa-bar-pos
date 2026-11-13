@@ -30,6 +30,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const user = await getSessionUser()
         if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+        // Optional body; an old till posting nothing still gets the Settings QR.
+        const body = await request.json().catch(() => ({}))
+        const pick: string | undefined = typeof body?.qr === 'string' ? body.qr : undefined
+
         const session = await prisma.tableSession.findUnique({
             where: { id },
             include: {
@@ -64,8 +68,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         // and this server is set up for it. The bank QR and Off need no call:
         // the slip prints the static QR, or nothing, by itself.
         const qrSettings = await prisma.setting.findMany({ where: { key: { in: ['bill_qr_mode', 'transfer_qr_url'] } } })
+        // Staff may pick the QR for this one print; Settings is the default.
         const mode = billQrMode(
-            qrSettings.find((s) => s.key === 'bill_qr_mode')?.value,
+            pick ?? qrSettings.find((s) => s.key === 'bill_qr_mode')?.value,
             Boolean(qrSettings.find((s) => s.key === 'transfer_qr_url')?.value),
         )
         if (mode === 'ONEPAY' && balance > 0 && !onepayConfigured()) {

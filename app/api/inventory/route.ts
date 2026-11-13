@@ -43,8 +43,9 @@ export async function POST(request: Request) {
             baseUnit: BASE_UNIT[mt],
             purchaseUnit: purchaseUnit || unit,
             purchaseMultiplier: multiplier,
-            mainStock: parseFloat(mainStock) || 0,
-            subStock: 0,
+            mainStock: 0,
+            // Opening stock: subStock is the one stock figure since Nov 2026.
+            subStock: parseFloat(mainStock) || 0,
             minStock: parseFloat(minStock) || 0,
             maxStock: parseFloat(maxStock) || 0,
             minStockSub: parseFloat(minStockSub) || 0,

@@ -51,12 +51,6 @@ export default function DashboardPage() {
         if (userRes.ok) {
           const userData = await userRes.json()
           setUser(userData.user)
-
-          // If staff, dashboard is not for them
-          if (userData.user.role === 'STAFF') {
-            window.location.href = '/pos'
-            return
-          }
         }
 
         // 2. Fetch stats
@@ -123,21 +117,24 @@ export default function DashboardPage() {
     "Today's Sales": DollarSign,
     "Orders": ShoppingCart,
     "Avg Order Value": TrendingUp,
-    "Low Stock Items": AlertTriangle
+    "Low Stock Items": AlertTriangle,
+    "Debt": Wallet
   }
 
   const statColors: Record<string, string> = {
     "Today's Sales": "text-emerald-600",
     "Orders": "text-blue-600",
     "Avg Order Value": "text-violet-600",
-    "Low Stock Items": "text-orange-600"
+    "Low Stock Items": "text-orange-600",
+    "Debt": "text-rose-600"
   }
 
   const statBgs: Record<string, string> = {
     "Today's Sales": "bg-emerald-50",
     "Orders": "bg-blue-50",
     "Avg Order Value": "bg-violet-50",
-    "Low Stock Items": "bg-orange-50"
+    "Low Stock Items": "bg-orange-50",
+    "Debt": "bg-rose-50"
   }
 
   // Find peak hour
@@ -186,8 +183,10 @@ export default function DashboardPage() {
       </div>
 
       {/* Primary Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        {data?.summary.map((stat: any) => {
+      {/* Fits four tiles or five: Accounting has no low-stock tile. */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-6">
+        {/* Accounting does not see the warehouse, low stock included. */}
+        {data?.summary.filter((stat: any) => !(user?.role === 'STAFF' && stat.title === "Low Stock Items")).map((stat: any) => {
           const Icon = statIcons[stat.title] || DollarSign
           return (
             <Card key={stat.title} className="p-6 border-none shadow-sm hover:shadow-md transition-shadow bg-white">
@@ -197,7 +196,8 @@ export default function DashboardPage() {
                     {stat.title === "Today's Sales" ? t.today_sales :
                       stat.title === "Orders" ? t.orders :
                         stat.title === "Avg Order Value" ? t.avg_order_value :
-                          stat.title === "Low Stock Items" ? t.low_stock_items : stat.title}
+                          stat.title === "Low Stock Items" ? t.low_stock_items :
+                            stat.title === "Debt" ? t.debt_today : stat.title}
                   </p>
                   <p className="text-2xl font-black text-slate-900 mb-1">
                     {stat.type === "currency" ? formatTHB(stat.value) : stat.value}
@@ -206,12 +206,12 @@ export default function DashboardPage() {
                     <span className={cn(
                       "text-xs font-bold px-1.5 py-0.5 rounded",
                       stat.change.startsWith('-') ? 'text-red-600 bg-red-50' :
-                        stat.title == "Low Stock Items" ? 'text-red-600 bg-red-50'
+                        stat.title == "Low Stock Items" || stat.title === "Debt" ? 'text-red-600 bg-red-50'
                           : 'text-emerald-600 bg-emerald-50'
                     )}>
                       {stat.change}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-medium">{t.vs_yesterday}</span>
+                    <span className="text-[10px] text-slate-400 font-medium">{stat.title === "Debt" ? t.tabs : t.vs_yesterday}</span>
                   </div>
                 </div>
                 <div className={cn(statBgs[stat.title], "p-3 rounded-2xl shadow-inner")}>
@@ -334,7 +334,7 @@ export default function DashboardPage() {
           </Card>
 
           {/* Low Stock Highlight */}
-          {data?.lowStockAlerts.length > 0 && (
+          {user?.role !== 'STAFF' && data?.lowStockAlerts.length > 0 && (
             <Card className="p-6 shadow-sm bg-orange-50 border border-orange-200">
               <div className="flex items-center gap-2 mb-3">
                 <AlertTriangle className="w-5 h-5 text-orange-600" />

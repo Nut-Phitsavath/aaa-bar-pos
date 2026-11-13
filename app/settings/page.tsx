@@ -235,6 +235,13 @@ export default function SettingsPage() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">{t.transfer_qr_hint}</p>
+              {/* Printed under the QR, so the customer opens the right bank app. */}
+              <Label className="pt-2 block">{t.bank_account_label}</Label>
+              <Input
+                value={settings.transfer_bank_label || ""}
+                placeholder="BCEL · AAA Co., Ltd · 010-12-00-xxxxxxxx"
+                onChange={(e) => setSettings({ ...settings, transfer_bank_label: e.target.value })}
+              />
             </div>
           </div>
         </Card>
@@ -372,14 +379,6 @@ export default function SettingsPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>{t.tax_rate}</Label>
-              <Input
-                type="number"
-                value={settings.taxRate || ""}
-                onChange={(e) => setSettings({ ...settings, taxRate: e.target.value })}
-              />
-            </div>
             <div className="space-y-2">
               <Label>{t.loyalty_rate_label}</Label>
               <Input

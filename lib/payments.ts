@@ -54,6 +54,24 @@ export function changeDue(billTotal: number, payments: PaymentLike[]): number {
     return Math.max(0, paidTotal(payments) - (billTotal || 0))
 }
 
+/**
+ * Cash received and change, for the printed bill.
+ *
+ * Worked out per cash payment - what was handed over against what that
+ * payment kept - because a bill paid 500 then 1,000 owes change only on the
+ * second note, never "all cash received minus the bill". Null when no cash
+ * payment recorded a tender (a comp, or one taken before tenders were kept).
+ */
+export function cashChange(
+    payments: (PaymentLike & { tendered?: number | null })[],
+): { received: number; change: number } | null {
+    const cash = payments.filter((p) => p.method === 'CASH' && !p.voidedAt && p.tendered != null)
+    if (cash.length === 0) return null
+    const received = cash.reduce((sum, p) => sum + (p.tendered ?? 0), 0)
+    const kept = cash.reduce((sum, p) => sum + (p.amount || 0), 0)
+    return { received, change: Math.max(0, received - kept) }
+}
+
 export function isFullySettled(billTotal: number, payments: PaymentLike[]): boolean {
     return balanceOf(billTotal, payments) <= 0
 }

@@ -51,6 +51,20 @@ export function billQrMode(value: string | null | undefined, hasBankQr: boolean)
     return hasBankQr ? 'BANK' : 'OFF'
 }
 
+/**
+ * The QRs staff can pick from when they print a bill.
+ *
+ * Only what this till can print right now: OnePay needs its keys on this
+ * server, the bank transfer needs the uploaded QR. With fewer than two there
+ * is nothing to ask, and the bill prints straight away.
+ */
+export function billQrChoices(opts: { onepayReady: boolean; hasBankQr: boolean }): Array<'ONEPAY' | 'BANK'> {
+    const choices: Array<'ONEPAY' | 'BANK'> = []
+    if (opts.onepayReady) choices.push('ONEPAY')
+    if (opts.hasBankQr) choices.push('BANK')
+    return choices
+}
+
 export type BillQr =
     | { kind: 'ONEPAY'; payload: string; thb: number }
     | { kind: 'BANK'; src: string; thb: number }

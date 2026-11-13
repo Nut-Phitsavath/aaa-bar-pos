@@ -50,6 +50,9 @@ export type ReceiptData = {
 
     paymentMethod?: string | null
     cashReceived?: number | null
+    /** Table bills: change worked out per cash payment (lib/payments cashChange).
+     *  Absent on a counter sale, where it is cashReceived less the total. */
+    change?: number | null
     /** Table bills only: settled so far, and what is still owed. */
     paid?: number
     balance?: number
@@ -100,7 +103,14 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
         // Lao sets vowel marks above AND below the baseline, so the tight
         // leading that suits Latin crushes them into the line above and below.
         // Relaxed leading is what stops the slip reading as a solid block.
-        <div id="printable-receipt" className="w-[80mm] mx-auto bg-white text-slate-900 px-4 py-5 text-sm leading-relaxed">
+        <div id="printable-receipt" className="bill-print w-[80mm] mx-auto bg-white text-slate-900 px-4 py-5 text-sm leading-relaxed">
+            {/* A thermal head has one shade: black. Greys, faded and italic
+                lines and 10px type print as broken dots, so on paper every
+                line is solid black, bold, and no smaller than 13px. */}
+            <style>{`@media print {
+                .bill-print, .bill-print * { color: #000 !important; opacity: 1 !important; font-style: normal !important; font-weight: 700 !important; }
+                .bill-print .text-\\[10px\\], .bill-print .text-\\[11px\\], .bill-print .text-xs { font-size: 13px !important; }
+            }`}</style>
             <div className="text-center mb-4">
                 {settings?.shopLogo && (
                     // Thermal heads are one-bit: a colour photo dithers into grey
@@ -241,16 +251,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         <span>-{formatTHB(data.discount!)}</span>
                     </div>
                 )}
-                <div className="flex justify-between gap-4 opacity-70 text-[11px]">
-                    <span>{t.subtotal_net}</span>
-                    <span>{formatTHB(data.total - data.tax)}</span>
-                </div>
-                {data.tax > 0 && (
-                    <div className="flex justify-between gap-4 opacity-70 text-[11px]">
-                        <span>VAT ({data.taxRate ?? settings?.taxRate ?? 0}%)</span>
-                        <span>{formatTHB(data.tax)}</span>
-                    </div>
-                )}
+                {/* No VAT line: tax was removed (Nov 2026). */}
 
                 {/* This is the row the printed slip showed as "ລວມທັງໝົດ฿50",
                     label welded to amount, because justify-between guarantees
@@ -294,7 +295,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                                 </div>
                                 <div className="flex justify-between gap-4 font-black text-lg text-emerald-700">
                                     <span>{t.change}</span>
-                                    <span>{formatTHB(Math.max(0, data.cashReceived - data.total))}</span>
+                                    <span>{formatTHB(data.change ?? Math.max(0, data.cashReceived - data.total))}</span>
                                 </div>
                             </>
                         )}
@@ -314,6 +315,8 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                             <QRCodeSVG value={qr.payload} size={150} level="H" />
                         </div>
                         <p className="font-black mt-1">{formatTHB(qr.thb)}</p>
+                        {/* Which app to open: the customer has several. */}
+                        <p className="text-[11px] font-bold mt-1">BCEL OnePay</p>
                     </div>
                 )}
 
@@ -343,6 +346,9 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         )}
                         <p className="text-[10px] mt-2">{t.amount_to_transfer}</p>
                         <p className="font-black text-lg leading-tight">{formatTHB(bankQr.thb)}</p>
+                        {settings?.transfer_bank_label && (
+                            <p className="text-[11px] font-bold mt-1 leading-[1.7] break-words">{settings.transfer_bank_label}</p>
+                        )}
                     </div>
                 )}
 

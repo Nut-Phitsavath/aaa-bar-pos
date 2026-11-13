@@ -118,7 +118,10 @@ model Ingredient {
   /// This is the number that used to be smeared across every recipe row as a
   /// repeating decimal.
   purchaseMultiplier Float               @default(1)
+  /// Unused since Nov 2026 (always 0); kept so old rows load. See subStock.
   mainStock          Float               @default(0)
+  /// THE stock figure since Nov 2026: warehouse and shop were merged into it
+  /// (migration 20261113130000_merge_stock). Named "sub" for history only.
   subStock           Float               @default(0)
   minStock           Float
   maxStock           Float
@@ -430,6 +433,9 @@ model Payment {
   sessionId     String
   method        String // CASH | ONEPAY | OWNER_VIP
   amount        Float // THB
+  /// CASH only: what the customer handed over. `amount` is what the bill kept;
+  /// the difference is the change printed on the bill. Null for anything else.
+  tendered      Float?
   /// ONEPAY only: PENDING until BCEL confirms, then PAID. A pending leg does
   /// not count towards the balance.
   paymentStatus String?      @default("PENDING")

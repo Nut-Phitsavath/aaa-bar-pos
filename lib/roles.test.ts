@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canManageUser, canManageStaff, isTillRole, isRole, usernameFrom } from './roles.ts'
+import { canManageUser, canManageStaff, isTillRole, isRole, usernameFrom, canOpen } from './roles.ts'
 
 test('an admin may manage every role', () => {
     for (const role of ['ADMIN', 'MANAGER', 'STAFF', 'WAITER']) {
@@ -61,4 +61,50 @@ test('a username can be derived from any name', () => {
     // A fully Lao name leaves nothing typeable behind, so it gets a handle.
     assert.equal(usernameFrom('ນົກ'), 'server')
     assert.equal(usernameFrom(''), 'server')
+})
+
+test('Accounting (STAFF) gets the dashboard and reports', () => {
+    assert.equal(canOpen('STAFF', '/dashboard'), true)
+    assert.equal(canOpen('STAFF', '/reports'), true)
+    assert.equal(canOpen('STAFF', '/api/reports/analytics'), true)
+    assert.equal(canOpen('STAFF', '/tables'), true)
+    assert.equal(canOpen('STAFF', '/pos/settle'), true)
+})
+
+test('Accounting never reaches the warehouse, by page or by API', () => {
+    assert.equal(canOpen('STAFF', '/inventory'), false)
+    assert.equal(canOpen('STAFF', '/inventory/audit-sheet'), false)
+    assert.equal(canOpen('STAFF', '/api/inventory'), false)
+    assert.equal(canOpen('STAFF', '/api/inventory/withdraw'), false)
+    assert.equal(canOpen('STAFF', '/api/inventory-categories'), false)
+    assert.equal(canOpen('STAFF', '/api/reports/variance'), false)
+    assert.equal(canOpen('STAFF', '/api/reports/export-inventory'), false)
+    assert.equal(canOpen('STAFF', '/menu'), false)
+    assert.equal(canOpen('STAFF', '/settings'), false)
+})
+
+test('a manager opens everything, warehouse included', () => {
+    assert.equal(canOpen('MANAGER', '/inventory'), true)
+    assert.equal(canOpen('MANAGER', '/api/inventory/withdraw'), true)
+    assert.equal(canOpen('ADMIN', '/settings'), true)
+})
+
+test('a waiter opens nothing, even with an old signed session', () => {
+    assert.equal(canOpen('WAITER', '/tables'), false)
+    assert.equal(canOpen('WAITER', '/api/menu'), false)
+})
+
+test('Accounting cannot read the stock log or recipes', () => {
+    assert.equal(canOpen('STAFF', '/api/stock-transactions'), false)
+    assert.equal(canOpen('STAFF', '/api/recipes'), false)
+})
+
+test('Accounting reads menu, settings and promotions but cannot change them', () => {
+    assert.equal(canOpen('STAFF', '/api/settings', 'GET'), true)
+    assert.equal(canOpen('STAFF', '/api/settings', 'POST'), false)
+    assert.equal(canOpen('STAFF', '/api/menu', 'GET'), true)
+    assert.equal(canOpen('STAFF', '/api/menu', 'POST'), false)
+    assert.equal(canOpen('STAFF', '/api/menu/abc', 'PUT'), false)
+    assert.equal(canOpen('STAFF', '/api/promotions', 'DELETE'), false)
+    assert.equal(canOpen('MANAGER', '/api/settings', 'POST'), true)
 })

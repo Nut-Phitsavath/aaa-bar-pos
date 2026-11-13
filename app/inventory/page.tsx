@@ -19,7 +19,6 @@ import { Header } from "@/components/header"
 import { FormattedNumberInput } from "@/components/ui/formatted-number-input"
 import { FormattedTextInput } from "@/components/ui/formatted-text-input"
 import { DepositDialog } from "@/components/inventory/deposit-dialog"
-import { WithdrawDialog } from "@/components/inventory/withdraw-dialog"
 import { ShopAdjustDialog } from "@/components/inventory/shop-adjust-dialog"
 import {
   Table,
@@ -81,13 +80,8 @@ export default function InventoryPage() {
   const [renameSaving, setRenameSaving] = useState(false)
   const [editingItem, setEditingItem] = useState<Ingredient | null>(null)
   const [activeTab, setActiveTab] = useState<"SUB" | "MAIN">("SUB")
-  const [isTransferOpen, setIsTransferOpen] = useState(false)
-  const [transferItem, setTransferItem] = useState<Ingredient | null>(null)
-  const [transferQty, setTransferQty] = useState("")
   const [isDepositOpen, setIsDepositOpen] = useState(false)
   const [depositItem, setDepositItem] = useState<Ingredient | null>(null)
-  const [isWithdrawOpen, setIsWithdrawOpen] = useState(false)
-  const [withdrawItem, setWithdrawItem] = useState<Ingredient | null>(null)
   const [shopAdjustItem, setShopAdjustItem] = useState<Ingredient | null>(null)
   const [isShopAdjustOpen, setIsShopAdjustOpen] = useState(false)
 
@@ -323,38 +317,6 @@ export default function InventoryPage() {
     setIsDialogOpen(true)
   }
 
-  const handleTransfer = async () => {
-    if (!transferItem || !transferQty) return
-    try {
-      // Record transaction
-      const res = await fetch('/api/stock-transactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ingredientId: transferItem.id,
-          type: 'TRANSFER',
-          // Typed in purchase units, moved in base units - staff carry bottles
-          // from the store room, not millilitres.
-          quantity: toBase(parseFloat(transferQty), transferItem.purchaseMultiplier),
-          fromStore: 'MAIN',
-          toStore: 'SUB'
-        })
-      })
-
-      if (res.ok) {
-        notify.success(t.transfer_success, { description: `${transferQty} ${transferItem.purchaseUnit} — ${transferItem.name} → ${t.to_shop}` })
-        setIsTransferOpen(false)
-        setTransferQty("")
-        fetchInventory()
-      } else {
-        notify.error(t.transfer_failed)
-      }
-    } catch (e) {
-      console.error(e)
-      notify.error(t.transfer_failed)
-    }
-  }
-
   const handleDelete = async (id: string) => {
     if (!(await confirm({ title: t.delete_confirm_title, description: t.cannot_be_undone, confirmLabel: t.delete, destructive: true }))) return
 
@@ -391,10 +353,10 @@ export default function InventoryPage() {
   }
 
   const getStockStatus = (item: Ingredient) => {
-    const isSub = activeTab === "SUB"
-    const stock = isSub ? item.subStock : item.mainStock
-    const min = isSub ? item.minStockSub : item.minStock
-    const max = isSub ? item.maxStockSub : item.maxStock
+    // One stock figure since Nov 2026: the warehouse and the shop are one.
+    const stock = item.subStock
+    const min = item.minStock
+    const max = item.maxStock
 
     if (stock <= min) {
       return { label: t.low_stock, color: "bg-red-100 text-red-800" }
@@ -432,10 +394,9 @@ export default function InventoryPage() {
         if (sortConfig.key === 'status') {
           // Helper to get priority (1: Low, 2: Over, 3: Normal)
           const getP = (i: Ingredient) => {
-            const isSub = activeTab === "SUB"
-            const stock = isSub ? i.subStock : i.mainStock
-            const min = isSub ? i.minStockSub : i.minStock
-            const max = isSub ? i.maxStockSub : i.maxStock
+            const stock = i.subStock
+            const min = i.minStock
+            const max = i.maxStock
 
             if (stock <= min) return 1
             if (stock >= max) return 2
@@ -470,16 +431,6 @@ export default function InventoryPage() {
         {/* Inventory View Tabs */}
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "SUB" | "MAIN")} className="w-full">
           <div className="flex justify-between items-center mb-6">
-            <TabsList className="grid w-full grid-cols-2 lg:w-[400px]">
-              <TabsTrigger value="SUB" className="font-bold h-11">
-                <Store className="w-4 h-4 mr-2" />
-                {t.shop_inventory || "Shop Inventory"}
-              </TabsTrigger>
-              <TabsTrigger value="MAIN" className="font-bold h-11">
-                <Warehouse className="w-4 h-4 mr-2" />
-                {t.warehouse || "Warehouse"}
-              </TabsTrigger>
-            </TabsList>
 
             <div className="flex gap-2">
               <div className="relative w-64">
@@ -656,7 +607,7 @@ export default function InventoryPage() {
                 </DialogContent>
               </Dialog>
 
-              {(activeTab == "MAIN" || activeTab == "SUB") ? (
+              {true ? (
                 <Dialog open={isDialogOpen} onOpenChange={requestClose}>
                   <DialogTrigger asChild>
                     <Button className="bg-amber-600 hover:bg-amber-700">
@@ -702,14 +653,15 @@ export default function InventoryPage() {
                           purchaseMultiplier: next.purchaseMultiplier,
                         })}
                       />
-                      <div className="space-y-2">
-                        <Label>{t.initial_warehouse_stock}</Label>
-                        {stockField("mainStock", "12")}
-                        <p className="text-xs text-muted-foreground">{t.shop_stock_starts_zero}</p>
-                      </div>
+                      {!editingItem && (
+                        <div className="space-y-2">
+                          <Label>{t.opening_stock}</Label>
+                          {stockField("mainStock", "12")}
+                        </div>
+                      )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2 p-3 bg-slate-50 rounded-lg">
-                          <Label className="text-amber-800 font-bold">🏭 {t.warehouse_limits}</Label>
+                          <Label className="text-amber-800 font-bold">{t.stock_limits}</Label>
                           <div className="space-y-2 mt-2">
                             <Label>{t.min_stock}</Label>
                             {stockField("minStock", "6")}
@@ -717,17 +669,6 @@ export default function InventoryPage() {
                           <div className="space-y-2">
                             <Label>{t.max_stock}</Label>
                             {stockField("maxStock", "60")}
-                          </div>
-                        </div>
-                        <div className="space-y-2 p-3 bg-amber-50 rounded-lg">
-                          <Label className="text-amber-800 font-bold">🏪 {t.shop_limits}</Label>
-                          <div className="space-y-2 mt-2">
-                            <Label>{t.min_stock}</Label>
-                            {stockField("minStockSub", "2")}
-                          </div>
-                          <div className="space-y-2">
-                            <Label>{t.max_stock}</Label>
-                            {stockField("maxStockSub", "12")}
                           </div>
                         </div>
                       </div>
@@ -755,19 +696,19 @@ export default function InventoryPage() {
               <p className="text-3xl font-bold">{ingredients.length}</p>
             </Card>
             <Card className="p-6">
-              <p className="text-sm text-muted-foreground mb-1">{t.low_stock} ({activeTab === "SUB" ? "Shop" : "Whse"})</p>
+              <p className="text-sm text-muted-foreground mb-1">{t.low_stock}</p>
               <p className="text-3xl font-bold text-red-600">
                 {ingredients.filter(i => {
-                  const stock = activeTab === "SUB" ? i.subStock : i.mainStock
-                  const min = activeTab === "SUB" ? i.minStockSub : i.minStock
+                  const stock = i.subStock
+                  const min = i.minStock
                   return stock <= min
                 }).length}
               </p>
             </Card>
             <Card className="p-6">
-              <p className="text-sm text-muted-foreground mb-1">{t.total_value} ({activeTab === "SUB" ? "Shop" : "Whse"})</p>
+              <p className="text-sm text-muted-foreground mb-1">{t.total_value}</p>
               <p className="text-2xl font-bold text-green-600">
-                {formatTHB(ingredients.reduce((sum, i) => sum + ((activeTab === "SUB" ? i.subStock : i.mainStock) * i.cost), 0))}
+                {formatTHB(ingredients.reduce((sum, i) => sum + ((i.subStock) * i.cost), 0))}
               </p>
             </Card>
           </div>
@@ -785,14 +726,14 @@ export default function InventoryPage() {
                       </div>
                     </TableHead>
                     <TableHead>{t.category || "Category"}</TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort(activeTab === 'SUB' ? 'subStock' : 'mainStock')}>
+                    <TableHead className="cursor-pointer" onClick={() => handleSort('subStock')}>
                       <div className="flex items-center gap-1">
-                        Stock ({activeTab === 'SUB' ? 'Shop' : 'Whse'})
+                        Stock
                         <ArrowUpDown className="h-3 w-3" />
                       </div>
                     </TableHead>
                     <TableHead>{t.unit}</TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort(activeTab === 'SUB' ? 'minStockSub' : 'minStock')}>
+                    <TableHead className="cursor-pointer" onClick={() => handleSort('minStock')}>
                       <div className="flex items-center gap-1">
                         {t.min_stock}
                         <ArrowUpDown className="h-3 w-3" />
@@ -830,71 +771,44 @@ export default function InventoryPage() {
                               was ever booked in - so it is shown rather than
                               clamped away, but shown in red because it is a
                               discrepancy to chase, not a stock level. */}
-                          <TableCell className={`font-bold text-lg tabular-nums ${(activeTab === "SUB" ? item.subStock : item.mainStock) < 0 ? "text-rose-600" : ""}`}>
+                          <TableCell className={`font-bold text-lg tabular-nums ${(item.subStock) < 0 ? "text-rose-600" : ""}`}>
                             {/* "3 bottles + 250 ml", not "907.2". Staff think
                                 in bottles even when the shelf is counted in ml. */}
-                            {formatStockOf(activeTab === "SUB" ? item.subStock : item.mainStock, item)}
+                            {formatStockOf(item.subStock, item)}
                           </TableCell>
                           <TableCell>{item.unit}</TableCell>
-                          <TableCell className="tabular-nums">{formatStock(activeTab === "SUB" ? item.minStockSub : item.minStock)}</TableCell>
+                          <TableCell className="tabular-nums">{formatStock(item.minStock)}</TableCell>
                           <TableCell>{formatTHB(item.cost)}</TableCell>
-                          <TableCell>{formatTHB((activeTab === 'SUB' ? item.subStock : item.mainStock) * item.cost)}</TableCell>
+                          <TableCell>{formatTHB((item.subStock) * item.cost)}</TableCell>
                           <TableCell>
                             <Badge className={status.color}>{status.label}</Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
-                              {activeTab === "MAIN" ? (
-                                <>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-11 border-green-200 text-green-700 bg-green-50 hover:bg-green-100"
-                                    onClick={() => { setDepositItem(item); setIsDepositOpen(true); }}
-                                  >
-                                    <ShoppingCart className="w-3 h-3 mr-1" />
-                                    In
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-11 border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100"
-                                    onClick={() => { setWithdrawItem(item); setIsWithdrawOpen(true); }}
-                                  >
-                                    <Minus className="w-3 h-3 mr-1" />
-                                    Out
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-11 border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100"
-                                    onClick={() => { setTransferItem(item); setIsTransferOpen(true); }}
-                                  >
-                                    To Shop
-                                  </Button>
-                                  <Button variant="ghost" size="icon" className="h-11 w-11 hover:bg-red-50 hover:text-red-600" onClick={() => handleDelete(item.id)}>
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                  <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => handleEdit(item)}>
-                                    <Edit className="w-4 h-4" />
-                                  </Button>
-                                </>
-                              ) : (
-                                <>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-11 border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100"
-                                    onClick={() => { setShopAdjustItem(item); setIsShopAdjustOpen(true); }}
-                                  >
-                                    <Settings className="w-4 h-4 mr-1" />
-                                    Adjust
-                                  </Button>
-                                  <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => handleEdit(item)}>
-                                    <Edit className="w-4 h-4" />
-                                  </Button>
-                                </>
-                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-11 border-green-200 text-green-700 bg-green-50 hover:bg-green-100"
+                                onClick={() => { setDepositItem(item); setIsDepositOpen(true); }}
+                              >
+                                <ShoppingCart className="w-3 h-3 mr-1" />
+                                In
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-11 border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100"
+                                onClick={() => { setShopAdjustItem(item); setIsShopAdjustOpen(true); }}
+                              >
+                                <Settings className="w-4 h-4 mr-1" />
+                                Adjust
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-11 w-11 hover:bg-red-50 hover:text-red-600" onClick={() => handleDelete(item.id)}>
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => handleEdit(item)}>
+                                <Edit className="w-4 h-4" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -912,50 +826,6 @@ export default function InventoryPage() {
             </div>
           </Card>
 
-          {/* Stock Transfer Dialog */}
-          <Dialog open={isTransferOpen} onOpenChange={setIsTransferOpen}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Transfer Stock: {transferItem?.name}</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Move stock from Warehouse to Shop for daily operations
-                </p>
-                <div className="space-y-2">
-                  <Label>
-                    {t.available_in_warehouse}{" "}
-                    <span className="tabular-nums">
-                      {transferItem ? formatStockOf(transferItem.mainStock, transferItem) : ""}
-                    </span>
-                  </Label>
-                  <Label>{t.quantity_to_transfer} ({transferItem?.purchaseUnit})</Label>
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      className="pr-20 tabular-nums"
-                      placeholder={t.enter_quantity}
-                      value={transferQty}
-                      onChange={e => setTransferQty(e.target.value)}
-                    />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-black text-slate-300 pointer-events-none uppercase text-xs tracking-widest">
-                      {transferItem?.purchaseUnit}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsTransferOpen(false)}>{t.cancel}</Button>
-                <Button
-                  className="bg-amber-600 hover:bg-amber-700"
-                  onClick={handleTransfer}
-                  disabled={!transferQty || parseFloat(transferQty) <= 0 || toBase(parseFloat(transferQty), transferItem?.purchaseMultiplier ?? 1) > (transferItem?.mainStock || 0)}
-                >
-                  Transfer to Shop
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
 
           {/* New Transaction Dialogs */}
           <DepositDialog
@@ -963,12 +833,6 @@ export default function InventoryPage() {
             onOpenChange={setIsDepositOpen}
             ingredient={depositItem}
             onSuccess={() => { fetchInventory(); setDepositItem(null); }}
-          />
-          <WithdrawDialog
-            open={isWithdrawOpen}
-            onOpenChange={setIsWithdrawOpen}
-            ingredient={withdrawItem}
-            onSuccess={() => { fetchInventory(); setWithdrawItem(null); }}
           />
           <ShopAdjustDialog
             open={isShopAdjustOpen}

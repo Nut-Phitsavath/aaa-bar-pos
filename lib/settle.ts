@@ -1,7 +1,7 @@
 import { prisma } from './prisma'
 import { sessionTotal, sessionBillTotal } from './sessions'
 import { isFullySettled, isConfirmed } from './payments'
-import { DEFAULT_RATE_LAK, taxRateOf } from './currency'
+import { DEFAULT_RATE_LAK } from './currency'
 
 /**
  * Server-side settlement. The one place a table bill becomes closed.
@@ -46,7 +46,7 @@ export async function closeSessionIfSettled(sessionId: string): Promise<{
         return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
     }
     const fxRateLAK = rateOf('rate_lak', DEFAULT_RATE_LAK)
-    const taxRate = taxRateOf(valueOf('taxRate') ?? valueOf('tax_rate'))
+    const taxRate = 0 // VAT removed (Nov 2026); column kept for old bills
 
     const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
     const closedAt = new Date()

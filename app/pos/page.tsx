@@ -22,7 +22,7 @@ import {
 import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
-import { formatTHB, calculateChange, THB_DENOMINATIONS, calculateTax, calculateInclusiveTax } from "@/lib/currency"
+import { formatTHB, calculateChange, THB_DENOMINATIONS } from "@/lib/currency"
 import { counterTenders } from "@/lib/bills"
 import { promoBlocker, promoDiscountFor, type PromoBlocker } from "@/lib/promotions"
 import { recentDuplicates, type DuplicateWarning } from "@/lib/duplicates"
@@ -256,7 +256,7 @@ function POSPageInner() {
     // Final total customer pays (after discounts, tax is inclusive). Floored at
     // zero: a fixed promo bigger than the cart makes the order free, not negative.
     const finalTotal = Math.max(0, subtotal - promoDiscount - loyaltyDiscount)
-    const tax = calculateInclusiveTax(finalTotal, Number(sysSettings.taxRate) || 0)
+    const tax = 0 // VAT removed
 
     return { subtotal, tax, total: finalTotal, promoDiscount, loyaltyDiscount, discount: promoDiscount + loyaltyDiscount }
   }, [cart, cartItemCount, appliedPromo, loyaltyDiscount, sysSettings.taxRate])
@@ -835,7 +835,7 @@ function POSPageInner() {
 
           const subtotal = Math.round(existingCart.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0))
           const total = subtotal
-          const tax = calculateInclusiveTax(total, Number(sysSettings.taxRate) || 0)
+          const tax = 0 // VAT removed
 
           await fetch('/api/orders', {
             method: 'POST',
@@ -1716,7 +1716,7 @@ function POSPageInner() {
                   // Auto-hold current first
                   const subtotal = Math.round(cart.reduce((sum, item) => sum + item.price * item.quantity, 0))
                   const total = subtotal
-                  const tax = calculateInclusiveTax(total, Number(sysSettings.taxRate) || 0)
+                  const tax = 0 // VAT removed
 
                   await fetch('/api/orders', {
                     method: 'POST',

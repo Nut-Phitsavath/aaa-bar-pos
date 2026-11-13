@@ -17,7 +17,7 @@ interface DepositDialogProps {
     ingredient: (UnitBearing & {
         id: string
         name: string
-        mainStock: number
+        subStock: number
     }) | null
     onSuccess: () => void
 }
@@ -88,9 +88,9 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess }: Dep
 
                 <div className="space-y-4">
                     <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                        <p className="text-sm text-muted-foreground">{t.current_warehouse_stock}</p>
+                        <p className="text-sm text-muted-foreground">{t.current_stock}</p>
                         <p className="text-2xl font-bold text-blue-700 tabular-nums">
-                            {formatStockOf(ingredient.mainStock, ingredient)}
+                            {formatStockOf(ingredient.subStock, ingredient)}
                         </p>
                     </div>
 
@@ -113,7 +113,7 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess }: Dep
                         <p className="text-xs text-muted-foreground tabular-nums">
                             {t.new_stock_will_be}{" "}
                             {formatStockOf(
-                                ingredient.mainStock + toBase(parseFloat(quantity) || 0, ingredient.purchaseMultiplier),
+                                ingredient.subStock + toBase(parseFloat(quantity) || 0, ingredient.purchaseMultiplier),
                                 ingredient
                             )}
                         </p>

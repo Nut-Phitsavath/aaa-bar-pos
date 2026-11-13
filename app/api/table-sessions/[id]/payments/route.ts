@@ -89,6 +89,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     session: { connect: { id } },
                     method,
                     amount: applied,
+                    // Kept so the bill can print the change; `amount` alone loses it.
+                    tendered: method === 'CASH' ? requested : null,
                     paymentStatus: method === 'ONEPAY' ? 'PENDING' : 'PAID',
                     user: { connect: { id: user.id } },
                     ...(openShift ? { shift: { connect: { id: openShift.id } } } : {}),

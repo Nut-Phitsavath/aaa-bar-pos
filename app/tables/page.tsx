@@ -18,6 +18,7 @@ import { resolveTableState, isSeatable, type TableState } from "@/lib/table-stat
 import { formatDuration, openedClock } from "@/lib/sessions"
 import { canManageTables } from "@/lib/roles"
 import { notify } from "@/components/ui/sonner"
+import { useConfirm } from "@/components/confirm-provider"
 import { isCounter } from "@/lib/counter"
 import { billLabel, orderBills } from "@/lib/table-ops"
 
@@ -62,6 +63,7 @@ const POLL_MS = 5000
 
 export default function TablesPage() {
   const { t } = useTranslation()
+  const confirm = useConfirm()
   const { status: shiftStatus } = useShift()
   const router = useRouter()
   const [tables, setTables] = useState<TableWithSession[]>([])
@@ -312,6 +314,19 @@ export default function TablesPage() {
     if (table.session) {
       router.push(`/pos?session=${table.session.id}`)
       return
+    }
+    // A booked table is being held for someone. Seating walk-ins there by a
+    // stray tap gives it away, so say whose it is and make arrival a choice.
+    if (states.get(table.id)?.state === "RESERVED") {
+      const arrived = await confirm({
+        title: t.booked_by
+          .replace("{name}", table.reservedFor ?? "")
+          .replace("{time}", table.reservedAt ? openedClock(table.reservedAt) : ""),
+        description: t.booked_confirm_desc,
+        confirmLabel: t.guests_arrived,
+      })
+      if (!arrived) return
+      await cancelReservation(table)
     }
     setOpening(table.id)
     try {

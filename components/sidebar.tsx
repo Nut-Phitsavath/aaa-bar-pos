@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useTranslation } from "@/hooks/use-translation"
 import { useShift } from "@/components/shift-provider"
+import { canOpen } from "@/lib/roles"
 import { ShiftDialog } from "@/components/shift-dialog"
 import { CloseShiftDialog } from "@/components/close-shift-dialog"
 import { useBrand, BrandMark, BrandName, PoweredBy } from "@/components/brand"
@@ -138,11 +139,8 @@ export function Sidebar() {
 
     const filteredNavItems = mainNavItems.filter(item => {
         // Staff restrictions
-        if (isStaff) {
-            // The floor, not a POS item: walk-ins are bills on the counter there.
-            const staffAllowed = ['/tables', '/orders', '/users', '/inventory']
-            return staffAllowed.includes(item.href)
-        }
+        // Accounting: the same rule the proxy enforces (lib/roles canOpen).
+        if (isStaff) return canOpen('STAFF', item.href)
 
         if ((item as any).adminOnly) return user?.role === 'ADMIN'
         if ((item as any).managerAllowed) return isSpecialRole

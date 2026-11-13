@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
+import { isTillRole } from '@/lib/roles'
 import { cookieSecure } from '@/lib/cookie-scope'
 import { cookies } from 'next/headers'
 import { SESSION_COOKIE, sessionSecret, signSession } from '@/lib/session'
@@ -25,6 +26,11 @@ export async function POST(request: Request) {
 
         if (!user || !user.isActive) {
             return NextResponse.json({ error: 'Invalid User' }, { status: 401 })
+        }
+
+        // Checked before the PIN, so a waiter's PIN is never even tried.
+        if (!isTillRole(user.role)) {
+            return NextResponse.json({ error: 'This person does not sign in at the till' }, { status: 403 })
         }
 
         const isMatch = await bcrypt.compare(pin, user.pin)

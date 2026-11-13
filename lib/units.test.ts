@@ -60,15 +60,15 @@ test('rounding respects the measure type', () => {
 
 test('a part-used bottle reads as something a person can count', () => {
     const opts = { measureType: 'VOLUME' as const, purchaseUnit: 'bottle', multiplier: 700 }
-    assert.equal(formatDual(2350, opts), '3 bottles + 250 ml')
-    assert.equal(formatDual(2100, opts), '3 bottles')
+    assert.equal(formatDual(2350, opts), '3 bottle + 250 ml')
+    assert.equal(formatDual(2100, opts), '3 bottle')
     assert.equal(formatDual(250, opts), '250 ml')
     assert.equal(formatDual(0, opts), '0 ml')
 })
 
 test('whole-unit stock reads as a plain count', () => {
     const opts = { measureType: 'EACH' as const, purchaseUnit: 'bottle', multiplier: 1 }
-    assert.equal(formatDual(47, opts), '47 bottles')
+    assert.equal(formatDual(47, opts), '47 bottle')
     assert.equal(formatDual(1, opts), '1 bottle')
 })
 
@@ -76,7 +76,7 @@ test('negative stock still reads correctly rather than inverting', () => {
     // Stock below zero is a discrepancy the manager must see, so it has to
     // print as a number, not as nonsense from a floor() on a negative.
     const opts = { measureType: 'VOLUME' as const, purchaseUnit: 'bottle', multiplier: 700 }
-    assert.equal(formatDual(-2350, opts), '-3 bottles + 250 ml')
+    assert.equal(formatDual(-2350, opts), '-3 bottle + 250 ml')
 })
 
 test('the echo reads back what was entered, in words', () => {
@@ -153,4 +153,14 @@ test('a zero cost is allowed - not everything has a price yet', () => {
     })
     assert.equal(d.valid, true)
     assert.equal(d.costPerBase, 0)
+})
+
+test('a unit is never pluralised with an English s, so a Lao unit stays Lao', () => {
+    const opts = { measureType: 'EACH' as const, purchaseUnit: 'ຂວດ', multiplier: 1 }
+    assert.equal(formatDual(3, opts), '3 ຂວດ')
+    const d = describeConversion({
+        name: 'Beer Lao', measureType: 'EACH',
+        purchaseUnit: 'ຂວດ', purchaseMultiplier: 1, cost: 0,
+    })
+    assert.doesNotMatch(d.sentence, /ດs/)
 })

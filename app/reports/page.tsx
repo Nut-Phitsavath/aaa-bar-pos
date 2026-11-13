@@ -53,9 +53,7 @@ export default function ReportsPage() {
         const res = await fetch('/api/auth/me')
         if (res.ok) {
           const d = await res.json()
-          if (d.user.role === 'STAFF') {
-            window.location.href = '/pos'
-          }
+          setIsStaff(d.user.role === 'STAFF')
         }
       } catch (e) { }
     }
@@ -96,6 +94,7 @@ export default function ReportsPage() {
   const [windowTo, setWindowTo] = useState<number | null>(null)
 
   const [refunds, setRefunds] = useState<any>(null)
+  const [isStaff, setIsStaff] = useState(false)
   const [isLoadingRefunds, setIsLoadingRefunds] = useState(false)
 
   const fetchRefunds = async () => {
@@ -315,13 +314,6 @@ export default function ReportsPage() {
             </Card>
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
-                <CardDescription>{t.tax_collected}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatTHB(data?.summary.taxCollected || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.estimated_vat_sales_tax}</p>
-              </CardHeader>
-            </Card>
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
                 <CardDescription>{t.orders}</CardDescription>
                 <CardTitle className="text-2xl font-bold">{data?.summary.totalOrders || 0}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.total_completed_transactions}</p>
@@ -362,6 +354,14 @@ export default function ReportsPage() {
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.table_discounts_desc}</p>
               </CardHeader>
             </Card>
+            {/* Debt: bills closed onto a customer's tab, same rule as the Z. */}
+            <Card className="shadow-none bg-slate-50/50">
+              <CardHeader className="p-4">
+                <CardDescription>{t.debt_period}</CardDescription>
+                <CardTitle className="text-2xl font-bold text-rose-700">{formatTHB(data?.owed?.total || 0)}</CardTitle>
+                <p className="text-[14px] text-muted-foreground mt-1 font-semibold">{data?.owed?.tabs?.length || 0} {t.tabs}</p>
+              </CardHeader>
+            </Card>
             {/* The number a bar is actually run on, and the one this page made
                 you derive from two other cards. Coloured against the same
                 bands the recipe editor uses. */}
@@ -396,14 +396,15 @@ export default function ReportsPage() {
             <TabsList className="bg-muted p-1 rounded-lg flex flex-wrap h-auto justify-start gap-1">
             <TabsTrigger value="overview">{t.overview}</TabsTrigger>
             <TabsTrigger value="products">{t.product_performance}</TabsTrigger>
-            <TabsTrigger value="inventory">{t.inventory}</TabsTrigger>
+            {/* Accounting: no warehouse or stock reports (lib/roles canOpen). */}
+            {!isStaff && <TabsTrigger value="inventory">{t.inventory}</TabsTrigger>}
             <TabsTrigger value="advanced" onClick={fetchRefunds}>{t.advanced_and_refunds}</TabsTrigger>
             <TabsTrigger value="operations">{t.operations_payments}</TabsTrigger>
             <TabsTrigger value="promotions">{t.promotions_roi}</TabsTrigger>
             <TabsTrigger value="servers">{t.server_staff}</TabsTrigger>
             <TabsTrigger value="voids">{t.void_audit}</TabsTrigger>
             <TabsTrigger value="exchanges">{t.exchange_log}</TabsTrigger>
-            <TabsTrigger value="variance">{t.variance}</TabsTrigger>
+            {!isStaff && <TabsTrigger value="variance">{t.variance}</TabsTrigger>}
             </TabsList>
           </div>
 
@@ -1203,42 +1204,6 @@ export default function ReportsPage() {
                       </div>
                     ))}
                     {(!data?.inventoryStats?.depletion || data.inventoryStats.depletion.length === 0) && (
-                      <p className="text-center py-10 text-muted-foreground italic">{t.no_data_for_period}</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Every one of these is stock back on the shelf on a member of
-                staff's word, with nobody checking it arrived (req #14). When a
-                count comes up short, this is where to look first. */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <History className="w-5 h-5 text-blue-500" />
-                    {t.returned_unopened_title}
-                  </CardTitle>
-                  <CardDescription>{t.returned_unopened_desc}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {data?.inventoryStats?.returnedUnopened?.map((item: any, i: number) => (
-                      <div key={i} className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0">
-                        <div className="flex items-center gap-3">
-                          <Badge variant="outline" className="w-6 h-6 rounded-full flex items-center justify-center p-0">{i + 1}</Badge>
-                          <div>
-                            <p className="font-bold text-slate-800">{item.name}</p>
-                            <p className="text-xs text-muted-foreground">{item.transactions} {t.transactions_lower}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-black text-blue-600">{item.quantity} {item.unit}</p>
-                        </div>
-                      </div>
-                    ))}
-                    {(!data?.inventoryStats?.returnedUnopened || data.inventoryStats.returnedUnopened.length === 0) && (
                       <p className="text-center py-10 text-muted-foreground italic">{t.no_data_for_period}</p>
                     )}
                   </div>

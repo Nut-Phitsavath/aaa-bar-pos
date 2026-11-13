@@ -21,19 +21,6 @@
 /** 1 THB = this many LAK. Market was ~680 when written; owner sets the real one. */
 export const DEFAULT_RATE_LAK = 680
 
-/** Thai VAT, and what the order path already falls back to. Owner can set 0. */
-export const DEFAULT_TAX_RATE = 10
-
-/**
- * Reads a VAT rate out of settings. Separate from the FX readers because 0 is a
- * real answer here - a bar not registered for VAT charges none - so this only
- * rejects a missing or unparseable value, not a zero one.
- */
-export function taxRateOf(value: string | undefined): number {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_TAX_RATE
-}
-
 const group = (n: number, decimals = 0) =>
     new Intl.NumberFormat('en-US', {
         minimumFractionDigits: decimals,
@@ -82,16 +69,6 @@ export function calculateChange(total: number, cashReceived: number) {
     return { totalChange, denominations }
 }
 
-export function calculateTax(amount: number, rate: number = 10): number {
-    return Math.round(safe(amount) * (rate / 100))
-}
-
-export function calculateInclusiveTax(total: number, rate: number = 10): number {
-    if (rate <= 0) return 0
-    const net = safe(total) / (1 + rate / 100)
-    return Math.round(safe(total) - net)
-}
-
 /**
  * Which rates a bill is shown at. Closed bills read the rates stamped on them
  * at settle; only an open bill quotes today's. Resolved in one place so no
@@ -108,11 +85,13 @@ export function calculateInclusiveTax(total: number, rate: number = 10): number 
  */
 export function billRates(
     bill: { status: string; fxRateLAK: number | null; taxRate: number | null },
-    live: { lak: number; tax: number }
-): { lak: number | null; tax: number | null } {
+    live: { lak: number }
+): { lak: number | null; tax: number } {
+    // VAT is gone (on-site feedback, Nov 2026): no bill shows any, even one
+    // closed with a rate stamped. The taxRate column stays so old rows load.
     if (bill.status === 'CLOSED') {
-        return { lak: bill.fxRateLAK, tax: bill.taxRate }
+        return { lak: bill.fxRateLAK, tax: 0 }
     }
-    return { lak: live.lak, tax: live.tax }
+    return { lak: live.lak, tax: 0 }
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { SESSION_COOKIE, isPublicApi, readSession, sessionSecret } from '@/lib/session'
+import { canOpen } from '@/lib/roles'
 
 /**
  * The quick check in front of every page and API route (Next.js 16 calls this
@@ -33,7 +34,17 @@ export function proxy(request: NextRequest) {
 
     // The API: signed in, or one of the few public routes.
     if (path.startsWith('/api/')) {
-        if (session || isPublicApi(request.method, path)) return NextResponse.next()
+        // Public first: the PIN screen's own calls must work even for a browser
+        // still carrying a stale waiter cookie, or nobody could sign in there.
+        if (isPublicApi(request.method, path)) return NextResponse.next()
+        // Signed in is not enough: Accounting is kept out of the warehouse
+        // APIs, not just its pages, and a waiter session opens nothing.
+        if (session && !canOpen(session.role, path, request.method)) {
+            const res = NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+            if (session.role === 'WAITER') res.cookies.delete(SESSION_COOKIE)
+            return res
+        }
+        if (session) return NextResponse.next()
         return clearBadCookie(NextResponse.json({ error: 'Not signed in' }, { status: 401 }))
     }
 
@@ -67,13 +78,15 @@ export function proxy(request: NextRequest) {
 
         // Role-based access, from the signed role.
         const role = session.role
-        const staffRestrictedRoutes = ['/promotions', '/reports', '/menu', '/settings', '/dashboard']
 
-        if (role === 'STAFF' && staffRestrictedRoutes.some(route => path.startsWith(route))) {
-            // Bounce staff to the floor plan, which is where they land at login.
+        if (!canOpen(role, path)) {
+            // Accounting goes back to the floor plan, where they land at login.
+            // A waiter session is no session at all: back to the PIN screen.
             const url = request.nextUrl.clone()
-            url.pathname = '/tables'
-            return NextResponse.redirect(url)
+            url.pathname = role === 'WAITER' ? '/pin-login' : '/tables'
+            const res = NextResponse.redirect(url)
+            if (role === 'WAITER') res.cookies.delete(SESSION_COOKIE)
+            return res
         }
 
         if (role === 'KITCHEN') {

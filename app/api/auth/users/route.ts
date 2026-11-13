@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { TILL_ROLES } from '@/lib/roles'
 
 /**
  * Who can sign in, for the PIN screen - the one staff list served before
@@ -11,7 +12,8 @@ import { prisma } from '@/lib/prisma'
 export async function GET() {
     try {
         const users = await prisma.user.findMany({
-            where: { isActive: true },
+            // Waiters are named on rounds, never signed in: not on the PIN screen.
+            where: { isActive: true, role: { in: [...TILL_ROLES] } },
             select: {
                 username: true,
                 name: true,

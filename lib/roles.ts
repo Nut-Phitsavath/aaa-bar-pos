@@ -27,6 +27,37 @@ export function isTillRole(role: string): boolean {
     return (TILL_ROLES as readonly string[]).includes(role)
 }
 
+/**
+ * Where Accounting (the STAFF role) may not go: the warehouse, by page or by
+ * API, and the screens that set prices and settings. They run the till and
+ * read the money; stock belongs to the manager.
+ */
+const STAFF_DENIED = [
+    '/inventory', '/api/inventory', '/api/reports/variance', '/api/reports/export-inventory',
+    '/api/stock-transactions', '/api/recipes',
+    '/menu', '/settings', '/promotions',
+]
+
+/** The till reads these to sell; only a manager changes them. */
+const STAFF_READ_ONLY = ['/api/settings', '/api/menu', '/api/promotions']
+
+/**
+ * May someone of this role open this page or API path?
+ *
+ * One rule for the proxy (pages and APIs alike) and the sidebar, so a hidden
+ * link and a refused request can never disagree. A WAITER is never signed in,
+ * so a session claiming that role - say one signed before waiters were shut
+ * out - opens nothing.
+ */
+export function canOpen(role: string, path: string, method = 'GET'): boolean {
+    if (role === 'WAITER') return false
+    if (role === 'STAFF') {
+        if (STAFF_DENIED.some((p) => path.startsWith(p))) return false
+        if (method !== 'GET' && STAFF_READ_ONLY.some((p) => path.startsWith(p))) return false
+    }
+    return true
+}
+
 /** Who may open the staff screen or the floor plan editor at all. */
 export function canManageStaff(actorRole: string | undefined | null): boolean {
     return actorRole === 'ADMIN' || actorRole === 'MANAGER'

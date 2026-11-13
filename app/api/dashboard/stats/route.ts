@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { owedIn } from '@/lib/z-report'
 
 export async function GET() {
     try {
@@ -39,6 +40,19 @@ export async function GET() {
         const allIngredients = await prisma.ingredient.findMany()
         const lowStockItemsDetailed = allIngredients.filter(i => i.subStock <= i.minStock)
         const lowStockCountNum = lowStockItemsDetailed.length
+
+        // Debt (ໜີ້) run up today: the Z report's rule (lib/z-report owedIn), so
+        // the dashboard, the reports page and the Z agree on the figure.
+        const tabSessions = await prisma.tableSession.findMany({
+            where: { closedAt: { gte: startOfToday }, customerId: { not: null } },
+            include: {
+                table: { select: { name: true } },
+                customer: { select: { name: true } },
+                orders: { select: { status: true, total: true, tax: true, items: { select: { total: true, voidedAt: true } } } },
+                payments: true,
+            },
+        })
+        const owedToday = owedIn(tabSessions, startOfToday, now)
 
         // 5. Active Orders
         const activeOrders = await prisma.order.findMany({
@@ -117,6 +131,12 @@ export async function GET() {
                     title: "Avg Order Value",
                     value: aovToday,
                     change: `${aovChangeNum > 0 ? '+' : ''}${aovChangeNum.toFixed(1)}%`,
+                    type: "currency"
+                },
+                {
+                    title: "Debt",
+                    value: owedToday.total,
+                    change: `${owedToday.tabs.length}`,
                     type: "currency"
                 },
                 {

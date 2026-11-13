@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
     isConfirmed, paidTotal, balanceOf, changeDue, canAcceptPayment, isFullySettled,
-    discountAmount, billTotalOf, outstandingOf, canDiscount,
+    discountAmount, billTotalOf, outstandingOf, canDiscount, cashChange,
 } from './payments.ts'
 
 const cash = (amount: number) => ({ method: 'CASH', amount, paymentStatus: 'PAID' })
@@ -247,4 +247,36 @@ test('an ordinary discount, and clearing one, are allowed', () => {
     assert.deepEqual(canDiscount(400, 'PERCENT', 10), { ok: true })
     assert.deepEqual(canDiscount(400, null, 900), { ok: true })
     assert.deepEqual(canDiscount(400, 'FIXED', 0), { ok: true })
+})
+
+test('cashChange: one cash payment hands back what was over', () => {
+    assert.deepEqual(
+        cashChange([{ method: 'CASH', amount: 1320, tendered: 1500 }]),
+        { received: 1500, change: 180 },
+    )
+})
+
+test('cashChange: two cash payments add up per payment, not against the bill', () => {
+    assert.deepEqual(
+        cashChange([
+            { method: 'CASH', amount: 500, tendered: 500 },
+            { method: 'CASH', amount: 820, tendered: 1000 },
+        ]),
+        { received: 1500, change: 180 },
+    )
+})
+
+test('cashChange: a comp or an old payment with no tender prints nothing', () => {
+    assert.equal(cashChange([{ method: 'CASH', amount: 1320 }]), null)
+    assert.equal(cashChange([{ method: 'ONEPAY', amount: 1320, paymentStatus: 'PAID' }]), null)
+})
+
+test('cashChange: a refunded cash payment is left out', () => {
+    assert.deepEqual(
+        cashChange([
+            { method: 'CASH', amount: 1320, tendered: 1500, voidedAt: '2026-11-13T10:00:00Z' },
+            { method: 'CASH', amount: 1320, tendered: 2000 },
+        ]),
+        { received: 2000, change: 680 },
+    )
 })
