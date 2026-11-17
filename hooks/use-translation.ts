@@ -9,8 +9,13 @@ export function useTranslation() {
     const dict = translations[lang] as Record<string, string>
 
     const t = new Proxy(dict, {
-        get(target, prop: string) {
-            return target[prop] ?? `⚠️ ${prop}`
+        get(target, prop) {
+            // Handle Symbol properties safely
+            if (typeof prop === "symbol") {
+                return Reflect.get(target, prop)
+            }
+
+            return target[prop as keyof typeof target] ?? `ERROR: ${prop}`
         },
     })
 

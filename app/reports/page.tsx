@@ -16,7 +16,11 @@ import {
 } from "recharts"
 import {
   Calendar as CalendarIcon, Download, TrendingUp, DollarSign, ShoppingBag,
-  CreditCard, TrendingDown, Clock, Tag, Package, AlertTriangle, Search, Filter, Target, ArrowRightLeft, ShoppingCart, History, ChevronRight
+  CreditCard, TrendingDown, Clock, Tag, Package, AlertTriangle, Search, Filter, Target, ArrowRightLeft, ShoppingCart, History, ChevronRight,
+  RotateCcw,
+  SlidersHorizontal,
+  PackageMinus,
+  Receipt
 } from "lucide-react"
 import Link from "next/link"
 import { formatTHB } from "@/lib/currency"
@@ -1080,7 +1084,7 @@ export default function ReportsPage() {
               <Card className="p-4 ">
                 <div className="flex items-center gap-3">
                   <div className="bg-purple-100 p-2 rounded-lg">
-                    <ShoppingCart className="w-5 h-5 text-purple-600" />
+                    <Receipt className="w-5 h-5 text-purple-600" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground uppercase font-bold">{t.poured_caps}</p>
@@ -1091,7 +1095,7 @@ export default function ReportsPage() {
               <Card className="p-4 ">
                 <div className="flex items-center gap-3">
                   <div className="bg-green-100 p-2 rounded-lg">
-                    <Package className="w-5 h-5 text-green-600" />
+                    <ShoppingCart className="w-5 h-5 text-green-600" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground uppercase font-bold">{t.received_caps}</p>
@@ -1102,7 +1106,7 @@ export default function ReportsPage() {
               <Card className="p-4 ">
                 <div className="flex items-center gap-3">
                   <div className="bg-blue-100 p-2 rounded-lg">
-                    <History className="w-5 h-5 text-blue-600" />
+                    <RotateCcw className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground uppercase font-bold">{t.returned_caps}</p>
@@ -1124,7 +1128,7 @@ export default function ReportsPage() {
               <Card className="p-4 ">
                 <div className="flex items-center gap-3">
                   <div className="bg-amber-100 p-2 rounded-lg">
-                    <Package className="w-5 h-5 text-amber-800" />
+                    <SlidersHorizontal className="w-5 h-5 text-amber-800" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground uppercase font-bold">{t.adjusted_caps}</p>
@@ -1186,7 +1190,7 @@ export default function ReportsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <ShoppingCart className="w-5 h-5 text-purple-500" />
+                    <Receipt className="w-5 h-5 text-purple-500" />
                     {t.off_the_shelf}
                   </CardTitle>
                   <CardDescription>{t.off_the_shelf_desc}</CardDescription>
