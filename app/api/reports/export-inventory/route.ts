@@ -48,8 +48,6 @@ export async function GET(request: Request) {
             item: tx.ingredient.name,
             quantity: tx.quantity,
             unit: tx.ingredient.unit,
-            fromStore: tx.fromStore || '-',
-            toStore: tx.toStore || '-',
             staff: tx.user?.name || '-',
             reason: tx.reason || '-',
             cost: tx.cost || 0,
@@ -69,8 +67,6 @@ export async function GET(request: Request) {
             { wch: max_width + 5 }, // item
             { wch: 10 }, // quantity
             { wch: 8 },  // unit
-            { wch: 12 }, // fromStore
-            { wch: 12 }, // toStore
             { wch: 15 }, // staff
             { wch: 20 }, // reason
             { wch: 10 }, // cost

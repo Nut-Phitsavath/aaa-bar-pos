@@ -10,8 +10,7 @@ import { Header } from "@/components/header"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
-import { Plus, Edit, Trash2, Search, ImageIcon, X, Check, GripVertical, ClipboardList, Printer } from "lucide-react"
-import Link from "next/link"
+import { Plus, Edit, Trash2, Search, ImageIcon, X, Check, GripVertical, Printer } from "lucide-react"
 import Image from "next/image"
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
@@ -187,17 +186,6 @@ export default function MenuPage() {
     )
   }, [menuItems, searchQuery, activeCategory])
 
-  /**
-   * How many items sell but deduct no stock.
-   *
-   * Counted across the whole menu, not the current filter: the work does not
-   * stop existing because you are looking at one category.
-   */
-  const missingRecipes = useMemo(
-    () => menuItems.filter((m) => m._count?.recipes === 0).length,
-    [menuItems]
-  )
-
   const handleEdit = (item: MenuItem) => {
     setEditingItem(item)
 
@@ -360,27 +348,6 @@ export default function MenuPage() {
               className="pl-10"
             />
           </div>
-          {/* Sits with the other things you can do, and says whether there is
-              anything to do: an item that sells but deducts no stock is
-              invisible until stocktake, so the count is the whole point of
-              putting this here rather than a plain link. */}
-          <Link href="/menu/recipes" className="shrink-0">
-            <Button
-              variant="outline"
-              className={missingRecipes > 0
-                ? "border-amber-500 text-amber-800 bg-amber-50/60 hover:bg-amber-100 font-bold"
-                : "text-slate-600 hover:bg-slate-50"}
-            >
-              <ClipboardList className="w-4 h-4 mr-2" />
-              {t.recipes}
-              {missingRecipes > 0 && (
-                <span className="ms-2 min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-amber-600 text-amber-950 text-[11px] font-black tabular-nums">
-                  {missingRecipes}
-                </span>
-              )}
-            </Button>
-          </Link>
-
           <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" className="border-amber-600 text-amber-800 hover:bg-amber-50">
@@ -796,17 +763,18 @@ export default function MenuPage() {
                   charge legitimately has no recipe.
 
                   The flag is also the way to fix it: it opens this item's
-                  recipe directly, rather than telling someone there is a
-                  problem and leaving them to find the screen. */}
+                  edit dialog, which holds the recipe, rather than telling
+                  someone there is a problem and leaving them to find it. */}
               {item._count?.recipes === 0 && (
-                <Link
-                  href={`/menu/recipes?product=${item.id}`}
+                <button
+                  type="button"
                   title={t.no_recipe_help}
                   onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); handleEdit(item) }}
                   className="text-[9px] font-bold bg-amber-50 border border-amber-200 text-amber-800 uppercase rounded-md px-1.5 py-0.5 shrink-0 hover:bg-amber-100 hover:border-amber-400 transition-colors duration-150"
                 >
                   {t.no_recipe}
-                </Link>
+                </button>
               )}
             </MenuItemCard>
           ))}

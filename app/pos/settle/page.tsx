@@ -16,6 +16,7 @@ import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/po
 import { formatTHB } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount } from "@/lib/payments"
+import { billLabel, type BillIdentity } from "@/lib/table-ops"
 import { toast } from "sonner"
 
 type SettleOrder = {
@@ -32,7 +33,8 @@ type SettleOrder = {
 type SettleBill = {
     id: string
     status: string
-    table: { name: string; area: string; minSpend: number | null }
+    /** sessions: the bills open at this table, for the T1-a / T1-b letter. */
+    table: { name: string; area: string; minSpend: number | null; sessions?: BillIdentity[] }
     orders: SettleOrder[]
     payments: { id: string; method: string; amount: number; paymentStatus: string | null }[]
     gross: number
@@ -47,9 +49,6 @@ type SettleBill = {
     customer: { id: string; name: string } | null
 }
 
-/** The notes a customer actually hands over. */
-const QUICK_NOTES = [100, 500, 1000]
-
 /**
  * Settling a table bill. The only place money is taken.
  *
@@ -57,10 +56,9 @@ const QUICK_NOTES = [100, 500, 1000]
  * amount and keypad in the middle, the tenders down the right where they are
  * always in the same place regardless of how long the bill is.
  *
- * Rounds are selectable, and selecting them adds their totals into the amount.
- * That is a calculator for "these two rounds, please" - a common way a table
- * pays - not an allocation of money to particular orders. Paying by item is
- * split-billing, which is a separate job.
+ * Rounds are listed, not picked (ISS-023): ticking rounds here let staff take
+ * part of a bill without moving anything off it. A guest paying for their own
+ * drinks goes through Split, which makes it a bill of its own.
  */
 function SettleScreen() {
     const { t } = useTranslation()
@@ -70,7 +68,6 @@ function SettleScreen() {
 
     const [bill, setBill] = useState<SettleBill | null>(null)
     const [entry, setEntry] = useState("")
-    const [selected, setSelected] = useState<Set<string>>(new Set())
     const [busy, setBusy] = useState(false)
     const [voiding, setVoiding] = useState<VoidTarget | null>(null)
     const [pendingQr, setPendingQr] = useState<{ paymentId: string; qr: string; amount: number } | null>(null)
@@ -209,7 +206,6 @@ function SettleScreen() {
                     stop = true
                     clearInterval(poll)
                     setPendingQr(null)
-                    setSelected(new Set())
                     if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
                     toast.success(t.payment_confirmed)
                     await load()
@@ -231,20 +227,12 @@ function SettleScreen() {
         .filter((o) => o.status !== "HOLD" && o.status !== "CANCELLED")
         .sort((a, b) => (a.tableOrderNumber ?? 0) - (b.tableOrderNumber ?? 0))
 
-    const selectedTotal = rounds
-        .filter((o) => selected.has(o.id))
-        .reduce((sum, o) => sum + o.total, 0)
-
-    // Typing beats a selection; a selection beats the default of "all of it".
+    // What is typed, or the default of "all of it".
     const typed = Number(entry) || 0
-    const tendering = entry !== ""
-        ? typed
-        : selected.size > 0
-            ? Math.min(selectedTotal, bill.balance)
-            : bill.balance
+    const tendering = entry !== "" ? typed : bill.balance
 
-    // Nothing typed and nothing selected: the row reads zero, because zero is
-    // what has been handed over.
+    // Nothing typed: the row reads zero, because zero is what has been handed
+    // over.
     //
     // A tender is refused in this state rather than quietly charging the whole
     // balance. Taking money the screen says is zero is how a bill gets marked
@@ -252,20 +240,10 @@ function SettleScreen() {
     // asks the customer's bank for an amount nobody at the till ever read.
     // "Pay all" fills the field in one tap, so settling in full is still two
     // taps and the amount is on screen before it is taken.
-    const untouched = entry === "" && selected.size === 0
+    const untouched = entry === ""
     const shown = untouched ? 0 : tendering
 
     const paid = bill.total - bill.balance
-
-    const toggle = (id: string) => {
-        setEntry("")
-        setSelected((prev) => {
-            const next = new Set(prev)
-            if (next.has(id)) next.delete(id)
-            else next.add(id)
-            return next
-        })
-    }
 
     const takePayment = async (method: "CASH" | "ONEPAY" | "TRANSFER") => {
         // The shop's own bank QR has no API behind it, so the customer has to
@@ -287,7 +265,6 @@ function SettleScreen() {
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { toast.error(data.error || "Failed"); return }
             setEntry("")
-            setSelected(new Set())
 
             if (method === "CASH") {
                 if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
@@ -321,7 +298,6 @@ function SettleScreen() {
             if (!res.ok) { toast.error(data.error || "Failed"); return }
             closeTransfer()
             setEntry("")
-            setSelected(new Set())
             if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
             toast.success(t.payment_confirmed)
             await load()
@@ -406,7 +382,7 @@ function SettleScreen() {
 
     return (
         <div className="h-screen flex gap-px bg-slate-300 overflow-hidden">
-            {/* The rounds. Tapping one adds its total to what you are taking. */}
+            {/* The rounds, and what is on them. */}
             <aside className="w-[340px] xl:w-[400px] bg-white flex flex-col shrink-0">
                 <div className="px-3 py-2.5 border-b flex items-center gap-2.5 shrink-0">
                     <button
@@ -417,32 +393,16 @@ function SettleScreen() {
                         <ArrowLeft className="w-5 h-5" />
                     </button>
                     <div className="bg-slate-900 text-white rounded-lg px-3 py-1 leading-none shrink-0">
-                        <span className="text-2xl font-black">{bill.table.name}</span>
+                        <span className="text-2xl font-black">{billLabel(bill.table.name, bill.table.sessions ?? [], bill.id)}</span>
                     </div>
                     <span className="text-sm font-bold text-slate-500 truncate">{bill.table.area}</span>
                 </div>
 
                 <div className="flex-1 overflow-y-auto">
                     {rounds.map((order) => {
-                        const on = selected.has(order.id)
                         return (
-                            // A div, not a button: each line holds its own void
-                            // button, and a button cannot sit inside another.
-                            <div
-                                key={order.id}
-                                role="button"
-                                tabIndex={0}
-                                aria-pressed={on}
-                                onClick={() => toggle(order.id)}
-                                onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(order.id) } }}
-                                className={`w-full text-start border-b cursor-pointer transition-colors duration-150 ${on ? "bg-amber-50 border-amber-200" : "bg-white border-slate-100 hover:bg-slate-50"
-                                    }`}
-                            >
-                                <div className={`flex items-center gap-2 px-3 py-2 ${on ? "text-amber-900" : "text-slate-600"}`}>
-                                    <span className={`w-6 h-6 rounded-md border-2 grid place-items-center shrink-0 ${on ? "bg-amber-500 border-amber-500 text-amber-950" : "border-slate-300"
-                                        }`}>
-                                        {on && <Check className="w-4 h-4" />}
-                                    </span>
+                            <div key={order.id} className="w-full text-start border-b bg-white border-slate-100">
+                                <div className="flex items-center gap-2 px-3 py-2 text-slate-600">
                                     <span className="font-black text-base shrink-0">
                                         {t.round_no} #{order.tableOrderNumber ?? "-"}
                                     </span>
@@ -451,7 +411,7 @@ function SettleScreen() {
                                         {formatTHB(order.total)}
                                     </span>
                                 </div>
-                                <ul className="pb-2 ps-11 pe-3 space-y-0.5">
+                                <ul className="pb-2 ps-6 pe-3 space-y-0.5">
                                     {/* Struck lines are gone from the round total
                                         already, so listing them at full price beside
                                         a smaller total invites the question the
@@ -558,20 +518,13 @@ function SettleScreen() {
                 </div>
             </aside>
 
-            {/* Notes a customer hands over, plus the whole balance at the foot.
-                One button, not two: on an untouched bill "the full amount" and
-                "the exact amount" are the same number, and a second control for
-                the same outcome is just something else to read. */}
+            {/* The whole balance. The 100/500/1000 notes that sat above it went
+                (ISS-021): nobody used them. */}
             <div className="w-[104px] flex flex-col gap-px shrink-0">
-                {QUICK_NOTES.map((n) => (
-                    <button key={n} onClick={() => setEntry(String(n))} className={`flex-1 ${side}`}>
-                        {n.toLocaleString()}
-                    </button>
-                ))}
                 {/* Fills the field with the balance rather than clearing to it:
                     the amount has to be readable before it is taken. */}
                 <button
-                    onClick={() => { setSelected(new Set()); setEntry(String(bill.balance)) }}
+                    onClick={() => setEntry(String(bill.balance))}
                     className={`flex-1 ${side} ${!untouched && tendering === bill.balance
                         ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
                         : ""}`}
@@ -621,13 +574,6 @@ function SettleScreen() {
                             Cash button is just a till that appears broken. */}
                         {untouched && (
                             <span className="me-auto font-bold text-amber-800">{t.enter_amount_received}</span>
-                        )}
-                        {/* Say "orders" outright: a bare count next to an amount
-                            reads as a quantity of something. */}
-                        {selected.size > 0 && entry === "" && (
-                            <span className="font-bold text-amber-800">
-                                {selected.size} {t.round_no}
-                            </span>
                         )}
                     </div>
                 </div>

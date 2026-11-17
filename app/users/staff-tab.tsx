@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Plus, Search, Eye, ShieldCheck, KeyRound, Users } from "lucide-react"
+import { Plus, Search, Pencil, ShieldCheck, KeyRound, Users } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
@@ -30,6 +30,8 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
     // Overlay, Escape, × and Cancel all ask before throwing away typing.
     const { requestClose, markDirty } = useDiscardGuard(isDialogOpen, setIsDialogOpen)
     const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null)
+    // Adding from the Servers list: a server is only ever a server (ISS-027).
+    const [roleLocked, setRoleLocked] = useState(false)
     const [staffList, setStaffList] = useState<Staff[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [loaded, setLoaded] = useState(false)
@@ -59,14 +61,16 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
 
     const blank = (role = "STAFF") => ({ name: "", username: "", role, pin: "", isActive: true })
 
-    const openNew = (role: string) => {
+    const openNew = (role: string, lockRole = false) => {
         setSelectedStaff(null)
+        setRoleLocked(lockRole)
         setFormData(blank(role))
         setIsDialogOpen(true)
     }
 
     const openEdit = (staff: Staff) => {
         setSelectedStaff(staff)
+        setRoleLocked(false)
         setFormData({
             name: staff.name,
             username: staff.username,
@@ -169,7 +173,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
 
                 {editable ? (
                     <Button variant="outline" size="sm" className="h-9 shrink-0" onClick={() => openEdit(staff)}>
-                        <Eye className="w-4 h-4 mr-2" />
+                        <Pencil className="w-4 h-4 mr-2" />
                         {t.edit}
                     </Button>
                 ) : (
@@ -198,7 +202,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">{description}</p>
                 </div>
-                <Button variant="outline" size="sm" className="h-9 shrink-0" onClick={() => openNew(addRole)}>
+                <Button variant="outline" size="sm" className="h-9 shrink-0" onClick={() => openNew(addRole, addRole === "WAITER")}>
                     <Plus className="w-4 h-4 mr-1.5" />
                     {t.add}
                 </Button>
@@ -249,6 +253,9 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                                 form is a login or just a name on a round. */}
                             <div className="space-y-2">
                                 <Label htmlFor="staffRole">{t.role}</Label>
+                                {roleLocked ? (
+                                    <p id="staffRole" className="h-11 flex items-center font-bold text-slate-900">{roleLabel(formData.role)}</p>
+                                ) : (
                                 <Select
                                     value={formData.role}
                                     onValueChange={(val) => { markDirty(); setFormData({ ...formData, role: val }) }}
@@ -262,6 +269,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                                         ))}
                                     </SelectContent>
                                 </Select>
+                                )}
                                 <p className="text-xs text-slate-500">{roleDescription(formData.role)}</p>
                             </div>
 

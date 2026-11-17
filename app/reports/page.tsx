@@ -1240,8 +1240,6 @@ export default function ReportsPage() {
                         <th className="py-2 px-3 text-left">{t.type_label}</th>
                         <th className="py-2 px-3 text-left">{t.item}</th>
                         <th className="py-2 px-3 text-right">{t.qty}</th>
-                        <th className="py-2 px-3 text-left">{t.from_label}</th>
-                        <th className="py-2 px-3 text-left">{t.to_label}</th>
                         <th className="py-2 px-3 text-left">{t.staff}</th>
                         <th className="py-2 px-3 text-left">{t.reason}</th>
                         <th className="py-2 px-3 text-left">{t.notes}</th>
@@ -1258,8 +1256,6 @@ export default function ReportsPage() {
                           </td>
                           <td className="py-2 px-3 font-medium">{tx.ingredientName}</td>
                           <td className="py-2 px-3 text-right font-bold">{tx.quantity} {tx.unit}</td>
-                          <td className="py-2 px-3 text-xs text-muted-foreground">{tx.fromStore || '-'}</td>
-                          <td className="py-2 px-3 text-xs text-muted-foreground">{tx.toStore || '-'}</td>
                           <td className="py-2 px-3 text-xs font-semibold">{tx.user || '-'}</td>
                           <td className="py-2 px-3 text-xs italic text-muted-foreground">{tx.reason || '-'}</td>
                           <td className="py-2 px-3 text-xs text-muted-foreground">{tx.notes || '-'}</td>
@@ -1267,7 +1263,7 @@ export default function ReportsPage() {
                       ))}
                       {(!data?.inventoryStats?.recentTransactions || data.inventoryStats.recentTransactions.length === 0) && (
                         <tr>
-                          <td colSpan={9} className="py-10 text-center text-muted-foreground italic">{t.no_transactions_found}</td>
+                          <td colSpan={7} className="py-10 text-center text-muted-foreground italic">{t.no_transactions_found}</td>
                         </tr>
                       )}
                     </tbody>

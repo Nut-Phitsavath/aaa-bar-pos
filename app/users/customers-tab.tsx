@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Plus, Search, Star, Eye } from "lucide-react"
+import { Plus, Search, Star, Eye, Pencil } from "lucide-react"
 import { formatTHB } from "@/lib/currency"
 import { useTranslation } from "@/hooks/use-translation"
 import { useDiscardGuard } from "@/components/confirm-provider"
@@ -247,7 +247,8 @@ export function CustomersTab() {
                                         });
                                         setIsDialogOpen(true);
                                     }}>
-                                        <Eye className="w-4 h-4" />
+                                        {/* Accounting only views a customer; everyone else edits. */}
+                                        {user?.role === 'STAFF' ? <Eye className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
                                     </Button>
                                 </div>
                             </div>
