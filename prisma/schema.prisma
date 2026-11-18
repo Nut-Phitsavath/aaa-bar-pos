@@ -274,6 +274,9 @@ model Order {
   /// Assigned as max+1, never count+1, so a voided round keeps its number and
   /// the sequence on a printed bill can never silently shift under an audit.
   tableOrderNumber   Int?
+  /// The table a round was sent from with Send (ISS-022), by name like
+  /// TableSessionEvent.fromTable. Null for rounds rung in at this table.
+  sentFromTable      String?
   waiterId           String?
   session            TableSession? @relation(fields: [sessionId], references: [id])
   waiter             User?         @relation("OrderWaiter", fields: [waiterId], references: [id])

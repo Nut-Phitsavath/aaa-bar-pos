@@ -89,3 +89,18 @@ export async function placeLinesOnOrder(
 
     return wholeLines
 }
+
+/**
+ * Delete the rounds a move left with no lines at all (ISS-024).
+ *
+ * When every drink on a round leaves, the round stayed behind as a blank
+ * "Round #1 - 0" on the bill. Only rounds with no rows go: a round holding
+ * voided lines keeps them, because that is the void's audit trail. Nothing
+ * else points at an Order, so nothing is left dangling.
+ *
+ * shortcut: the daily "No. NN" is count+1, so a later order can repeat the
+ * deleted round's number; move to max+1 if that number ever matters.
+ */
+export async function dropEmptiedRounds(tx: Executor, orderIds: string[]): Promise<void> {
+    await tx.order.deleteMany({ where: { id: { in: orderIds }, items: { none: {} } } })
+}

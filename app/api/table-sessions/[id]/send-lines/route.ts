@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { isConfirmed } from '@/lib/payments'
 import { canSendLines, swapChargeLineIds, type MovingLine } from '@/lib/table-ops'
 import { recomputeOrderTotal } from '@/lib/swap-charge'
-import { placeLinesOnOrder } from '@/lib/line-moves'
+import { placeLinesOnOrder, dropEmptiedRounds } from '@/lib/line-moves'
 // Moving drinks changes the line count a deal is measured against, on BOTH bills.
 import { refreshSessionPromo } from '@/lib/session-promo'
 
@@ -121,6 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     discount: 0,
                     sessionId: into.id,
                     tableOrderNumber: (highest._max.tableOrderNumber ?? 0) + 1,
+                    sentFromTable: from.table.name,
                     userId: sourceOrder.userId,
                     waiterId: sourceOrder.waiterId,
                     shiftId: openShift?.id ?? null,
@@ -144,6 +145,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             // than adjusted by a delta that could drift.
             for (const o of from.orders) await recomputeOrderTotal(tx, o.id)
             await recomputeOrderTotal(tx, order.id)
+            await dropEmptiedRounds(tx, from.orders.map((o) => o.id))
 
             // BOTH bills, unlike a split: a deal is counted from the drinks on
             // a bill, and this took some off one and put them on the other. The

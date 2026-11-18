@@ -20,6 +20,8 @@ export type TicketOrder = {
     total: number
     createdAt: string
     tableOrderNumber: number | null
+    /** Set when the round came over from another table with Send. */
+    sentFromTable?: string | null
     waiter: { id: string; name: string } | null
     user: { id: string; name: string } | null
     items: {
@@ -134,7 +136,9 @@ export function TicketPanel({
                         <section key={order.id} className={voided ? "opacity-50" : ""}>
                             <div className="flex items-baseline justify-between gap-2 px-4 py-1.5 bg-slate-100 text-sm text-slate-600">
                                 <span className="font-bold truncate">
-                                    {t.round_no} #{order.tableOrderNumber ?? "-"} · {order.user?.name || "—"} · {order.waiter?.name || "—"}
+                                    {t.round_no} #{order.tableOrderNumber ?? "-"}
+                                    {order.sentFromTable && <> · {t.from_label} {order.sentFromTable}</>}
+                                    {" "}· {order.user?.name || "—"} · {order.waiter?.name || "—"}
                                 </span>
                                 <span className="flex items-center gap-2 shrink-0">
                                     <span className="tabular-nums text-xs">

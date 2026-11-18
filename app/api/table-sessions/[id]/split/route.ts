@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { isConfirmed } from '@/lib/payments'
 import { canSplitQuantities, swapChargeLineIds, splitIndexes, SESSION_OPEN_STATUSES, type MovingLine } from '@/lib/table-ops'
 import { recomputeOrderTotal } from '@/lib/swap-charge'
-import { placeLinesOnOrder } from '@/lib/line-moves'
+import { placeLinesOnOrder, dropEmptiedRounds } from '@/lib/line-moves'
 // Splitting changes the line count a deal is measured against.
 import { refreshSessionPromo } from '@/lib/session-promo'
 
@@ -190,6 +190,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             // adjusted by a delta that could drift.
             for (const o of session.orders) await recomputeOrderTotal(tx, o.id)
             await recomputeOrderTotal(tx, order.id)
+            await dropEmptiedRounds(tx, session.orders.map((o) => o.id))
 
             // A promo is counted from the drinks ON a bill, and this just moved
             // some off. Without this the parent keeps paying out a deal its

@@ -25,6 +25,8 @@ type SettleOrder = {
     total: number
     createdAt: string
     tableOrderNumber: number | null
+    /** Set when the round came over from another table with Send. */
+    sentFromTable?: string | null
     waiter: { id: string; name: string } | null
     user: { id: string; name: string } | null
     items: { id: string; name: string; localName: string | null; quantity: number; total: number; voidedAt: string | null }[]
@@ -406,6 +408,9 @@ function SettleScreen() {
                                     <span className="font-black text-base shrink-0">
                                         {t.round_no} #{order.tableOrderNumber ?? "-"}
                                     </span>
+                                    {order.sentFromTable && (
+                                        <span className="text-sm font-bold text-slate-700 shrink-0">{t.from_label} {order.sentFromTable}</span>
+                                    )}
                                     <span className="text-sm truncate">{order.waiter?.name || "—"}</span>
                                     <span className="ms-auto font-black text-lg tabular-nums shrink-0">
                                         {formatTHB(order.total)}
