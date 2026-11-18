@@ -64,3 +64,6 @@ current_main_pos.tsx
 
 # temp on-site notes, not for git
 feedback.md
+
+# Agent worktrees: separate checkouts, never part of this repo
+.claude/worktrees/
