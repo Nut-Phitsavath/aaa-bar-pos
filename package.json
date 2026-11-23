@@ -20,7 +20,10 @@
     "db:counts": "node prisma/seedStockCounts.js",
     "check:routes": "node prisma/checkRoutes.js",
     "check:flows": "node prisma/checkBarFlows.js",
-    "check:receipts": "node prisma/checkReceipts.js"
+    "check:receipts": "node prisma/checkReceipts.js",
+    "e2e:situations": "cross-env DATABASE_URL=file:./e2e.db playwright test",
+    "e2e:situations:ui": "cross-env DATABASE_URL=file:./e2e.db playwright test --ui",
+    "e2e:findings": "node scripts/print-findings.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -83,10 +86,12 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.1.9",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "postcss": "^8.5",

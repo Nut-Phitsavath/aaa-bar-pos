@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             return NextResponse.json({ error: 'TABLE_OCCUPIED' }, { status: 409 })
         }
 
-        const spent = table.reservedAt !== null && table.reservedAt <= new Date()
+        const spent = table.reservedAt !== null && table.reservedAt <= clockNow()
 
         const updated = await prisma.table.update({
             where: { id },

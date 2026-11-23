@@ -10,6 +10,7 @@ import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { COUNTED_ORDER, COUNTED_LINE, periodDiscounts, areaStats } from '@/lib/reporting'
 import { startOfDay, endOfDay } from 'date-fns'
 import { isWalkIn } from '@/lib/counter'
+import { now as clockNow } from '@/lib/clock'
 
 /** Movement types whose `reason` column holds a reason a person chose. */
 const REASONED_TYPES = new Set(['SHOP_ADJUST', 'WITHDRAW'])
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
                 startDate.setHours(0, 0, 0, 0)
             }
         } else {
-            startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+            startDate = new Date(clockNow().getTime() - 30 * 24 * 60 * 60 * 1000)
             startDate.setHours(0, 0, 0, 0)
         }
 
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
                 endDate.setHours(23, 59, 59, 999)
             }
         } else {
-            endDate = new Date()
+            endDate = clockNow()
         }
 
         // 1. Daily Trend

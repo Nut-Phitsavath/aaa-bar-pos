@@ -3,6 +3,7 @@ import { sessionTotal, sessionBillTotal } from './sessions'
 import { isFullySettled, isConfirmed } from './payments'
 import { DEFAULT_RATE_LAK } from './currency'
 import { closeOutTable } from './close-out'
+import { now as clockNow } from './clock'
 
 /**
  * Server-side settlement. The one place a table bill becomes closed.
@@ -50,7 +51,7 @@ export async function closeSessionIfSettled(sessionId: string): Promise<{
     const taxRate = 0 // VAT removed (Nov 2026); column kept for old bills
 
     const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
-    const closedAt = new Date()
+    const closedAt = clockNow()
 
     // With split tender there is no single payment method. Orders record the
     // one that settled them when there was only one, and SPLIT otherwise - the

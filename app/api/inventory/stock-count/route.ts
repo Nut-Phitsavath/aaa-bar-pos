@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
+import { now as clockNow } from '@/lib/clock'
 
 export async function GET(request: Request) {
     try {
@@ -148,7 +149,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
             counted: result.length,
             discrepancies,
-            countedAt: result[0]?.createdAt ?? new Date(),
+            countedAt: result[0]?.createdAt ?? clockNow(),
         })
     } catch (error: any) {
         if (error?.message === 'UNKNOWN_INGREDIENT') {

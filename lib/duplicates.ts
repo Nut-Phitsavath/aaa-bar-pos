@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.ts"
 /**
  * Two waiters keying the same drinks onto one table (req #5's headline case).
  *
@@ -43,7 +44,7 @@ export type DuplicateWarning = {
 export function recentDuplicates(
     sending: { menuId?: string | null; quantity: number; name: string }[],
     rounds: SentRound[],
-    now: Date = new Date(),
+    now: Date = clockNow(),
     windowMs: number = DUPLICATE_WINDOW_MS,
 ): DuplicateWarning[] {
     const wanted = new Set(sending.map((l) => l.menuId).filter(Boolean) as string[])

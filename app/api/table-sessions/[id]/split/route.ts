@@ -7,6 +7,7 @@ import { recomputeOrderTotal } from '@/lib/swap-charge'
 import { placeLinesOnOrder, dropEmptiedRounds } from '@/lib/line-moves'
 // Splitting changes the line count a deal is measured against.
 import { refreshSessionPromo } from '@/lib/session-promo'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -130,7 +131,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     // Its own opening time: the bill starts when it is split off,
                     // and a slip claiming it opened when the party sat down would
                     // be describing the table, not this guest.
-                    openedAt: new Date(),
+                    openedAt: clockNow(),
                     // The discount comes across with the drinks. A manager
                     // approved it for these guests tonight, and charging the
                     // split half at full price bills the party more in total
@@ -151,7 +152,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             // history stays continuous. The bill's own reference already tells
             // the two halves apart - it is built from the session id.
             const todaysOrders = await tx.order.count({
-                where: { createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } },
+                where: { createdAt: { gte: new Date(clockNow().setHours(0, 0, 0, 0)) } },
             })
 
             const order = await tx.order.create({

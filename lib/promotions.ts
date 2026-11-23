@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.ts"
 // Shared validation for promotion create/update so a nonsensical promo
 // (200%, negative, or end-before-start) can't be saved. The orders route also
 // clamps a promo's effect at checkout, but this stops bad data at the source.
@@ -138,7 +139,7 @@ export function scopeOf(lines: ScopedLine[], categoryId?: string | null) {
 export function promoDiscountForLines(
     promo: (PromoLike & { categoryId?: string | null }) | null | undefined,
     lines: ScopedLine[],
-    now: Date = new Date()
+    now: Date = clockNow()
 ): number {
     if (!promo) return 0
     const { count, subtotal } = scopeOf(lines, promo.categoryId)
@@ -175,7 +176,7 @@ export function isStaffPickable(promo: { staffPickable?: boolean | null } | null
  */
 export function promoWindowBlocker(
     promo: PromoLike | null | undefined,
-    now: Date = new Date()
+    now: Date = clockNow()
 ): Exclude<PromoBlocker, 'min_items' | 'code_only'> | null {
     if (!promo || !promo.isActive) return 'inactive'
     if (now < new Date(promo.startDate)) return 'not_started'
@@ -186,7 +187,7 @@ export function promoWindowBlocker(
 export function promoBlocker(
     promo: PromoLike | null | undefined,
     itemCount: number,
-    now: Date = new Date()
+    now: Date = clockNow()
 ): PromoBlocker | null {
     const window = promoWindowBlocker(promo, now)
     if (window) return window
@@ -200,7 +201,7 @@ export function promoDiscountFor(
     promo: PromoLike | null | undefined,
     subtotal: number,
     itemCount: number,
-    now: Date = new Date()
+    now: Date = clockNow()
 ): number {
     if (!promo || promoBlocker(promo, itemCount, now)) return 0
     const raw = promo.discountType === 'percentage'

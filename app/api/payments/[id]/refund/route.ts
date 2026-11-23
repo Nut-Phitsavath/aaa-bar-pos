@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { verifyManager } from '@/lib/manager-auth'
 import { canRefund } from '@/lib/bill-operations'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             const updated = await tx.payment.update({
                 where: { id },
                 data: {
-                    voidedAt: new Date(),
+                    voidedAt: clockNow(),
                     voidedById: user.id,
                     voidReason: reason.trim(),
                 },

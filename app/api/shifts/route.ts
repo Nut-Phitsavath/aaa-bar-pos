@@ -9,6 +9,7 @@ import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { spawn } from "child_process"
+import { now as clockNow } from '@/lib/clock'
 
 // GET /api/shifts?status=OPEN - Get current open shift or all shifts
 export async function GET(request: Request) {
@@ -150,7 +151,7 @@ export async function PUT(request: Request) {
         const updated = await prisma.shift.update({
             where: { id },
             data: {
-                endTime: new Date(),
+                endTime: clockNow(),
                 endCash: expectedCash,
                 actualCash: parseFloat(actualCash.toString()) || 0,
                 difference,

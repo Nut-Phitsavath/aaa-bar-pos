@@ -7,6 +7,7 @@ import { recomputeOrderTotal } from '@/lib/swap-charge'
 import { placeLinesOnOrder, dropEmptiedRounds } from '@/lib/line-moves'
 // Moving drinks changes the line count a deal is measured against, on BOTH bills.
 import { refreshSessionPromo } from '@/lib/session-promo'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -101,7 +102,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
         await prisma.$transaction(async (tx) => {
             const todaysOrders = await tx.order.count({
-                where: { createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } },
+                where: { createdAt: { gte: new Date(clockNow().setHours(0, 0, 0, 0)) } },
             })
             // The next round of the bill it is landing on - max+1, never
             // count+1, so a voided round keeps its number and the sequence on a

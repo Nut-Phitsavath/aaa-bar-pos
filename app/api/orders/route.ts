@@ -10,6 +10,7 @@ import { refreshSessionPromo } from '@/lib/session-promo'
 import { requireOpenShift } from '@/lib/shift-guard'
 import { printRound } from '@/lib/printers'
 import { isCounter } from '@/lib/counter'
+import { now as clockNow } from '@/lib/clock'
 
 // Force dynamic to prevent caching issues with Orders
 export const dynamic = 'force-dynamic'
@@ -257,7 +258,7 @@ export async function POST(request: Request) {
                 tableOrderNumber = previousOrder.tableOrderNumber
             } else {
                 isNew = true
-                const today = startOfDay(new Date())
+                const today = startOfDay(clockNow())
                 const count = await tx.order.count({
                     where: { createdAt: { gte: today } }
                 })
@@ -299,7 +300,7 @@ export async function POST(request: Request) {
                 isReportable: isReportable !== undefined ? isReportable : true,
                 cashReceived: tendered,
                 changeAmount: isCancelling ? (changeAmount ? parseFloat(changeAmount) : 0) : Math.max(0, tendered - serverTotal),
-                updatedAt: new Date()
+                updatedAt: clockNow()
             }
 
             // The shift link has to be a nested connect, not a bare shiftId. Prisma
@@ -459,7 +460,7 @@ export async function POST(request: Request) {
                             loyaltyPoints: { increment: earned - redeemed },
                             totalSpent: { increment: savedOrder.total },
                             visitCount: { increment: 1 },
-                            lastVisit: new Date()
+                            lastVisit: clockNow()
                         }
                     })
                 }
@@ -506,7 +507,7 @@ export async function POST(request: Request) {
                 await tx.orderItem.updateMany({
                     where: { orderId: id, voidedAt: null },
                     data: {
-                        voidedAt: new Date(),
+                        voidedAt: clockNow(),
                         voidedById: userId,
                         voidReason: 'OTHER',
                         voidNote: cancellationReason || null,
@@ -625,7 +626,7 @@ export async function GET(request: Request) {
 
     try {
         if (nextNum) {
-            const today = startOfDay(new Date())
+            const today = startOfDay(clockNow())
             const count = await prisma.order.count({
                 where: { createdAt: { gte: today } }
             })

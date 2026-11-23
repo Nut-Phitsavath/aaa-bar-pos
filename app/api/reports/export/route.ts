@@ -5,6 +5,7 @@ import { COUNTED_ORDER, COUNTED_LINE, periodDiscounts } from '@/lib/reporting'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { isConfirmed } from '@/lib/payments'
 import * as XLSX from 'xlsx'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -179,7 +180,7 @@ export async function GET(request: Request) {
             { Figure: 'Net (billed)', Value: gross - discounts },
             { Figure: 'VAT', Value: countedOrders._sum.tax ?? 0 },
             { Figure: 'Exported by', Value: user.name ?? user.id },
-            { Figure: 'Exported at', Value: new Date() },
+            { Figure: 'Exported at', Value: clockNow() },
         ]
 
         const wb = XLSX.utils.book_new()

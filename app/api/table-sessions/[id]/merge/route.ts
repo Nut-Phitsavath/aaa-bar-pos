@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { isConfirmed } from '@/lib/payments'
 import { canMerge } from '@/lib/table-ops'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -76,7 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
             await tx.tableSession.update({
                 where: { id: fromSessionId },
-                data: { status: 'CLOSED', closedAt: new Date(), mergedIntoId: id },
+                data: { status: 'CLOSED', closedAt: clockNow(), mergedIntoId: id },
             })
 
             await tx.tableSessionEvent.create({

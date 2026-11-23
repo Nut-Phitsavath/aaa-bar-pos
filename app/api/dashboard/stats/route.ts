@@ -3,10 +3,11 @@ import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
 import { tradingDayStart } from '@/lib/trading-day'
 import { getSessionUser } from '@/lib/auth'
+import { now as clockNow } from '@/lib/clock'
 
 export async function GET() {
     try {
-        const now = new Date()
+        const now = clockNow()
         // Accounting reads the money, never the warehouse (feedback 5).
         const isStaff = (await getSessionUser())?.role === 'STAFF'
 

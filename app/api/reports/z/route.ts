@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { buildZ } from '@/lib/z-report'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
 
         const live = shift.status === 'OPEN'
         const start = shift.startTime
-        const end = shift.endTime ?? new Date()
+        const end = shift.endTime ?? clockNow()
         const window = { gte: start, lte: end }
 
         const [sessions, walkIns, refunds] = await Promise.all([

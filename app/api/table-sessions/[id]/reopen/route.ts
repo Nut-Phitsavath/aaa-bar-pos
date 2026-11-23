@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { verifyManager } from '@/lib/manager-auth'
 import { canReopen } from '@/lib/bill-operations'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             data: {
                 status: 'OPEN',
                 closedAt: null,
-                reopenedAt: new Date(),
+                reopenedAt: clockNow(),
                 reopenedById: user.id,
                 reopenReason: typeof reason === 'string' && reason.trim() ? reason.trim() : null,
             },

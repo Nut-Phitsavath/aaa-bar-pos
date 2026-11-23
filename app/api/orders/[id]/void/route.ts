@@ -6,6 +6,7 @@ import { reverseSwap } from '@/lib/swap-charge'
 import { isVoidReason, canVoid, totalsFrom, allVoided } from '@/lib/voids'
 // Striking a line can take a bill back under a deal's minimum.
 import { refreshSessionPromo } from '@/lib/session-promo'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             return NextResponse.json({ error: 'NOTHING_TO_VOID' }, { status: 409 })
         }
 
-        const voidedAt = new Date()
+        const voidedAt = clockNow()
 
         const updated = await prisma.$transaction(async (tx) => {
             await tx.orderItem.updateMany({

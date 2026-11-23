@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
         // Honour what the caller sent, the way every other report route does.
         // Only the no-parameter case still has to invent a window, and today in
         // UTC is as good a guess as any for a hand-typed URL.
-        const today = new Date().toISOString().split('T')[0]
+        const today = clockNow().toISOString().split('T')[0]
         const start = startDate ? new Date(startDate) : new Date(`${today}T00:00:00.000Z`)
         const end = endDate ? new Date(endDate) : new Date(`${today}T23:59:59.999Z`)
 

@@ -7,6 +7,7 @@ import { classifyPaymentFailure } from '@/lib/net-status'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { canPrintBill } from '@/lib/table-ops'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -120,7 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                 // this is the path most tables take. Without it the floor plan
                 // could never age the wait for anyone who printed rather than
                 // flipping the status by hand.
-                data: { status: 'BILL_REQUESTED', billRequestedAt: new Date() }
+                data: { status: 'BILL_REQUESTED', billRequestedAt: clockNow() }
             })
         }
 

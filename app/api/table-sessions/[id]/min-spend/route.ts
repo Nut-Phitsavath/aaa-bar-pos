@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { sessionBillTotal } from '@/lib/sessions'
 import { minSpendShortfall, hasMinSpendCharge, MIN_SPEND_LINE } from '@/lib/min-spend'
 import { recomputeOrderTotal } from '@/lib/swap-charge'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,7 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
         await prisma.$transaction(async (tx) => {
             const todaysOrders = await tx.order.count({
-                where: { createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } },
+                where: { createdAt: { gte: new Date(clockNow().setHours(0, 0, 0, 0)) } },
             })
             const highest = await tx.order.aggregate({
                 where: { sessionId: id },

@@ -7,6 +7,7 @@ import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { DEFAULT_RATE_LAK } from '@/lib/currency'
 import { closeOutTable } from '@/lib/close-out'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -85,7 +86,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         }
 
         const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
-        const closedAt = new Date()
+        const closedAt = clockNow()
 
         await prisma.$transaction(async (tx) => {
             // The sale is real and the stock is gone, so the orders complete.

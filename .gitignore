@@ -67,3 +67,9 @@ feedback.md
 
 # Agent worktrees: separate checkouts, never part of this repo
 .claude/worktrees/
+
+# situation tests
+prisma/e2e.db*
+test-results/
+playwright-report/
+e2e/situations/findings.json

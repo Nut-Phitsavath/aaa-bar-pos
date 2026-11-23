@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { now as clockNow } from '@/lib/clock'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +37,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
             data: {
                 status,
                 ...(status === 'BILL_REQUESTED' && !existing.billRequestedAt
-                    ? { billRequestedAt: new Date() }
+                    ? { billRequestedAt: clockNow() }
                     : {}),
             },
         })

@@ -6,6 +6,7 @@
  */
 
 import type { StockMovement } from './stock.ts'
+import { now as clockNow } from './clock'
 
 /**
  * Bilingual and snapshotted, exactly like every other order line: a receipt has
@@ -59,7 +60,7 @@ export async function reverseSwap(
         await tx.orderItem.updateMany({
             where: { id: swap.chargeItemId, voidedAt: null },
             data: {
-                voidedAt: new Date(),
+                voidedAt: clockNow(),
                 voidedById: userId,
                 voidReason: 'OTHER',
                 voidNote: 'Exchange reversed',
@@ -69,7 +70,7 @@ export async function reverseSwap(
 
     await tx.packageSwap.update({
         where: { id: swap.id },
-        data: { reversedAt: new Date(), reversedById: userId },
+        data: { reversedAt: clockNow(), reversedById: userId },
     })
 }
 

@@ -1,5 +1,6 @@
 import { prisma } from './prisma'
 import bcrypt from 'bcryptjs'
+import { now as clockNow } from './clock'
 
 export const MANAGER_ROLES = ['ADMIN', 'MANAGER']
 
@@ -21,17 +22,17 @@ const LOCKOUT_MS = 60_000
 export function throttleState(username: string): { locked: boolean; retryInMs: number } {
     const rec = attempts.get(username)
     if (!rec) return { locked: false, retryInMs: 0 }
-    if (Date.now() > rec.until) {
+    if (clockNow().getTime() > rec.until) {
         attempts.delete(username)
         return { locked: false, retryInMs: 0 }
     }
-    return { locked: rec.count >= MAX_ATTEMPTS, retryInMs: Math.max(0, rec.until - Date.now()) }
+    return { locked: rec.count >= MAX_ATTEMPTS, retryInMs: Math.max(0, rec.until - clockNow().getTime()) }
 }
 
 function recordFailure(username: string) {
     const rec = attempts.get(username)
-    const count = (rec && Date.now() <= rec.until ? rec.count : 0) + 1
-    attempts.set(username, { count, until: Date.now() + LOCKOUT_MS })
+    const count = (rec && clockNow().getTime() <= rec.until ? rec.count : 0) + 1
+    attempts.set(username, { count, until: clockNow().getTime() + LOCKOUT_MS })
 }
 
 function clearFailures(username: string) {
