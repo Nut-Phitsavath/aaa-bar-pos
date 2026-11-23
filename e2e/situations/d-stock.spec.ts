@@ -1,7 +1,7 @@
 // D. Stock and pour cost: what the shelf and the cost reports say after a night of selling.
 // Recipes are in base units (see migrateToBaseUnits), so amounts are read from the recipe, not assumed.
 import {
-    test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, menuItem, expectStatus, newDevice, MGR, MANAGER,
+    test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, pay, stock, ingredient, menuItem, expectStatus, newDevice, MGR, MANAGER,
 } from './kit.ts'
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
@@ -45,10 +45,14 @@ test('D2 the whisky pour is changed mid-night: stock follows the new recipe, and
         const s2 = await stock(api, 'Hongthong (bottle)')
         await soft(till, 'D2 the second glass takes the new double measure', async () => { expect(round3(s1 - s2)).toBe(round3(line.quantity * 2)) })
         const costAfter = await expectStatus(await api.get(`/api/recipes/${whisky.id}/cost`), 200)
-        await finding('your-call', 'D2 a recipe changed mid-night: should earlier sales keep the old cost?',
-            `Now: the cost of a glass went from ${JSON.stringify(costBefore).slice(0, 80)} to ${JSON.stringify(costAfter).slice(0, 80)}; ` +
-            'the pour-cost report works from today\'s recipe, so both glasses sold tonight are costed at the new double measure. ' +
-            'Options: a) keep the cost each sale had when it was rung up b) fine to cost from the current recipe', till)
+        // Owner's call (23 Nov): each sale keeps the cost it had when it was rung up.
+        // Reports count paid bills only, so the two glasses (2 x 70) are paid first.
+        await expectStatus((await pay(api, sessionId, [{ method: 'CASH', amount: 140 }]))[0], 200)
+        const report = await expectStatus(await api.get('/api/reports/analytics?startDate=2027-01-11&endDate=2027-01-11'), 200)
+        const expected = Math.round((costBefore.cost + costAfter.cost) * 100) / 100
+        await soft(till, `D2 tonight's cost of sales is old glass + new glass (${costBefore.cost} + ${costAfter.cost} = ${expected})`, async () => {
+            expect(Math.round(report.summary.salesCost * 100) / 100).toBe(expected)
+        })
     } finally {
         await api.post(`/api/recipes/${whisky.id}`, { data: { ingredientId: hong.id, quantity: line.quantity } })
     }

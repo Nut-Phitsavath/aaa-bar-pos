@@ -11,6 +11,7 @@ import { requireOpenShift } from '@/lib/shift-guard'
 import { printRound } from '@/lib/printers'
 import { isCounter } from '@/lib/counter'
 import { now as clockNow } from '@/lib/clock'
+import { recipeCost } from '@/lib/pour-cost'
 
 // Force dynamic to prevent caching issues with Orders
 export const dynamic = 'force-dynamic'
@@ -334,6 +335,18 @@ export async function POST(request: Request) {
                 : {}
 
             // 3. Prepare Items (using menuId)
+            // What each drink costs to pour right now, kept on the line so a later
+            // recipe change never rewrites tonight's cost of sales.
+            const costed = await prisma.menu.findMany({
+                where: { id: { in: menuIds } },
+                select: { id: true, recipes: { select: { quantity: true, ingredient: { select: { cost: true, purchaseMultiplier: true } } } } },
+            })
+            const costByMenu = new Map(costed.map((m) => [m.id, recipeCost(m.recipes.map((r) => ({
+                quantity: r.quantity,
+                costPerPurchaseUnit: r.ingredient.cost,
+                purchaseMultiplier: r.ingredient.purchaseMultiplier,
+            })))]))
+
             const preparedItems = items.map((item: any) => {
                 // 1. Find the DB record for this menu item
                 const menuRecord = existingMenuItems.find(m => m.id === item.menuId);
@@ -355,6 +368,7 @@ export async function POST(request: Request) {
                     menuId: item.menuId,
                     name: fullName,
                     price: dbUnitPrice,
+                    unitCost: costByMenu.get(item.menuId) ?? null,
                     quantity: qty,
                     total: dbUnitPrice * qty,
                     sugarLevel: item.sugarLevel || null,

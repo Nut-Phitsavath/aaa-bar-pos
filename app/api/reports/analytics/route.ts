@@ -390,7 +390,9 @@ export async function GET(request: Request) {
                 // per bottle. This figure feeds totalCOGS and grossProfit, so
                 // while it was wrong the reports showed a bar losing money on
                 // every round it poured.
-                const itemCost = recipeCost(menuRecord.recipes.map((r) => ({
+                // The cost it had when it was rung up; today's recipe only for
+                // lines from before unitCost was kept.
+                const itemCost = item.unitCost ?? recipeCost(menuRecord.recipes.map((r) => ({
                     quantity: r.quantity,
                     costPerPurchaseUnit: r.ingredient.cost,
                     purchaseMultiplier: r.ingredient.purchaseMultiplier,

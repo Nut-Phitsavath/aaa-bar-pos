@@ -521,6 +521,11 @@ model OrderItem {
   menu            Menu?          @relation(fields: [menuId], references: [id], onDelete: SetNull)
   name            String
   price           Float
+  /// What one of these cost to pour when it was rung up (recipe x ingredient
+  /// cost then), so a later recipe or price change never rewrites a past
+  /// night's cost of sales. Null on lines from before Nov 2026: reports fall
+  /// back to today's recipe for those.
+  unitCost        Float?
   quantity        Int
   total           Float
   /// Free-text preparation note (req #4): "no ice", "extra spicy". The

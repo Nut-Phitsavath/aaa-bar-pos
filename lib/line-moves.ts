@@ -8,6 +8,7 @@ export type MovableLine = {
     menuId: string | null
     name: string
     price: number
+    unitCost?: number | null
     quantity: number
     note: string | null
     sugarLevel: string | null
@@ -70,6 +71,7 @@ export async function placeLinesOnOrder(
                 // same money, and tomorrow's price rise must not reach it.
                 name: line.name,
                 price: line.price,
+                unitCost: line.unitCost ?? null,
                 quantity: pick.quantity,
                 total: line.price * pick.quantity,
                 note: line.note,
