@@ -6,7 +6,18 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { barHour, tradingDay, tradingDayStart, tradingHours, TRADING_DAY_START_HOUR } from './trading-day.ts'
+import { barHour, tradingDay, tradingDayStart, tradingHours, TRADING_DAY_START_HOUR, nightStart, nightEnd } from './trading-day.ts'
+
+test('a date picked on a report means that night: 06:00 to 05:59:59 next morning (owner\'s call, 23 Nov 2026)', () => {
+    // The date picker hands over local midnight of the chosen day, on a till in Vientiane.
+    const picked = new Date('2026-12-07T00:00:00+07:00')
+    assert.equal(nightStart(picked).toISOString(), new Date('2026-12-07T06:00:00+07:00').toISOString())
+    assert.equal(nightEnd(picked).toISOString(), new Date('2026-12-08T05:59:59.999+07:00').toISOString())
+    // So the 00:30 round is inside the 7th, and Monday 06:00 is the 8th's.
+    const half12 = new Date('2026-12-08T00:30:00+07:00')
+    assert.ok(half12 >= nightStart(picked) && half12 <= nightEnd(picked))
+    assert.equal(nightStart(new Date('2026-12-08T00:00:00+07:00')).getTime(), nightEnd(picked).getTime() + 1)
+})
 
 // Laos is UTC+7 and has never observed daylight saving, so these instants mean
 // exactly one wall-clock time at the bar, in every month of the year.

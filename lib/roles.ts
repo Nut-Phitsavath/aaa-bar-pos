@@ -28,14 +28,16 @@ export function isTillRole(role: string): boolean {
 }
 
 /**
- * Where Accounting (the STAFF role) may not go: the warehouse, by page or by
- * API, and the screens that set prices and settings. They run the till and
- * read the money; stock belongs to the manager.
+ * Where STAFF may not go: the warehouse, by page or by API, the screens that
+ * set prices and settings, and the owner's pages (people, reports, dashboard -
+ * the owner's call after the 23 Nov 2026 situation tests). They run the till;
+ * the report APIs stay open because closing a shift reads its Z.
  */
 const STAFF_DENIED = [
     '/inventory', '/api/inventory', '/api/reports/variance', '/api/reports/export-inventory',
     '/api/stock-transactions', '/api/recipes',
     '/menu', '/settings', '/promotions',
+    '/users', '/reports', '/dashboard',
 ]
 
 /** The till reads these to sell; only a manager changes them. */

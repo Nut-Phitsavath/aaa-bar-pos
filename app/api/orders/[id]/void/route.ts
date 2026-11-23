@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { decrementStock } from '@/lib/stock'
 import { reverseSwap } from '@/lib/swap-charge'
-import { isVoidReason, canVoid, totalsFrom, allVoided } from '@/lib/voids'
+import { isVoidReason, canVoid, totalsFrom, allVoided, voidNeedsManager } from '@/lib/voids'
+import { verifyManager } from '@/lib/manager-auth'
 // Striking a line can take a bill back under a deal's minimum.
 import { refreshSessionPromo } from '@/lib/session-promo'
 import { now as clockNow } from '@/lib/clock'
@@ -22,15 +23,14 @@ export const dynamic = 'force-dynamic'
  * common path is voiding a whole duplicate round; single lines exist because
  * one of five beers coming back is the other half of the same job.
  *
- * No manager approval, by decision: at 1am the friction costs more than it
- * catches. Every void carries a name instead, which is what makes the report
- * worth reading - one server with triple everyone else's voids is visible in
- * the morning even though nobody was stopped at the time.
+ * A manager's PIN is asked for too, unless the shop switched that off in
+ * Settings (lib/voids voidNeedsManager). Either way every void carries the name
+ * of who struck it, which is what makes the report worth reading.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
-        const { itemIds, reason, note } = await request.json()
+        const { itemIds, reason, note, managerUsername, managerPin } = await request.json()
 
         const user = await getSessionUser()
         if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -39,6 +39,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         // the audit hole this feature exists to close.
         if (!isVoidReason(reason)) {
             return NextResponse.json({ error: 'VOID_REASON_REQUIRED' }, { status: 400 })
+        }
+
+        const setting = await prisma.setting.findUnique({ where: { key: 'void_needs_manager' } })
+        if (voidNeedsManager(setting?.value)) {
+            const approval = await verifyManager(managerUsername, managerPin)
+            if (!approval.ok) {
+                return NextResponse.json(
+                    { error: approval.reason, retryInMs: approval.retryInMs },
+                    { status: approval.reason === 'TOO_MANY_ATTEMPTS' ? 429 : 403 }
+                )
+            }
         }
 
         const order = await prisma.order.findUnique({

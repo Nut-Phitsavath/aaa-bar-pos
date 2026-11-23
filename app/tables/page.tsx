@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useShift } from "@/components/shift-provider"
 import { ShiftDialog } from "@/components/shift-dialog"
+import { CloseShiftDialog } from "@/components/close-shift-dialog"
+import { shiftIsStale } from "@/lib/shift-guard"
+import { format } from "date-fns"
 import { Users, Clock, Receipt, AlertTriangle, LayoutGrid, Sparkles, CalendarClock, X, Beer, Plus } from "lucide-react"
 import { formatTHB } from "@/lib/currency"
 import { BillPickerDialog } from "@/components/pos/bill-picker-dialog"
@@ -65,7 +68,7 @@ const POLL_MS = 5000
 export default function TablesPage() {
   const { t } = useTranslation()
   const confirm = useConfirm()
-  const { status: shiftStatus } = useShift()
+  const { status: shiftStatus, startTime: shiftStart } = useShift()
   const router = useRouter()
   const [tables, setTables] = useState<TableWithSession[]>([])
   const [area, setArea] = useState("ALL")
@@ -76,6 +79,7 @@ export default function TablesPage() {
   const [waiterId, setWaiterId] = useState("")
   const [serverPrompt, setServerPrompt] = useState(false)
   const [shiftDialogOpen, setShiftDialogOpen] = useState(false)
+  const [closeShiftOpen, setCloseShiftOpen] = useState(false)
   // Which table is being asked "which of these two bills?"
   const [pickingBill, setPickingBill] = useState<TableWithSession | null>(null)
   // Only a manager or the owner edits the floor, so only they see the way in.
@@ -439,6 +443,22 @@ export default function TablesPage() {
               onClick={() => setShiftDialogOpen(true)}
             >
               {t.open_shift}
+            </Button>
+          </div>
+        )}
+
+        {/* Last night's shift still open: say so, never block (lib/shift-guard). */}
+        {shiftStatus === "OPEN" && shiftIsStale(shiftStart, new Date()) && (
+          <div role="alert" className="mx-4 md:mx-6 mb-3 flex flex-wrap items-center gap-3 rounded-xl border-2 border-orange-300 bg-orange-50 px-4 py-3">
+            <AlertTriangle className="w-5 h-5 text-orange-600 shrink-0" />
+            <p className="font-bold text-slate-900 leading-[1.7] min-w-0 flex-1">
+              {t.shift_left_open.replace("{when}", format(new Date(shiftStart!), "d/MM HH:mm"))}
+            </p>
+            <Button
+              className="ms-auto h-11 bg-amber-600 hover:bg-amber-700 text-amber-950 font-bold"
+              onClick={() => setCloseShiftOpen(true)}
+            >
+              {t.end_shift}
             </Button>
           </div>
         )}
@@ -962,6 +982,7 @@ export default function TablesPage() {
       {/* The same dialog the sidebar's cash widget opens. A prompt where you
           are blocked, not a trip to another page to press a second button. */}
       <ShiftDialog open={shiftDialogOpen} onOpenChange={setShiftDialogOpen} />
+      <CloseShiftDialog open={closeShiftOpen} onOpenChange={setCloseShiftOpen} />
     </div>
   )
 }

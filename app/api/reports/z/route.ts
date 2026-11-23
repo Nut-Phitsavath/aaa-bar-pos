@@ -50,7 +50,7 @@ export async function GET(request: Request) {
             }),
             // Money handed back, dated by the refund: a bill settled last
             // night and refunded tonight leaves tonight's drawer.
-            prisma.payment.findMany({ where: { voidedAt: window }, select: { amount: true } }),
+            prisma.payment.findMany({ where: { voidedAt: window }, select: { amount: true, method: true, createdAt: true } }),
         ])
 
         const z = buildZ({ sessions, walkIns, refunds, start, end })

@@ -8,8 +8,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
     VOID_REASONS, isVoidReason, liveItems, voidedItems, totalsFrom,
-    canVoid, allVoided,
+    canVoid, allVoided, voidNeedsManager,
 } from './voids.ts'
+
+test('voids need a manager PIN unless the shop switched it off', () => {
+    assert.equal(voidNeedsManager(undefined), true)
+    assert.equal(voidNeedsManager(null), true)
+    assert.equal(voidNeedsManager('true'), true)
+    assert.equal(voidNeedsManager('false'), false)
+})
 
 const line = (id: string, price: number, quantity: number, voidedAt: string | null = null) => ({
     id, price, quantity, total: price * quantity, voidedAt,

@@ -63,3 +63,16 @@ export function canCloseShift(openTables: OpenTable[]): CloseCheck {
         outstanding: openTables.reduce((sum, t) => sum + (t.balance || 0), 0),
     }
 }
+
+/** Hours after which an open shift is "last night's" and the floor plan says so. */
+export const STALE_SHIFT_HOURS = 12
+
+/**
+ * Is this open shift left over from an earlier night? A warning, never a block
+ * (the owner's call, 23 Nov 2026): a till that stops selling at 1am because of
+ * a shift nobody closed is worse than a sale landing in the wrong night.
+ */
+export function shiftIsStale(startTime: Date | string | null | undefined, now: Date): boolean {
+    if (!startTime) return false
+    return now.getTime() - new Date(startTime).getTime() > STALE_SHIFT_HOURS * 3_600_000
+}

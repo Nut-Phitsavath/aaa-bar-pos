@@ -28,6 +28,7 @@ import { formatStockOf } from "@/lib/units"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { format, subDays, startOfDay, endOfDay, isSameDay, startOfToday, endOfToday } from "date-fns"
+import { nightStart, nightEnd } from "@/lib/trading-day"
 import { DateRange } from "react-day-picker"
 import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
@@ -74,8 +75,8 @@ export default function ReportsPage() {
     if (!dateRange?.from || !dateRange?.to) return
     setIsLoading(true)
     try {
-      const start = startOfDay(dateRange.from).toISOString()
-      const end = endOfDay(dateRange.to).toISOString()
+      const start = nightStart(dateRange.from).toISOString()
+      const end = nightEnd(dateRange.to).toISOString()
       const res = await fetch(`/api/reports/analytics?startDate=${start}&endDate=${end}`)
       if (res.ok) {
         setData(await res.json())
@@ -105,8 +106,8 @@ export default function ReportsPage() {
     if (!dateRange?.from || !dateRange?.to) return
     setIsLoadingRefunds(true)
     try {
-      const start = startOfDay(dateRange.from).toISOString()
-      const end = endOfDay(dateRange.to).toISOString()
+      const start = nightStart(dateRange.from).toISOString()
+      const end = nightEnd(dateRange.to).toISOString()
       const res = await fetch(`/api/reports/refunds?startDate=${start}&endDate=${end}`)
       if (res.ok) {
         setRefunds(await res.json())
@@ -120,16 +121,16 @@ export default function ReportsPage() {
 
   const handleExport = async () => {
     if (!dateRange?.from || !dateRange?.to) return
-    const start = startOfDay(dateRange.from).toISOString()
-    const end = endOfDay(dateRange.to).toISOString()
+    const start = nightStart(dateRange.from).toISOString()
+    const end = nightEnd(dateRange.to).toISOString()
     const url = `/api/reports/export?startDate=${start}&endDate=${end}`
     window.open(url, '_blank')
   }
 
   const handleExportInventory = async () => {
     if (!dateRange?.from || !dateRange?.to) return
-    const start = startOfDay(dateRange.from).toISOString()
-    const end = endOfDay(dateRange.to).toISOString()
+    const start = nightStart(dateRange.from).toISOString()
+    const end = nightEnd(dateRange.to).toISOString()
     const url = `/api/reports/export-inventory?startDate=${start}&endDate=${end}`
     window.open(url, '_blank')
   }
@@ -426,8 +427,8 @@ export default function ReportsPage() {
           <TabsContent value="servers">
             {dateRange?.from && dateRange?.to && (
               <ServerPerformance
-                startDate={startOfDay(dateRange.from).toISOString()}
-                endDate={endOfDay(dateRange.to).toISOString()}
+                startDate={nightStart(dateRange.from).toISOString()}
+                endDate={nightEnd(dateRange.to).toISOString()}
               />
             )}
           </TabsContent>
@@ -440,12 +441,12 @@ export default function ReportsPage() {
             {dateRange?.from && dateRange?.to && (
               <>
                 <VoidAudit
-                  startDate={startOfDay(dateRange.from).toISOString()}
-                  endDate={endOfDay(dateRange.to).toISOString()}
+                  startDate={nightStart(dateRange.from).toISOString()}
+                  endDate={nightEnd(dateRange.to).toISOString()}
                 />
                 <NotesReport
-                  startDate={startOfDay(dateRange.from).toISOString()}
-                  endDate={endOfDay(dateRange.to).toISOString()}
+                  startDate={nightStart(dateRange.from).toISOString()}
+                  endDate={nightEnd(dateRange.to).toISOString()}
                 />
               </>
             )}
@@ -454,8 +455,8 @@ export default function ReportsPage() {
           <TabsContent value="variance">
             {dateRange?.from && dateRange?.to && (
               <VarianceReport
-                startDate={startOfDay(dateRange.from).toISOString()}
-                endDate={endOfDay(dateRange.to).toISOString()}
+                startDate={nightStart(dateRange.from).toISOString()}
+                endDate={nightEnd(dateRange.to).toISOString()}
               />
             )}
           </TabsContent>
@@ -463,8 +464,8 @@ export default function ReportsPage() {
           <TabsContent value="exchanges">
             {dateRange?.from && dateRange?.to && (
               <ExchangeAudit
-                startDate={startOfDay(dateRange.from).toISOString()}
-                endDate={endOfDay(dateRange.to).toISOString()}
+                startDate={nightStart(dateRange.from).toISOString()}
+                endDate={nightEnd(dateRange.to).toISOString()}
               />
             )}
           </TabsContent>

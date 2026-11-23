@@ -3,7 +3,7 @@
 // and anything that gives money away needs a manager's PIN.
 import {
     test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, pay, signIn, setClock,
-    expectStatus, openTill, waiterId, MGR, STAFF,
+    expectStatus, openTill, waiterId, keypad, MGR, STAFF,
 } from './kit.ts'
 
 test('B1 a staff member tries to void, comp and refund without a manager, then with one', async ({ api, till }) => {
@@ -23,12 +23,35 @@ test('B1 a staff member tries to void, comp and refund without a manager, then w
         expect((await bill(api, sessionId)).balance).toBe(120)
     })
 
-    // The void route asks for a reason, not a manager (lib: "who struck it" is in the audit).
+    // Owner's call (23 Nov): voids need a manager PIN too, unless Settings switches it off.
     const voidNoMgr = await staff.post(`/api/orders/${round.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'B1' } })
+    await soft(till, 'B1 void without a manager PIN is refused (403)', async () => { expect(voidNoMgr.status()).toBe(403) })
+    await soft(till, 'B1 the refused void struck nothing', async () => { expect((await bill(api, sessionId)).balance).toBe(120) })
+
+    await till.goto(`/pos?session=${sessionId}`)
+    await till.getByRole('button', { name: /void item/i }).first().tap()
+    await till.getByRole('button', { name: /changed/i }).first().tap()
+    await till.getByRole('button', { name: /^void$/i }).last().tap()
+    await soft(till, 'B1 on the till, Void asks for a manager first', async () => {
+        await expect(till.getByText(/manager approval required/i).first()).toBeVisible()
+    })
+    await till.keyboard.press('Escape')
+
+    const voided = await staff.post(`/api/orders/${round.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'B1', ...MGR } })
+    await soft(till, 'B1 with the manager\'s PIN the void goes through', async () => { expect(voided.status()).toBe(200) })
     const voids = await expectStatus(await api.get('/api/reports/voids?startDate=2026-12-20T00:00:00%2B07:00&endDate=2026-12-21T06:00:00%2B07:00'), 200)
-    await finding(voidNoMgr.status() === 200 ? 'your-call' : 'fine', 'B1 staff void a 120 line on their own, no manager PIN',
-        `Now: the void answered ${voidNoMgr.status()}; the void audit ${/Kee|staff1/i.test(JSON.stringify(voids)) ? 'names Kee (staff1) as who struck it' : 'does not name who struck it'}. ` +
-        'Comps, discounts and refunds need a manager; voids only need a reason. Options: a) voids need a manager PIN too b) keep: reason + name in the audit is enough', till)
+    await soft(till, 'B1 the void report still names who struck it (Kee)', async () => { expect(JSON.stringify(voids)).toMatch(/Kee/) })
+
+    // The Settings switch turns the PIN off for a shop that wants one-tap voids.
+    const r2 = await sendRound(api, sessionId, 'Nok', [{ item: 'Coke', qty: 1 }])
+    const coke = (await bill(api, sessionId)).orders.find((o: any) => o.id === r2.orderId).items[0]
+    await expectStatus(await api.post('/api/settings', { data: { void_needs_manager: 'false' } }), 200)
+    try {
+        const off = await staff.post(`/api/orders/${r2.orderId}/void`, { data: { itemIds: [coke.id], reason: 'CUSTOMER_CHANGED', note: 'B1 off' } })
+        await soft(till, 'B1 with the switch off, staff void with a reason only', async () => { expect(off.status()).toBe(200) })
+    } finally {
+        await api.post('/api/settings', { data: { void_needs_manager: 'true' } })
+    }
 
     // Refund: pay the (now zero or remaining) bill, then try to refund as staff.
     const b = await bill(api, sessionId)
@@ -132,45 +155,55 @@ test('B5 two waiters on one table: the servers report credits each only with the
     void text
 })
 
-test('B6 a staff member opens the owner\'s pages (Settings, Users, Reports) by typing the address', async ({ till }) => {
-    // TC-RGT-003. Staff1 is signed in on the till.
+test('B6 a staff member types the address of an owner page and lands on the floor plan', async ({ till }) => {
+    // TC-RGT-003. Owner's call (23 Nov): Users, Reports, Dashboard and Settings are owner and manager only.
     for (const path of ['/settings', '/users', '/reports', '/dashboard']) {
         await till.goto(path)
-        await till.waitForTimeout(1500)
-        const landed = new URL(till.url()).pathname
-        const blocked = landed !== path || await till.getByText(/not allowed|no access|forbidden|permission/i).first().waitFor({ timeout: 1500 }).then(() => true, () => false)
-        if (!blocked) await finding('your-call', `B6 staff can open ${path}`, `Now: staff1 typed ${path} and the page opened. Options: a) owner/manager only b) fine for staff`, till)
-        else await finding('fine', `B6 staff kept out of ${path}`, `landed on ${landed}`)
+        await soft(till, `B6 staff typing ${path} is sent to the floor plan`, async () => {
+            await expect(till).toHaveURL(/\/tables/)
+        })
     }
 })
 
-test('B7 the owner changes "the staff PIN": every staff member gets the same one', async ({ api, page }) => {
-    // TC-USR-003. /api/auth/update-pin sets one PIN for every user of a role.
+test('B7 the owner changes one staff member\'s PIN: only that person\'s PIN changes', async ({ page }) => {
+    // TC-USR-003. Owner's call (23 Nov): one PIN per person. The old "one PIN for a whole role" route is gone.
     const admin = await signIn('admin', '1675')
+    const users = await expectStatus(await admin.get('/api/users'), 200)
+    const johnny = (users as any[]).find(u => u.username === 'staff2')
+    const put = (pin: string) => admin.put(`/api/users/${johnny.id}`, {
+        data: { name: johnny.name, username: johnny.username, role: johnny.role, isActive: true, pin },
+    })
     try {
-        const res = await admin.post('/api/auth/update-pin', { data: { role: 'STAFF', newPin: '4321' } })
-        expect(res.status()).toBe(200)
+        await soft(page, 'B7 the "same PIN for a whole role" route is gone', async () => {
+            expect((await admin.post('/api/auth/update-pin', { data: { role: 'STAFF', newPin: '4321' } })).status()).toBe(404)
+        })
+        await expectStatus(await put('4321'), 200)
         const s1 = await page.request.post('/api/auth/pin-login', { data: { username: 'staff1', pin: '4321' } })
         const s2 = await page.request.post('/api/auth/pin-login', { data: { username: 'staff2', pin: '4321' } })
-        await finding('your-call', 'B7 changing the staff PIN gives every staff member the same PIN',
-            `Now: after the owner set 4321 for STAFF, staff1 signs in: ${s1.status()}, staff2 signs in: ${s2.status()}. ` +
-            'So nobody can tell from the till who rang what up. Options: a) one PIN per person (Users page already edits a single user) b) keep a shared PIN', page)
+        await soft(page, 'B7 the new PIN works for staff2 only', async () => {
+            expect({ staff1: s1.status(), staff2: s2.status() }).toEqual({ staff1: 401, staff2: 200 })
+        })
     } finally {
-        await admin.post('/api/auth/update-pin', { data: { role: 'STAFF', newPin: STAFF.pin } })
+        await put('2267')
         await admin.dispose()
     }
-    void api
 })
 
-test('B8 someone guesses staff PINs at the sign-in screen', async ({ page }) => {
-    // TC-RGT-004. Ten wrong PINs for staff1, then the right one.
-    const codes: number[] = []
-    for (let i = 0; i < 10; i++) {
-        codes.push((await page.request.post('/api/auth/pin-login', { data: { username: 'staff1', pin: String(1000 + i) } })).status())
-    }
-    const right = await page.request.post('/api/auth/pin-login', { data: { username: 'staff1', pin: STAFF.pin } })
-    const lockedOut = codes.some(c => c === 429) || right.status() !== 200
-    await finding(lockedOut ? 'fine' : 'your-call', 'B8 ten wrong PINs in a row at the sign-in screen',
-        `Now: answers ${[...new Set(codes)].join('/')} for the wrong ones, then ${right.status()} for the right one; ${lockedOut ? 'it slows guessing down' : 'nothing slows guessing down (manager approvals lock after 5, sign-in does not)'}. ` +
-        'Options: a) lock a name for a minute after 5 wrong PINs, like approvals b) leave sign-in open', page)
+test('B8 someone guesses PINs at the sign-in screen: 5 wrong locks that name for a minute', async ({ api, page }) => {
+    // TC-RGT-004. Owner's call (23 Nov). Uses staff2, so staff1 (every other situation's till) stays free.
+    await setClock(api, page, '2027-02-01T18:00')
+    const login = (pin: string) => page.request.post('/api/auth/pin-login', { data: { username: 'staff2', pin } })
+    for (let i = 0; i < 5; i++) await login(String(1000 + i))
+    const locked = await login('2267')
+    const lockedBody = await locked.json().catch(() => ({}))
+    await soft(page, 'B8 after 5 wrong PINs even the right PIN is refused (429)', async () => { expect(locked.status()).toBe(429) })
+    await soft(page, 'B8 the refusal says how long to wait', async () => { expect(lockedBody.retryInMs).toBeGreaterThan(0) })
+    await page.goto('/pin-login')
+    await page.locator('select').selectOption('staff2')
+    await keypad(page, '2267')
+    await soft(page, 'B8 the sign-in screen says to wait', async () => {
+        await expect(page.getByText(/wait|try again|ລໍຖ້າ/i).first()).toBeVisible()
+    })
+    await setClock(api, page, '2027-02-01T18:02') // the lock is 60 s; a minute wider
+    await soft(page, 'B8 after the wait the right PIN signs in', async () => { expect((await login('2267')).status()).toBe(200) })
 })

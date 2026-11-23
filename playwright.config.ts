@@ -14,7 +14,7 @@ export default defineConfig({
         baseURL: 'http://localhost:3100',
         viewport: { width: 1366, height: 768 },
         hasTouch: true,
-        headless: false,
+        // Headless by default; add `-- --headed` (or use e2e:situations:ui) to watch.
         locale: 'en-US',
         timezoneId: 'Asia/Vientiane',
         screenshot: 'only-on-failure',

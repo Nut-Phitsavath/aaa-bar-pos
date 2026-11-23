@@ -29,13 +29,15 @@ export function throttleState(username: string): { locked: boolean; retryInMs: n
     return { locked: rec.count >= MAX_ATTEMPTS, retryInMs: Math.max(0, rec.until - clockNow().getTime()) }
 }
 
-function recordFailure(username: string) {
+// Also used by the sign-in screen, under its own key ("login:<name>"), so a
+// locked sign-in never locks that person's approvals or the other way round.
+export function recordFailure(username: string) {
     const rec = attempts.get(username)
     const count = (rec && clockNow().getTime() <= rec.until ? rec.count : 0) + 1
     attempts.set(username, { count, until: clockNow().getTime() + LOCKOUT_MS })
 }
 
-function clearFailures(username: string) {
+export function clearFailures(username: string) {
     attempts.delete(username)
 }
 

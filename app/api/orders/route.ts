@@ -75,6 +75,17 @@ export async function POST(request: Request) {
             )
         }
 
+        // A switched-off waiter has left: a round under their name credits nobody real.
+        if (waiterId) {
+            const waiter = await prisma.user.findUnique({ where: { id: waiterId }, select: { isActive: true } })
+            if (!waiter?.isActive) {
+                return NextResponse.json(
+                    { error: 'This waiter is switched off. Pick another waiter.' },
+                    { status: 400 }
+                )
+            }
+        }
+
         if (sessionId) {
             const tableSession = await prisma.tableSession.findUnique({ where: { id: sessionId } })
             if (!tableSession) {

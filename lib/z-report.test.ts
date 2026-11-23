@@ -91,6 +91,20 @@ test('counter sales count, as cash when paid in bank notes; voids and refunds ar
     assert.deepEqual(r.refunds, { count: 2, value: 200 })
 })
 
+test('a refund given on a later night leaves this night\'s takings as they were', () => {
+    // Paid 21:00 tonight, handed back the next night: tonight still took the 500.
+    const r = z([bill({ total: 500, closedAt: at(20, 21), paid: [{ method: 'CASH', amount: 500, at: at(20, 21), voidedAt: at(21, 21) }] })])
+    assert.equal(r.received, 500)
+    assert.equal(r.cashTaken, 500)
+    assert.equal(r.unreconciled, 0)
+})
+
+test('cash refunded tonight for an earlier night\'s bill comes out of tonight\'s drawer', () => {
+    const r = z([], [], [{ amount: 120, method: 'CASH', createdAt: at(19, 22) }, { amount: 80, method: 'TRANSFER', createdAt: at(19, 22) }])
+    assert.equal(r.cashTaken, -120)
+    assert.deepEqual(r.refunds, { count: 2, value: 200 })
+})
+
 test('owedIn is the Z report rule: the same debt, for the dashboard and reports', () => {
     const sessions = [
         bill({ total: 1000, closedAt: at(20, 21), paid: [{ method: 'CASH', amount: 1000, at: at(20, 21) }] }),

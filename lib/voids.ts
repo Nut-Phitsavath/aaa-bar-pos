@@ -109,3 +109,12 @@ export function canVoid(
     }
     return { ok: true }
 }
+
+/**
+ * Whether striking a line needs a manager's PIN (Settings, `void_needs_manager`).
+ * On unless the shop switched it off: the owner's call after the 23 Nov 2026
+ * situation tests, kept as a switch for a shop that wants the old one-tap void.
+ */
+export function voidNeedsManager(setting: string | null | undefined): boolean {
+    return setting !== 'false'
+}

@@ -8,6 +8,7 @@ export type ShiftStatus = "OPEN" | "CLOSED" | "LOADING"
 interface ShiftState {
     status: ShiftStatus
     activeShiftId: string | null
+    startTime: string | null
     startCash: number | null
     cashPayments: number | null
     onePayPayments: number | null
@@ -22,6 +23,7 @@ const ShiftContext = createContext<ShiftState | undefined>(undefined)
 export function ShiftProvider({ children }: { children: ReactNode }) {
     const [status, setStatus] = useState<ShiftStatus>("LOADING")
     const [activeShiftId, setActiveShiftId] = useState<string | null>(null)
+    const [startTime, setStartTime] = useState<string | null>(null)
     const [startCash, setStartCash] = useState<number | null>(null)
     const [cashPayments, setCashPayments] = useState<number | null>(null)
     const [onePayPayments, setOnePayPayments] = useState<number | null>(null)
@@ -37,6 +39,7 @@ export function ShiftProvider({ children }: { children: ReactNode }) {
                 if (data.activeShift) {
                     setStatus("OPEN")
                     setActiveShiftId(data.activeShift.id)
+                    setStartTime(data.activeShift.startTime)
                     setStartCash(data.activeShift.startCash)
                     setCashPayments(data.activeShift.cashPayments)
                     setOnePayPayments(data.activeShift.onePayPayments || 0)
@@ -46,6 +49,7 @@ export function ShiftProvider({ children }: { children: ReactNode }) {
                 } else {
                     setStatus("CLOSED")
                     setActiveShiftId(null)
+                    setStartTime(null)
                     setStartCash(null)
                     setCashPayments(null)
                     setOnePayPayments(null)
@@ -81,7 +85,7 @@ export function ShiftProvider({ children }: { children: ReactNode }) {
 
     return (
         <ShiftContext.Provider value={{
-            status, activeShiftId, startCash, cashPayments,
+            status, activeShiftId, startTime, startCash, cashPayments,
             onePayPayments, onePayCount, transferPayments, transferCount,
             checkShiftStatus
         }}>

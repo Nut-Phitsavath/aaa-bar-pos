@@ -7,7 +7,18 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { requireOpenShift, canCloseShift, NO_OPEN_SHIFT, TABLES_STILL_OPEN } from './shift-guard.ts'
+import { requireOpenShift, canCloseShift, shiftIsStale, NO_OPEN_SHIFT, TABLES_STILL_OPEN } from './shift-guard.ts'
+
+// --- A shift left open overnight (owner's call, 23 Nov 2026: warn, never block) --
+
+test('a shift open longer than 12 hours is stale', () => {
+    const opened = new Date('2026-12-09T18:00:00+07:00')
+    assert.equal(shiftIsStale(opened, new Date('2026-12-10T02:30:00+07:00')), false) // a long night
+    assert.equal(shiftIsStale(opened, new Date('2026-12-10T06:00:00+07:00')), false) // exactly 12 h
+    assert.equal(shiftIsStale(opened, new Date('2026-12-10T11:00:00+07:00')), true)  // next morning
+    assert.equal(shiftIsStale(opened.toISOString(), new Date('2026-12-10T11:00:00+07:00')), true)
+    assert.equal(shiftIsStale(null, new Date()), false)
+})
 
 // --- Nothing trades without a shift ------------------------------------------
 

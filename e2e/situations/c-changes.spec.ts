@@ -2,7 +2,7 @@
 // Prices: Heineken 60, Beer Lao 45, Tiger 55, Fried Squid 120, VIP Set 850 (Wine 1, Beer Lao 2, Heineken 2, ice).
 import {
     test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, pay, stock, expectStatus,
-    newDevice, pickWaiter, menuItem, tap,
+    newDevice, pickWaiter, menuItem, tap, MGR,
 } from './kit.ts'
 
 const lines = async (api: any, sessionId: string) => (await bill(api, sessionId)).orders.flatMap((o: any) => o.items)
@@ -15,7 +15,7 @@ test('C1 a line is voided, then the rest of the round: struck through, total dro
     const r = await sendRound(api, sessionId, 'Nok', [{ item: 'Heineken', qty: 2 }, { item: 'Fried Squid', qty: 1 }])
     const squidBefore = await stock(api, 'Squid (kg)')
     const squid = (await lines(api, sessionId)).find((l: any) => l.name.includes('Squid'))
-    await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [squid.id], reason: 'CUSTOMER_CHANGED', note: 'C1' } }), 200)
+    await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [squid.id], reason: 'CUSTOMER_CHANGED', note: 'C1', ...MGR } }), 200)
 
     const after1 = await bill(api, sessionId)
     await soft(till, 'C1 voiding the squid takes the bill from 240 to 120', async () => { expect(after1.total).toBe(120) })
@@ -27,11 +27,11 @@ test('C1 a line is voided, then the rest of the round: struck through, total dro
         const struck = till.locator('.line-through, s, del').filter({ hasText: /Squid|ປາໝຶກ/ })
         await expect(struck.first()).toBeVisible({ timeout: 5000 })
     })
-    await finding('your-call', 'C1 the ticket shows drink names in Lao even when the till is set to English',
-        'Now: ticket lines show the Lao name first (components/pos/ticket-panel.tsx: localName || name). Options: a) follow the till language b) keep Lao on tickets, staff read Lao', till)
+    // Owner's call (23 Nov): tickets keep the Lao name; staff read Lao, English is for testing.
+    await finding('fine', 'C1 ticket lines show the Lao drink name', 'as the owner chose', till)
 
     const beer = (await lines(api, sessionId)).find((l: any) => l.name.includes('Heineken'))
-    await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [beer.id], reason: 'CUSTOMER_CHANGED', note: 'C1 all' } }), 200)
+    await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [beer.id], reason: 'CUSTOMER_CHANGED', note: 'C1 all', ...MGR } }), 200)
     await till.reload()
     await soft(till, 'C1 a fully voided round reads as cancelled, not as an empty round', async () => {
         await expect(till.getByText(/cancel|void/i).first()).toBeVisible({ timeout: 5000 })

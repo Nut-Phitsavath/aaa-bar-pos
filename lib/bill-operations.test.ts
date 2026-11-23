@@ -9,8 +9,9 @@ import assert from 'node:assert/strict'
 import {
     canReopen, canRefund, refundableTotal, exceptionsOf,
     REOPEN_NOT_CLOSED, REOPEN_OTHER_SHIFT, REFUND_ALREADY_VOIDED,
-    REFUND_NOT_CONFIRMED, REFUND_OTHER_SHIFT,
+    REFUND_NOT_CONFIRMED,
 } from './bill-operations.ts'
+import { NO_OPEN_SHIFT } from './shift-guard.ts'
 
 const cash = (amount: number, extra = {}) => ({ id: 'p1', method: 'CASH', amount, paymentStatus: 'PAID', ...extra })
 const qr = (amount: number, extra = {}) => ({ id: 'p2', method: 'ONEPAY', amount, paymentStatus: 'PAID', ...extra })
@@ -63,10 +64,14 @@ test('an unconfirmed QR leg cannot be refunded', () => {
     assert.equal(check.ok === false && check.reason, REFUND_NOT_CONFIRMED)
 })
 
-test('a payment taken in an earlier shift cannot be refunded here', () => {
-    const check = canRefund(cash(500), 'last-night', 's1')
+test('a payment taken on an earlier night can be refunded tonight (owner\'s call, 23 Nov 2026)', () => {
+    assert.deepEqual(canRefund(cash(500), 'last-night', 's1'), { ok: true })
+})
+
+test('a refund needs an open shift: the money comes out of tonight\'s drawer', () => {
+    const check = canRefund(cash(500), 'last-night', null)
     assert.equal(check.ok, false)
-    assert.equal(check.ok === false && check.reason, REFUND_OTHER_SHIFT)
+    assert.equal(check.ok === false && check.reason, NO_OPEN_SHIFT)
 })
 
 test('refundable total counts only live confirmed tenders', () => {

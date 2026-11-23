@@ -70,11 +70,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                 })
             }
 
-            // The bill owes again, so it is no longer a settled one.
-            await tx.tableSession.update({
-                where: { id: payment.sessionId },
-                data: { status: 'OPEN', closedAt: null },
-            })
+            // Tonight's bill owes again, so it is no longer a settled one. An
+            // earlier night's bill stays closed: its night is counted and signed,
+            // and the customer is getting money back, not drinking on.
+            if (payment.shiftId === openShift?.id) {
+                await tx.tableSession.update({
+                    where: { id: payment.sessionId },
+                    data: { status: 'OPEN', closedAt: null },
+                })
+            }
 
             return updated
         })

@@ -78,7 +78,7 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
     /** Counter sales completed in the window - they never touch a session. */
     walkIns: ZWalkIn[]
     /** Tenders refunded in the window, dated by the refund. */
-    refunds: { amount: number }[]
+    refunds: { amount: number; method?: string; createdAt?: Date }[]
     start: Date
     end: Date
 }) {
@@ -135,7 +135,10 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
         }
 
         for (const p of s.payments) {
-            if (!isConfirmed(p) || !inWindow(p.createdAt)) continue
+            // A tender refunded after this night ended was still taken tonight;
+            // the refund is the later night's cash out (below).
+            const asOfEnd = p.voidedAt && p.voidedAt > end ? { ...p, voidedAt: null } : p
+            if (!isConfirmed(asOfEnd) || !inWindow(p.createdAt)) continue
             // Cash is cash the moment it is taken, so the drawer counts it
             // whether or not its bill has closed.
             if (p.method === 'CASH') cashTaken += p.amount
@@ -159,6 +162,12 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
         const method = o.paymentMethod === 'BANK_NOTE' ? 'CASH' : o.paymentMethod
         add(method, o.total)
         if (method === 'CASH') cashTaken += o.total
+    }
+
+    // Cash handed back tonight for an earlier night's bill leaves tonight's
+    // drawer. A same-night refund needs nothing here: its tender never counted.
+    for (const r of refunds) {
+        if (r.method === 'CASH' && r.createdAt && r.createdAt < start) cashTaken -= r.amount
     }
 
     const received = Object.entries(byMethod)

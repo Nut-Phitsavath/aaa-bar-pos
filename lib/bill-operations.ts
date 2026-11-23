@@ -3,21 +3,23 @@
  * manager reads in the morning.
  *
  * Both operations move figures a shift has already counted, so the rule about
- * WHEN they are allowed carries as much weight as what they do. Both are
- * therefore fenced to the shift that is currently open: once the drawer has
- * been counted and the Z-report signed, that night is finished, which is the
- * same rule voiding a round already follows.
+ * WHEN they are allowed carries as much weight as what they do. Reopening is
+ * fenced to the shift that is currently open: once the drawer has been counted
+ * and the Z-report signed, that night is finished, which is the same rule
+ * voiding a round already follows. A refund may reach back to an earlier night
+ * (the owner's call, 23 Nov 2026): it is money out of tonight's drawer, and the
+ * earlier night's Z keeps what it took (lib/z-report).
  *
  * Pure functions only, no Prisma.
  */
 
 import { isConfirmed, type PaymentLike } from './payments.ts'
+import { NO_OPEN_SHIFT } from './shift-guard.ts'
 
 export const REOPEN_NOT_CLOSED = 'REOPEN_NOT_CLOSED'
 export const REOPEN_OTHER_SHIFT = 'REOPEN_OTHER_SHIFT'
 export const REFUND_ALREADY_VOIDED = 'REFUND_ALREADY_VOIDED'
 export const REFUND_NOT_CONFIRMED = 'REFUND_NOT_CONFIRMED'
-export const REFUND_OTHER_SHIFT = 'REFUND_OTHER_SHIFT'
 
 export type Check = { ok: true } | { ok: false; reason: string }
 
@@ -58,15 +60,13 @@ export function canReopen(
  */
 export function canRefund(
     payment: RefundablePayment,
-    paymentShiftId: string | null,
+    _paymentShiftId: string | null, // any night: see the note at the top
     currentShiftId: string | null
 ): Check {
     if (payment.voidedAt) return { ok: false, reason: REFUND_ALREADY_VOIDED }
     // An unconfirmed QR leg was never taken, so there is nothing to give back.
     if (!isConfirmed(payment)) return { ok: false, reason: REFUND_NOT_CONFIRMED }
-    if (!currentShiftId || paymentShiftId !== currentShiftId) {
-        return { ok: false, reason: REFUND_OTHER_SHIFT }
-    }
+    if (!currentShiftId) return { ok: false, reason: NO_OPEN_SHIFT }
     return { ok: true }
 }
 

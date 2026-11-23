@@ -293,6 +293,9 @@ async function main() {
             itemIds: [target.id],
             reason: 'CUSTOMER_CHANGED',
             note: 'ordered by mistake',
+            // Voids need a manager PIN by default (Settings: void_needs_manager).
+            managerUsername: USER,
+            managerPin: PIN,
         })
         check('TC-ORD-003 the line is struck with a reason', voided.status === 200, String(voided.status))
 

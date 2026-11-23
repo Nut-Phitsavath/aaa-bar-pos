@@ -1,7 +1,7 @@
 // D. Stock and pour cost: what the shelf and the cost reports say after a night of selling.
 // Recipes are in base units (see migrateToBaseUnits), so amounts are read from the recipe, not assumed.
 import {
-    test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, menuItem, expectStatus,
+    test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, menuItem, expectStatus, newDevice, MGR, MANAGER,
 } from './kit.ts'
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
@@ -54,18 +54,25 @@ test('D2 the whisky pour is changed mid-night: stock follows the new recipe, and
     }
 })
 
-test('D3 selling a drink the shelf has run out of', async ({ api, till }) => {
-    // TC-STK-003. Red Bull is set to 1 can, then 3 are sold.
+test('D3 selling a drink the shelf has run out of: the sale goes through, Inventory shows it in red', async ({ api, till, browser }) => {
+    // TC-STK-003. Owner's call (23 Nov): stock never blocks a sale; it records and flags.
     await newNight(api, till, '2027-01-12')
     const rb = await ingredient(api, 'Red Bull (can)')
     await expectStatus(await api.post('/api/inventory/shop-adjust', { data: { ingredientId: rb.id, actualStock: 1, reason: 'COUNT', notes: 'D3 setup' } }), 200)
     const { sessionId } = await openTab(api, (await makeTable(api, 'D3')).tableId)
     const sold = await sendRound(api, sessionId, 'Ting', [{ item: 'Red Bull', qty: 3 }]).then(() => true, () => false)
-    const left = await stock(api, 'Red Bull (can)')
-    await till.goto('/inventory')
-    await finding('your-call', 'D3 three Red Bulls sold with one can on the shelf',
-        `Now: the round ${sold ? 'went through' : 'was refused'} and stock reads ${left}. ` +
-        'Options: a) allow it and show negative stock in red (the count was probably wrong) b) warn at Send c) refuse the round', till)
+    await soft(till, 'D3 the round of 3 goes through with 1 can on the shelf', async () => { expect(sold).toBe(true) })
+    await soft(till, 'D3 stock reads -2', async () => { expect(await stock(api, 'Red Bull (can)')).toBe(-2) })
+    const office = await newDevice(browser, MANAGER)
+    try {
+        await office.goto('/inventory')
+        await soft(office, 'D3 Inventory shows the -2 in red', async () => {
+            await expect(office.locator('.text-rose-600', { hasText: /-2/ }).first()).toBeVisible()
+        })
+        await finding('fine', 'D3 Inventory with negative stock', 'screenshot', office)
+    } finally {
+        await office.context().close()
+    }
 })
 
 test('D4 the night\'s stock count against the night\'s sales: the variance report shows the gap', async ({ api, till }) => {
@@ -117,7 +124,7 @@ test('D7 a voided round puts its stock back, and the stock history says why', as
     const { sessionId } = await openTab(api, (await makeTable(api, 'D7')).tableId)
     const r = await sendRound(api, sessionId, 'Mai', [{ item: 'Gin Tonic', qty: 2 }])
     const line = (await bill(api, sessionId)).orders[0].items[0]
-    await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'D7' } }), 200)
+    await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'D7', ...MGR } }), 200)
     await soft(till, 'D7 tonic is back where it started', async () => { expect(round3(await stock(api, 'Tonic water (bottle)'))).toBe(round3(before)) })
     const tonic = await ingredient(api, 'Tonic water (bottle)')
     const history = await api.get(`/api/stock-transactions?ingredientId=${tonic.id}`)

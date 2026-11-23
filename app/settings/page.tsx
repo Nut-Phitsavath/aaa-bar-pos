@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { Store, Receipt, DollarSign, Languages, AlertTriangle, Trash2, Bold, Banknote, QrCode } from "lucide-react"
+import { Store, Receipt, DollarSign, Languages, AlertTriangle, Trash2, Bold, Banknote, QrCode, ShieldCheck } from "lucide-react"
+import { voidNeedsManager } from "@/lib/voids"
 import { BILL_QR_MODES, billQrMode } from "@/lib/bank-qr"
 import { Switch } from "@/components/ui/switch"
 import { useTranslation } from "@/hooks/use-translation"
@@ -409,6 +410,23 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
+          </div>
+
+          <div className="mt-6 flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="bg-slate-200 p-2 rounded-lg shrink-0">
+                <ShieldCheck className="w-5 h-5 text-slate-700" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold leading-[1.7]">{t.void_needs_manager}</p>
+                <p className="text-xs text-muted-foreground leading-[1.7]">{t.void_needs_manager_desc}</p>
+              </div>
+            </div>
+            <Switch
+              aria-label={t.void_needs_manager}
+              checked={voidNeedsManager(settings.void_needs_manager)}
+              onCheckedChange={(checked) => setSettings({ ...settings, void_needs_manager: checked ? 'true' : 'false' })}
+            />
           </div>
         </Card>
 

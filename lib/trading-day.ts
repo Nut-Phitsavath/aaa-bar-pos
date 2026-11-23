@@ -70,6 +70,20 @@ export function tradingDayStart(at: Date): Date {
 }
 
 /**
+ * A day picked on a report (the date picker's local midnight) as the night it
+ * names: 06:00 that day to 05:59:59.999 the next morning, at the bar. So the
+ * 00:30 round lands on the night it was poured, not the next date.
+ */
+export function nightStart(day: Date): Date {
+    const date = atTheBar(day).toISOString().slice(0, 10)
+    return new Date(Date.parse(`${date}T00:00:00Z`) + (TRADING_DAY_START_HOUR * 60 - BAR_UTC_OFFSET_MINUTES) * 60_000)
+}
+
+export function nightEnd(day: Date): Date {
+    return new Date(nightStart(day).getTime() + 24 * 3_600_000 - 1)
+}
+
+/**
  * The 24 hours in the order a night actually runs, starting at the boundary.
  *
  * This is what stops the busiest stretch of the evening being drawn as two

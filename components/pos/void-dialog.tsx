@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { formatTHB } from "@/lib/currency"
-import { VOID_REASONS, type VoidReason } from "@/lib/voids"
+import { VOID_REASONS, type VoidReason, voidNeedsManager } from "@/lib/voids"
+import { ManagerApproval } from "@/components/manager-approval"
 
 export type VoidTarget = {
     orderId: string
@@ -40,9 +41,18 @@ export function VoidDialog({
     const [reason, setReason] = useState<VoidReason | null>(null)
     const [note, setNote] = useState("")
     const [busy, setBusy] = useState(false)
+    // Settings → void_needs_manager; on unless the shop switched it off.
+    const [needsManager, setNeedsManager] = useState(true)
+    const [approving, setApproving] = useState(false)
+    const [approvalError, setApprovalError] = useState<string | null>(null)
 
     useEffect(() => {
-        if (target) { setReason(null); setNote("") }
+        if (!target) return
+        setReason(null); setNote(""); setApproving(false); setApprovalError(null)
+        fetch("/api/settings")
+            .then((r) => (r.ok ? r.json() : {}))
+            .then((s: { void_needs_manager?: string }) => setNeedsManager(voidNeedsManager(s.void_needs_manager)))
+            .catch(() => {})
     }, [target])
 
     const label: Record<VoidReason, string> = {
@@ -54,18 +64,24 @@ export function VoidDialog({
         OTHER: t.void_other,
     }
 
-    const submit = async () => {
+    const submit = async (approval?: { managerUsername: string; managerPin: string }) => {
         if (!target || !reason) return
+        if (needsManager && !approval) { setApproving(true); return }
         setBusy(true)
         try {
             const res = await fetch(`/api/orders/${target.orderId}/void`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ itemIds: target.itemIds, reason, note }),
+                body: JSON.stringify({ itemIds: target.itemIds, reason, note, ...approval }),
             })
             const data = await res.json().catch(() => ({}))
+            if (res.status === 403 || res.status === 429) {
+                setApprovalError(data.error === "TOO_MANY_ATTEMPTS" ? t.too_many_attempts : t.invalid_approval)
+                return
+            }
             if (!res.ok) { toast.error(data.error || t.error); return }
             toast.success(t.voided)
+            setApproving(false)
             onClose()
             onVoided()
         } finally { setBusy(false) }
@@ -112,7 +128,7 @@ export function VoidDialog({
                         {/* Disabled until a reason is chosen: the requirement is
                             that no void is ever recorded without one. */}
                         <button
-                            onClick={submit}
+                            onClick={() => submit()}
                             disabled={!reason || busy}
                             className="w-full h-14 rounded-xl bg-rose-600 text-white text-lg font-black hover:bg-rose-700 disabled:opacity-40 disabled:hover:bg-rose-600 transition-colors duration-150"
                         >
@@ -121,6 +137,15 @@ export function VoidDialog({
                     </div>
                 )}
             </DialogContent>
+            <ManagerApproval
+                open={approving}
+                title={t.approval_required}
+                description={target ? `${t.confirm_void} · ${target.label} · −${formatTHB(target.value)}` : undefined}
+                busy={busy}
+                error={approvalError}
+                onCancel={() => { setApproving(false); setApprovalError(null) }}
+                onApprove={(credentials) => submit(credentials)}
+            />
         </Dialog>
     )
 }

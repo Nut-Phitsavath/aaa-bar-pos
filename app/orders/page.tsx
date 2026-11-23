@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { startOfDay, endOfDay, format, isSameDay } from "date-fns"
+import { format, isSameDay } from "date-fns"
+import { nightStart, nightEnd } from "@/lib/trading-day"
 import type { DateRange } from "react-day-picker"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { ManagerApproval } from "@/components/manager-approval"
@@ -130,8 +131,8 @@ export default function BillsPage() {
             const from = range?.from ?? new Date()
             const to = range?.to ?? from
             const params = new URLSearchParams({
-                startDate: startOfDay(from).toISOString(),
-                endDate: endOfDay(to).toISOString(),
+                startDate: nightStart(from).toISOString(),
+                endDate: nightEnd(to).toISOString(),
             })
             if (status !== "ALL") params.set("status", status)
             if (method !== "ALL") params.set("method", method)

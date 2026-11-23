@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
 import { getSessionUser } from '@/lib/auth'
-import { barHour, tradingDay, tradingHours } from '@/lib/trading-day'
+import { barHour, tradingDay, tradingHours, nightStart, nightEnd } from '@/lib/trading-day'
 import { recipeCost, pourCost, verdictFor, bandFor } from '@/lib/pour-cost'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 // One definition of a countable sale, shared with the export and the Z-report
@@ -24,27 +24,21 @@ export async function GET(request: Request) {
         let startDate: Date
         let endDate: Date
 
+        // A plain date (YYYY-MM-DD) means that night, 06:00 to 05:59 next morning
+        // (lib/trading-day); a full timestamp is taken as given.
+        const night = (s: string) => {
+            const [y, m, d] = s.split('-').map(Number)
+            return new Date(y, m - 1, d)
+        }
         if (startDateStr) {
-            startDate = new Date(startDateStr)
-            if (isNaN(startDate.getTime())) {
-                const [y, m, d] = startDateStr.split('-').map(Number)
-                startDate = new Date(y, m - 1, d, 0, 0, 0, 0)
-            } else if (!startDateStr.includes('T')) {
-                startDate.setHours(0, 0, 0, 0)
-            }
+            startDate = startDateStr.includes('T') ? new Date(startDateStr) : nightStart(night(startDateStr))
         } else {
             startDate = new Date(clockNow().getTime() - 30 * 24 * 60 * 60 * 1000)
             startDate.setHours(0, 0, 0, 0)
         }
 
         if (endDateStr) {
-            endDate = new Date(endDateStr)
-            if (isNaN(endDate.getTime())) {
-                const [y, m, d] = endDateStr.split('-').map(Number)
-                endDate = new Date(y, m - 1, d, 23, 59, 59, 999)
-            } else if (!endDateStr.includes('T')) {
-                endDate.setHours(23, 59, 59, 999)
-            }
+            endDate = endDateStr.includes('T') ? new Date(endDateStr) : nightEnd(night(endDateStr))
         } else {
             endDate = clockNow()
         }

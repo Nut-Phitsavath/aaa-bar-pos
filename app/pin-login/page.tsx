@@ -105,7 +105,7 @@ export default function PinLoginPage() {
                 }
                 // Don't reset isNavigating or isLoading here
             } else {
-                setError(data.error || 'Invalid PIN')
+                setError(data.error === 'TOO_MANY_ATTEMPTS' ? t.too_many_attempts : (data.error || 'Invalid PIN'))
                 setPin("")
                 setIsNavigating(false)
                 setIsLoading(false)

@@ -63,12 +63,15 @@ test('a username can be derived from any name', () => {
     assert.equal(usernameFrom(''), 'server')
 })
 
-test('Accounting (STAFF) gets the dashboard and reports', () => {
-    assert.equal(canOpen('STAFF', '/dashboard'), true)
-    assert.equal(canOpen('STAFF', '/reports'), true)
-    assert.equal(canOpen('STAFF', '/api/reports/analytics'), true)
+test('STAFF runs the till but not the owner pages (owner\'s call, 23 Nov 2026)', () => {
+    assert.equal(canOpen('STAFF', '/dashboard'), false)
+    assert.equal(canOpen('STAFF', '/reports'), false)
+    assert.equal(canOpen('STAFF', '/users'), false)
+    // The shift close still reads its Z, so the report APIs stay open.
+    assert.equal(canOpen('STAFF', '/api/reports/z'), true)
     assert.equal(canOpen('STAFF', '/tables'), true)
     assert.equal(canOpen('STAFF', '/pos/settle'), true)
+    assert.equal(canOpen('STAFF', '/shifts'), true)
 })
 
 test('Accounting never reaches the warehouse, by page or by API', () => {

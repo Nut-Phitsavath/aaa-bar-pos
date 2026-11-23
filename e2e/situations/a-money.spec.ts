@@ -39,19 +39,19 @@ test('A1 first tab of the night is paid in cash; the receipt shows the total, th
     // The same receipt in Lao, at the two paper widths the bar might buy.
     await setLanguage(api, 'lo')
     try {
-        for (const [mm, px] of [[58, 219], [80, 302]] as const) {
-            // Same signed-in browser as the till, narrowed to the paper width.
-            const lao = await till.context().newPage()
-            await lao.setViewportSize({ width: px, height: 900 })
-            await lao.goto(`/receipt?session=${sessionId}`)
-            await expect(lao.getByText(/170/).first()).toBeVisible()
-            await soft(lao, `A1 Lao receipt fits ${mm} mm without sideways overflow`, async () => {
-                const over = await lao.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-                expect(over).toBeLessThanOrEqual(1)
-            })
-            await finding('fine', `A1 Lao receipt at ${mm} mm`, 'screenshot attached for a look at tone marks and wrapping', lao)
-            await lao.close()
-        }
+        // The bar's printer takes 80 mm paper (owner, 23 Nov). Checked as it prints:
+        // the on-screen preview adds Print/Close buttons that never reach paper.
+        const lao = await till.context().newPage()
+        await lao.setViewportSize({ width: 302, height: 900 })
+        await lao.emulateMedia({ media: 'print' })
+        await lao.goto(`/receipt?session=${sessionId}`)
+        await expect(lao.getByText(/170/).first()).toBeVisible()
+        await soft(lao, 'A1 Lao receipt fits 80 mm paper without sideways overflow', async () => {
+            const over = await lao.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+            expect(over).toBeLessThanOrEqual(1)
+        })
+        await finding('fine', 'A1 Lao receipt at 80 mm', 'screenshot attached for a look at tone marks and wrapping', lao)
+        await lao.close()
     } finally {
         await setLanguage(api, 'en')
     }
@@ -165,9 +165,10 @@ test('A5 a regular runs a tab on pay-later and settles it the next night', async
     await expectStatus(await api.post(`/api/customers/${customer.id ?? customer.customer?.id}/settle-tab`, { data: { amount: 420 } }), 200)
     const z1 = await zReport(api, night1.id)
     const z2 = await zReport(api, night2.id)
-    await finding('your-call', 'A5 a tab from night 1 is paid on night 2: which night counts the 420?',
-        `Now: night 1 Z gross ${z1.gross}, received ${z1.received}, owed ${z1.owed}; night 2 Z gross ${z2.gross}, received ${z2.received}, cash taken ${z2.cashTaken}. ` +
-        'Options: a) sale on night 1, cash on night 2 (what most bars do) b) both on night 2', till)
+    // Owner's call (23 Nov): the sale on night 1, the cash on night 2.
+    await soft(till, 'A5 night 1 books the 420 sale; night 2 books 420 cash and no sale', async () => {
+        expect({ n1gross: z1.gross, n2gross: z2.gross, n2cash: z2.cashTaken }).toEqual({ n1gross: 420, n2gross: 0, n2cash: 420 })
+    })
 })
 
 test('A6 the night runs past midnight: sales at 00:30 land in the same night', async ({ api, till }) => {
@@ -194,24 +195,40 @@ test('A6 the night runs past midnight: sales at 00:30 land in the same night', a
     })
     await soft(till, 'A6 the drawer balances: difference 0', async () => { expect(z.shift.difference).toBe(0) })
 
-    const sales = await expectStatus(await api.get(`/api/reports/analytics?startDate=2026-12-07&endDate=2026-12-07`), 200).catch(e => ({ error: String(e) }))
-    await finding('your-call', 'A6 the Sales report by date: does the 00:30 round belong to the 7th or the 8th?',
-        `Now: the Z (by shift) puts both on the 7th. The date-range report for 7 Dec says: ${JSON.stringify(sales).slice(0, 200)}. ` +
-        'Options: a) reports by date follow the business night (a cutoff such as 06:00) b) by calendar date', till)
+    // Owner's call (23 Nov): reports by date follow the night, until 06:00 next morning.
+    const sales = await expectStatus(await api.get(`/api/reports/analytics?startDate=2026-12-07&endDate=2026-12-07`), 200)
+    await soft(till, 'A6 the Sales report for 7 Dec counts both rounds (2 orders, 110), the 00:30 one included', async () => {
+        expect(sales.dailyTrend).toEqual([{ date: '2026-12-07', revenue: 110, orders: 2 }])
+    })
+    const next = await expectStatus(await api.get(`/api/reports/analytics?startDate=2026-12-08&endDate=2026-12-08`), 200)
+    await soft(till, 'A6 the Sales report for 8 Dec does not count the 00:30 round again', async () => {
+        expect(next.dailyTrend).toEqual([])
+    })
 })
 
 test('A7 the shift is left open overnight, then the first sale next morning', async ({ api, till }) => {
     // TC-SHF-003. Shift opened 18:00 on the 9th, never closed; a round at 11:00 on the 10th.
     await newNight(api, till, '2026-12-09')
     const { tableId } = await makeTable(api, 'A7')
+    // Owner's call (23 Nov): warn on the floor plan after 12 hours, never block.
+    await till.goto('/tables')
+    await soft(till, 'A7 at 23:00 the same night there is no old-shift warning', async () => {
+        await setClock(api, till, '2026-12-09T23:00')
+        await till.reload()
+        await expect(till.getByText(/never closed/i)).toHaveCount(0)
+    })
     await setClock(api, till, '2026-12-10T11:00')
     const opened = await api.post('/api/table-sessions', { data: { tableId } })
-    await till.goto('/tables')
-    await till.waitForTimeout(1500)
-    const warned = await till.getByText(/shift.*(yesterday|still open|hours|since)/i).first().waitFor({ timeout: 3000 }).then(() => true, () => false)
-    await finding('your-call', 'A7 last night\'s shift was never closed; the first table at 11:00 next morning',
-        `Now: opening a table answered ${opened.status()}${warned ? ', and the floor plan warns about the old shift' : ', and the floor plan shows no warning that the shift is from yesterday'}. ` +
-        'Options: a) keep selling into the old shift b) warn on the floor plan after N hours c) refuse sales until a manager closes it', till)
+    await till.reload()
+    await soft(till, 'A7 next morning the floor plan warns the shift from 9/12 18:00 was never closed', async () => {
+        await expect(till.getByRole('alert').filter({ hasText: /9\/12 18:00.*never closed/ })).toBeVisible()
+    })
+    await soft(till, 'A7 the warning never blocks: a table still opens', async () => { expect(opened.status()).toBe(200) })
+    await till.getByRole('alert').getByRole('button', { name: /end shift/i }).tap()
+    await soft(till, 'A7 the warning\'s End Shift button opens the close-shift count', async () => {
+        await expect(till.getByRole('dialog')).toBeVisible()
+    })
+    await finding('fine', 'A7 old-shift warning on the floor plan', 'screenshot', till)
 })
 
 test('A8 a bill paid on one night is refunded the next night', async ({ api, till }) => {
@@ -223,23 +240,24 @@ test('A8 a bill paid on one night is refunded the next night', async ({ api, til
     await expectStatus((await pay(api, sessionId, [{ method: 'CASH', amount: 120 }]))[0], 200)
     const paymentId = (await bill(api, sessionId)).payments[0].id
 
-    const night2 = await newNight(api, till, '2026-12-12')
+    // Owner's call (23 Nov): a manager may refund an earlier night's bill; it is cash out tonight.
+    const night2 = await newNight(api, till, '2026-12-12', 500)
     const refund = await api.post(`/api/payments/${paymentId}/refund`, { data: { reason: 'charged twice', ...MGR } })
     const refundBody = await refund.json().catch(() => null)
-    if (refund.status() !== 200) {
-        // lib/bill-operations canRefund: refunds only inside the shift that took the money (REFUND_OTHER_SHIFT).
-        await till.goto('/orders')
-        await finding('your-call', 'A8 a customer comes back the next night for a refund of last night\'s 120',
-            `Now: refused with ${refund.status()} ${JSON.stringify(refundBody)}: the till refunds only within the shift that took the money, so the manager has to pay it out of the drawer by hand and nothing records it. ` +
-            'Options: a) allow a manager refund on a later night, counted as cash out on the night it is given b) keep same-night only', till)
-        return
-    }
+    await soft(till, `A8 a manager refunds last night's bill (answer ${refund.status()} ${JSON.stringify(refundBody).slice(0, 80)})`, async () => {
+        expect(refund.status()).toBe(200)
+    })
     const z1 = await zReport(api, night1.id)
     const z2 = await zReport(api, night2.id)
-    await soft(till, 'A8 the night of the refund lists it (1 refund, 120)', async () => {
-        expect(z2.refunds).toEqual({ count: 1, value: 120 })
+    await soft(till, 'A8 night 1 keeps its takings (gross 120, received 120, cash 120)', async () => {
+        expect({ gross: z1.gross, received: z1.received, cash: z1.cashTaken }).toEqual({ gross: 120, received: 120, cash: 120 })
     })
-    await soft(till, 'A8 night 1 keeps its takings (received 120)', async () => { expect(z1.received).toBe(120) })
+    await soft(till, 'A8 night 2 lists the refund (1, 120) and expects 120 less in the drawer (500 float → 380)', async () => {
+        expect({ refunds: z2.refunds, expected: z2.expectedCash }).toEqual({ refunds: { count: 1, value: 120 }, expected: 380 })
+    })
+    await soft(till, 'A8 last night\'s bill stays closed, so tonight can still close its shift', async () => {
+        expect((await bill(api, sessionId)).status).toBe('CLOSED')
+    })
 })
 
 test('A8b a bill is refunded the same night it was paid', async ({ api, till }) => {
@@ -272,7 +290,7 @@ test('A9 closing the night: the Z matches every sale, void, comp and payment of 
     const r3 = await sendRound(api, s3, 'Ting', [{ item: 'Tiger', qty: 1 }])
     const line = r3.body.items?.[0] ?? (await bill(api, s3)).orders.find((o: any) => o.id === r3.orderId).items[0]
     await expectStatus(await api.post(`/api/orders/${r3.orderId}/void`, {
-        data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'one only' },
+        data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'one only', ...MGR },
     }), 200)
     const b3 = await bill(api, s3)
     await pay(api, s3, [{ method: 'CASH', amount: b3.balance }])
