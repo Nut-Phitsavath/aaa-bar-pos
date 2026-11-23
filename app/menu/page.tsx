@@ -697,6 +697,7 @@ export default function MenuPage() {
               category: i.category,
             }))}
             activeCategory={activeCategory === "All" ? null : activeCategory}
+            onPickCategory={setActiveCategory}
             onDone={() => setReordering(false)}
             onSaved={() => { fetchMenuItems(); fetchCategories() }}
           />

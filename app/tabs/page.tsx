@@ -4,9 +4,8 @@ import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
 import { Header } from "@/components/header"
-import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Clock3, Phone, CreditCard, Banknote } from "lucide-react"
+import { ArrowLeft, Banknote, CircleCheck, CreditCard, Phone } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
@@ -25,6 +24,11 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-
 const ageDays = (iso: string | null) =>
     iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0
 
+const oldestOf = (tab: Tab) => Math.max(0, ...tab.bills.map((b) => ageDays(b.closedAt)))
+
+/** Rose from three weeks, the point the owner chases a debt. */
+const ageClass = (days: number) => (days >= 21 ? "text-rose-600" : "text-slate-700")
+
 /**
  * Who owes what (requirement #19).
  *
@@ -32,6 +36,10 @@ const ageDays = (iso: string | null) =>
  * the same settle screen as anything else, because a tab being paid is just a
  * payment against its original bill - which is why part-payment works without
  * anything extra.
+ *
+ * Laid out as a list and a detail: who owes on the left, oldest debt first,
+ * and what they owe on the right, so Take Payment sits in the same spot for
+ * every customer. On a phone the two are separate steps.
  */
 export default function TabsPage() {
     const { t } = useTranslation()
@@ -39,6 +47,9 @@ export default function TabsPage() {
     const [tabs, setTabs] = useState<Tab[]>([])
     const [total, setTotal] = useState(0)
     const [loading, setLoading] = useState(true)
+    const [selectedId, setSelectedId] = useState<string | null>(null)
+    // Phone only: the list and the bill are two steps.
+    const [showDetail, setShowDetail] = useState(false)
     const [paying, setPaying] = useState<Tab | null>(null)
     const [amount, setAmount] = useState("")
     const [busy, setBusy] = useState(false)
@@ -58,155 +69,149 @@ export default function TabsPage() {
 
     useEffect(() => { load() }, [load])
 
+    // Oldest debt first: that is the order the owner phones people in.
+    const sorted = [...tabs].sort((a, b) => oldestOf(b) - oldestOf(a))
+    const current = sorted.find((tab) => tab.customer.id === selectedId) ?? sorted[0]
+
     /** The single worst debt on the floor, which is the number that decides
      *  who gets phoned tonight. */
-    const worstAge = tabs.reduce(
-        (worst, tab) => Math.max(worst, ...tab.bills.map((b) => ageDays(b.closedAt))),
-        0,
-    )
+    const worstAge = sorted.length ? oldestOf(sorted[0]) : 0
 
     return (
-        <div className="min-h-screen bg-slate-50">
+        <div className="h-screen flex flex-col bg-slate-50">
             <Header title={t.tabs}>
                 {!loading && tabs.length > 0 && (
-                    <div className="text-right leading-none">
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                            {t.outstanding}
-                        </p>
-                        <p className="text-xl font-black text-amber-800 tabular-nums mt-1">
-                            {formatTHB(total)}
-                        </p>
-                    </div>
+                    <dl className="hidden sm:flex items-baseline gap-6 ms-4">
+                        {[
+                            [t.outstanding, formatTHB(total), "text-slate-900"],
+                            [t.customers, String(tabs.length), "text-slate-900"],
+                            [t.oldest_debt, `${worstAge}d`, ageClass(worstAge)],
+                        ].map(([label, value, tone]) => (
+                            <div key={label} className="leading-tight">
+                                <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                                <dd className={`text-lg font-extrabold tabular-nums ${tone}`}>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
                 )}
             </Header>
 
-            {/* A ledger, not a stack of cards down the middle of a wide screen.
-                Collection is a scanning job - who owes, how much, how long -
-                so every debtor stays on one screen rather than one per fold. */}
-            <div className="p-4 md:p-6 max-w-[1600px]">
-                {loading ? (
-                    <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-                        <div className="h-44 rounded-xl bg-white border border-slate-200 animate-pulse" />
-                        <div className="h-44 rounded-xl bg-white border border-slate-200 animate-pulse" />
-                        <div className="h-44 rounded-xl bg-white border border-slate-200 animate-pulse" />
+            {loading ? (
+                <div className="flex-1 grid place-items-center text-slate-400">{t.loading}</div>
+            ) : !current ? (
+                <div className="flex-1 grid place-items-center text-center">
+                    <div className="grid justify-items-center gap-2.5 text-slate-500">
+                        <CircleCheck className="w-10 h-10 text-slate-300" aria-hidden />
+                        <p className="text-lg font-bold text-slate-700">{t.no_tabs}</p>
                     </div>
-                ) : tabs.length === 0 ? (
-                    <div className="text-center py-20">
-                        <div className="w-12 h-12 rounded-full bg-slate-100 grid place-items-center mx-auto mb-3">
-                            <Clock3 className="w-6 h-6 text-slate-400" />
+                </div>
+            ) : (
+                <div className="flex-1 min-h-0 grid md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+                    <ul className={`${showDetail ? "hidden md:block" : ""} min-h-0 overflow-y-auto bg-white border-e border-slate-200`}>
+                        {sorted.map((tab) => {
+                            const oldest = oldestOf(tab)
+                            const on = tab.customer.id === current.customer.id
+                            return (
+                                <li key={tab.customer.id}>
+                                    <button
+                                        onClick={() => { setSelectedId(tab.customer.id); setShowDetail(true) }}
+                                        aria-current={on}
+                                        className={`w-full grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-5 py-3.5 border-b border-slate-100 text-start transition-colors ${on
+                                            ? "bg-amber-50 shadow-[inset_0_0_0_2px_var(--color-amber-400)]"
+                                            : "hover:bg-slate-50"}`}
+                                    >
+                                        <span className="font-bold text-base truncate">{tab.customer.name}</span>
+                                        <span className="font-extrabold text-base tabular-nums text-end">{formatTHB(tab.outstanding)}</span>
+                                        <span className="text-sm text-slate-500">{tab.bills.length} {t.bill}</span>
+                                        <span className={`text-sm font-bold tabular-nums text-end ${ageClass(oldest)}`}>{oldest}d</span>
+                                    </button>
+                                </li>
+                            )
+                        })}
+                    </ul>
+
+                    <section className={`${showDetail ? "flex" : "hidden md:flex"} min-h-0 flex-col`} aria-label={current.customer.name}>
+                        <div className="flex flex-wrap items-end gap-4 px-4 md:px-8 pt-5 pb-4">
+                            <button
+                                onClick={() => setShowDetail(false)}
+                                aria-label={t.back}
+                                className="md:hidden h-10 w-10 -ms-2 grid place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
+                            >
+                                <ArrowLeft className="w-5 h-5" />
+                            </button>
+                            <div className="min-w-0">
+                                <h2 className="text-2xl font-bold leading-snug truncate">{current.customer.name}</h2>
+                                <p className="text-sm text-slate-500 flex items-center gap-3.5">
+                                    {current.customer.phone && (
+                                        <span className="inline-flex items-center gap-1 tabular-nums">
+                                            <Phone className="w-3.5 h-3.5" aria-hidden />
+                                            {current.customer.phone}
+                                        </span>
+                                    )}
+                                    <span>{current.bills.length} {t.bill}</span>
+                                </p>
+                            </div>
+                            <div className="ms-auto text-end leading-tight">
+                                <p className="text-xs font-semibold text-slate-500">{t.outstanding}</p>
+                                <p className="text-3xl font-black tabular-nums">{formatTHB(current.outstanding)}</p>
+                            </div>
                         </div>
-                        <p className="text-slate-900 font-semibold">{t.no_tabs}</p>
-                    </div>
-                ) : (
-                    <>
-                        {/* The three numbers a manager actually opens this
-                            screen for. "Longest owing" was buried in a sub-row
-                            before, which is the wrong place for the figure that
-                            decides who gets phoned tonight. */}
-                        <dl className="w-fit max-w-full flex flex-wrap divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white mb-4">
-                            <div className="px-5 py-4">
-                                <dt className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t.outstanding}</dt>
-                                <dd className="text-2xl font-black text-amber-800 tabular-nums leading-none mt-1.5">{formatTHB(total)}</dd>
-                            </div>
-                            <div className="px-5 py-4">
-                                <dt className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t.customers}</dt>
-                                <dd className="text-2xl font-black text-slate-900 tabular-nums leading-none mt-1.5">{tabs.length}</dd>
-                            </div>
-                            <div className="px-5 py-4">
-                                <dt className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t.oldest_debt}</dt>
-                                <dd className={`text-2xl font-black tabular-nums leading-none mt-1.5 ${worstAge >= 21 ? "text-rose-600" : worstAge >= 7 ? "text-amber-800" : "text-slate-900"}`}>
-                                    {worstAge}d
-                                </dd>
-                            </div>
-                        </dl>
 
-                        <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3 items-start">
-                            {tabs.map((tab) => {
-                                const oldest = Math.max(0, ...tab.bills.map((b) => ageDays(b.closedAt)))
-                                return (
-                                    <Card key={tab.customer.id} className="p-0 gap-0 overflow-hidden">
-                                        <div className="flex items-start gap-3 px-4 py-3 border-b border-slate-200 bg-slate-50">
-                                            <div className="min-w-0 flex-1">
-                                                <p className="font-bold text-slate-900 truncate">{tab.customer.name}</p>
-                                                <p className="text-xs text-slate-500 flex items-center gap-3 mt-1">
-                                                    {tab.customer.phone && (
-                                                        <span className="inline-flex items-center gap-1 tabular-nums">
-                                                            <Phone className="w-3 h-3" aria-hidden />
-                                                            {tab.customer.phone}
-                                                        </span>
-                                                    )}
-                                                    <span className="tabular-nums">{tab.bills.length} {t.bill}</span>
-                                                    {oldest >= 7 && (
-                                                        <span className={`font-bold tabular-nums ${oldest >= 21 ? "text-rose-600" : "text-amber-800"}`}>
-                                                            {oldest}d
-                                                        </span>
-                                                    )}
-                                                </p>
-                                            </div>
-                                            <p className="text-xl font-black text-amber-800 tabular-nums leading-none shrink-0">
-                                                {formatTHB(tab.outstanding)}
-                                            </p>
-                                        </div>
-
-                                        {/* Clear one night on its own, which is what a
-                                            customer settling a single disputed bill wants.
-                                            Secondary styling on purpose: when every row
-                                            carried a filled amber button, nothing on the
-                                            screen looked more important than anything else. */}
-                                        <div className="divide-y divide-slate-100">
-                                            {tab.bills.map((b) => (
-                                                <div key={b.id} className="flex items-center gap-3 px-4 py-2 text-sm">
-                                                    <span className="font-semibold text-slate-700 shrink-0 w-14 truncate">{b.table}</span>
-                                                    <span className="text-slate-400 tabular-nums text-xs shrink-0">{day(b.closedAt)}</span>
-                                                    {ageDays(b.closedAt) >= 7 && (
-                                                        <span className={`text-xs font-bold tabular-nums shrink-0 ${ageDays(b.closedAt) >= 21 ? "text-rose-600" : "text-amber-800"}`}>
-                                                            {ageDays(b.closedAt)}d
-                                                        </span>
-                                                    )}
-                                                    <span className="ms-auto tabular-nums font-semibold text-slate-900">
-                                                        {formatTHB(b.balance)}
-                                                    </span>
-                                                    {/* Icon only, at every width. The label repeated
-                                                        down a card of five bills was five copies of
-                                                        the same word, and it was the thing that got
-                                                        clipped the moment two cards shared a tablet.
-                                                        The name each row needs is the table it is
-                                                        for, and that is what the aria-label says. */}
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        className="h-9 w-10 p-0 shrink-0 text-slate-500 hover:text-amber-800 hover:border-amber-300 hover:bg-amber-50"
-                                                        aria-label={`${t.settle_tab} · ${b.table}`}
-                                                        title={`${t.settle_tab} · ${b.table}`}
-                                                        onClick={() => router.push(`/pos/settle?session=${b.id}`)}
-                                                    >
-                                                        <CreditCard className="w-4 h-4" />
-                                                    </Button>
-                                                </div>
-                                            ))}
-                                        </div>
-
-                                        {/* One payment against the customer, spread oldest
-                                            first. Cash arrives as a lump - "here's ten
-                                            thousand toward it" - not as a decision about
-                                            which night to clear. The only filled button on
-                                            the card, because it is the one that takes money. */}
-                                        <div className="px-4 py-3 border-t border-slate-100">
-                                            <Button
-                                                className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-amber-950 font-bold"
-                                                onClick={() => { setPaying(tab); setAmount(String(tab.outstanding)) }}
-                                            >
-                                                <Banknote className="w-4 h-4 mr-2" />
-                                                {t.take_payment}
-                                            </Button>
-                                        </div>
-                                    </Card>
-                                )
-                            })}
+                        <div className="mx-4 md:mx-8 flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="text-xs font-bold text-slate-500 text-start">
+                                        {[t.table, t.tab_col_date, t.tab_col_owing].map((h) => (
+                                            <th key={h} className="sticky top-0 bg-white px-4 py-2.5 border-b border-slate-200 text-start">{h}</th>
+                                        ))}
+                                        <th className="sticky top-0 bg-white px-4 py-2.5 border-b border-slate-200 text-end">{t.amount}</th>
+                                        <th className="sticky top-0 bg-white border-b border-slate-200" />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {[...current.bills]
+                                        .sort((a, b) => ageDays(b.closedAt) - ageDays(a.closedAt))
+                                        .map((b) => {
+                                            const age = ageDays(b.closedAt)
+                                            return (
+                                                <tr key={b.id} className="border-b border-slate-100 last:border-0 tabular-nums">
+                                                    <td className="px-4 h-14 font-bold text-base">{b.table}</td>
+                                                    <td className="px-4 text-slate-500">{day(b.closedAt)}</td>
+                                                    <td className={`px-4 font-bold ${ageClass(age)}`}>{age}d</td>
+                                                    <td className="px-4 text-end font-extrabold text-base">{formatTHB(b.balance)}</td>
+                                                    <td className="px-4 text-end">
+                                                        {/* That one bill, in the ordinary settle screen. */}
+                                                        <Button
+                                                            variant="outline"
+                                                            className="h-10 rounded-lg font-bold text-slate-700 hover:border-amber-600 hover:bg-amber-50"
+                                                            aria-label={`${t.settle_bill} · ${b.table}`}
+                                                            onClick={() => router.push(`/pos/settle?session=${b.id}`)}
+                                                        >
+                                                            <CreditCard className="w-4 h-4" />
+                                                            <span className="hidden lg:inline">{t.settle_bill}</span>
+                                                        </Button>
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })}
+                                </tbody>
+                            </table>
                         </div>
-                    </>
-                )}
-            </div>
+
+                        <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4 px-4 md:px-8 pt-4 pb-5">
+                            <p className="text-sm text-slate-500 max-w-[46ch]">{t.applied_oldest_first}</p>
+                            {/* The only filled button here: taking money is the job. */}
+                            <Button
+                                className="md:ms-auto h-14 px-7 rounded-xl text-base font-extrabold bg-amber-600 hover:bg-amber-700 text-amber-950"
+                                onClick={() => { setPaying(current); setAmount(String(current.outstanding)) }}
+                            >
+                                <Banknote className="w-5 h-5" />
+                                {t.take_payment} · {formatTHB(current.outstanding)}
+                            </Button>
+                        </div>
+                    </section>
+                </div>
+            )}
 
             <Dialog open={!!paying} onOpenChange={(o) => { if (!o) setPaying(null) }}>
                 <DialogContent className="max-w-sm">

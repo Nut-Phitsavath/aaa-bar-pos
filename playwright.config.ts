@@ -18,6 +18,8 @@ export default defineConfig({
         locale: 'en-US',
         timezoneId: 'Asia/Vientiane',
         screenshot: 'only-on-failure',
+        // SLOWMO=600 pauses that many ms between steps, to follow a headed run by eye.
+        launchOptions: { slowMo: Number(process.env.SLOWMO) || 0 },
     },
     webServer: {
         command: 'npx cross-env DATABASE_URL=file:./e2e.db SITUATIONS_CLOCK=1 SESSION_SECRET=situations-only-secret-0123456789abcdef next dev -p 3100',
