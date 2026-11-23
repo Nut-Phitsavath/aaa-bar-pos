@@ -6,6 +6,7 @@ import { DEFAULT_RATE_LAK, billRates } from '@/lib/currency'
 import { outstandingForCustomer } from '@/lib/customer-tabs'
 import { componentIndex, contentsOf } from '@/lib/packages'
 import { sellableMenus } from '@/lib/packages-db'
+import { holdsWholeBottle } from '@/lib/kept-bottles'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,6 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                                 // What this package actually delivered, so the
                                 // ticket and the printed bill can say so (req #9).
                                 swaps: { include: { lines: true }, orderBy: { createdAt: "asc" } },
+                                keptBottle: { select: { tag: true, customer: { select: { name: true } } } },
                                 menu: {
                                     select: {
                                         image: true,
@@ -58,7 +60,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                                         category: { select: { name: true } },
                                         // Enough to say whether this line is a
                                         // package with anything swappable in it.
-                                        recipes: { select: { ingredientId: true, quantity: true } }
+                                        recipes: {
+                                            select: {
+                                                ingredientId: true, quantity: true,
+                                                ingredient: { select: { measureType: true, purchaseUnit: true, purchaseMultiplier: true, unit: true } },
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -125,7 +132,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                     // Whether the ticket offers an Exchange button on this line.
                     // Derived rather than keyed off a category name, so renaming
                     // "Sets" cannot silently remove the feature from the floor.
-                    swappable: contentsOf(menu?.recipes ?? [], sellableIndex).length > 0
+                    swappable: contentsOf(menu?.recipes ?? [], sellableIndex).length > 0,
+                    // Whether it offers Keep bottle (D5): a set with a whole bottle in it.
+                    keepable: holdsWholeBottle(menu?.recipes ?? [], sellableIndex),
                 }
             })
         }))

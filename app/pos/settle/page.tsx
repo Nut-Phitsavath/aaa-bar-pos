@@ -10,12 +10,12 @@ import { Input } from "@/components/ui/input"
 import { ManagerApproval } from "@/components/manager-approval"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { QRCodeSVG } from "qrcode.react"
-import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban } from "lucide-react"
+import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban, Users } from "lucide-react"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { formatTHB } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
-import { canDiscount, discountAmount } from "@/lib/payments"
+import { canDiscount, discountAmount, splitShares } from "@/lib/payments"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
 import { toast } from "sonner"
 
@@ -142,6 +142,15 @@ function SettleScreen() {
     const [discountInput, setDiscountInput] = useState("")
     const [tabCustomerId, setTabCustomerId] = useState("")
     const [customers, setCustomers] = useState<{ id: string; name: string }[]>([])
+    // Split evenly (A2): how many people, and what each one who has paid gave.
+    // Only on this screen - every share is an ordinary payment on the bill.
+    const [split, setSplit] = useState<{ people: number; paid: number[] } | null>(null)
+    const [choosingSplit, setChoosingSplit] = useState(false)
+    const splitPaid = (amount: number) => setSplit((s) => s && {
+        // Someone paid less and everyone has had a turn: one more share to collect.
+        people: s.paid.length + 1 >= s.people ? s.people + 1 : s.people,
+        paid: [...s.paid, amount],
+    })
 
     /**
      * A settled bill always prints a receipt.
@@ -210,6 +219,7 @@ function SettleScreen() {
                     setPendingQr(null)
                     if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
                     toast.success(t.payment_confirmed)
+                    splitPaid(pendingQr.amount)
                     await load()
                 }
             } catch {
@@ -218,6 +228,15 @@ function SettleScreen() {
         }, 3000)
         return () => { stop = true; clearInterval(poll) }
     }, [pendingQr, load, router, t])
+
+    // While splitting, Charged holds the next person's share of what is still
+    // owed, so a part payment or someone paying more spreads over who is left.
+    const balance = bill?.balance
+    useEffect(() => {
+        if (split && balance !== undefined && balance > 0) {
+            setEntry(String(splitShares(balance, split.people - split.paid.length)[0]))
+        }
+    }, [split, balance])
 
     if (!bill) return <div className="h-screen grid place-items-center text-slate-400">…</div>
 
@@ -271,6 +290,7 @@ function SettleScreen() {
             if (method === "CASH") {
                 if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
                 toast.success(t.payment_confirmed)
+                splitPaid(tendering)
                 await load()
                 return
             }
@@ -302,6 +322,7 @@ function SettleScreen() {
             setEntry("")
             if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
             toast.success(t.payment_confirmed)
+            splitPaid(transferAmount)
             await load()
         } finally { setBusy(false) }
     }
@@ -536,10 +557,91 @@ function SettleScreen() {
                 >
                     {t.pay_full}
                 </button>
+                <button
+                    onClick={() => { setSplit(null); setEntry(""); setChoosingSplit(true) }}
+                    disabled={busy || bill.balance <= 0}
+                    className={`flex-1 ${side} flex flex-col items-center justify-center gap-1.5 px-2 leading-[1.4] disabled:opacity-40 ${split || choosingSplit
+                        ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
+                        : ""}`}
+                >
+                    <Users className="w-5 h-5" />
+                    {t.split_evenly}
+                </button>
             </div>
 
             {/* Amount, pad, and the two bill actions under it. */}
-            <main className="flex-1 min-w-0 flex flex-col gap-px">
+            <main className="relative flex-1 min-w-0 flex flex-col gap-px">
+                {split && (() => {
+                    const left = splitShares(bill.balance, Math.max(1, split.people - split.paid.length))
+                    return (
+                        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 flex items-center gap-4 shrink-0">
+                            <span className="font-extrabold text-slate-900 whitespace-nowrap">
+                                {t.split_n_ways.replace("{n}", String(split.people))}
+                            </span>
+                            <div className="flex gap-2 flex-wrap flex-1 min-w-0">
+                                {Array.from({ length: split.people }, (_, i) => {
+                                    const done = i < split.paid.length
+                                    const now = i === split.paid.length
+                                    return (
+                                        <div key={i} className={`min-w-[92px] px-2.5 py-1 rounded-lg border-[1.5px] grid leading-[1.5] ${done
+                                            ? "border-emerald-300 bg-emerald-50"
+                                            : now ? "border-amber-600 bg-amber-100" : "border-slate-300 bg-white"}`}>
+                                            <span className={`text-xs font-bold ${done ? "text-emerald-700" : "text-slate-500"}`}>
+                                                {t.split_person.replace("{n}", String(i + 1))}{done ? ` · ${t.split_paid}` : ""}
+                                            </span>
+                                            <span className={`text-base font-extrabold tabular-nums whitespace-nowrap ${done ? "text-emerald-800" : ""}`}>
+                                                {formatTHB(done ? split.paid[i] : left[i - split.paid.length] ?? 0)}
+                                            </span>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                            <button
+                                onClick={() => { setSplit(null); setEntry("") }}
+                                className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-600 whitespace-nowrap"
+                            >
+                                {t.split_stop}
+                            </button>
+                        </div>
+                    )
+                })()}
+                {choosingSplit && (
+                    <div className="absolute inset-0 z-10 bg-white flex flex-col px-7 py-5 gap-4">
+                        <h3 className="text-2xl font-bold leading-[1.5]">{t.split_how_many}</h3>
+                        <p className="-mt-3 text-sm text-slate-500 leading-[1.7]">{t.split_how_many_sub}</p>
+                        <div className="flex-1 grid grid-cols-3 gap-3 min-h-0">
+                            {/* 2 to 10: a bigger party than that is two bills. */}
+                            {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+                                const s = splitShares(bill.balance, n)
+                                return (
+                                    <button
+                                        key={n}
+                                        onClick={() => { setChoosingSplit(false); setSplit({ people: n, paid: [] }) }}
+                                        className="border-2 border-slate-200 rounded-2xl flex flex-col items-center justify-center hover:border-amber-600 hover:bg-amber-50 transition-colors"
+                                    >
+                                        <span className="text-4xl font-black leading-tight tabular-nums">{n}</span>
+                                        <span className="text-sm font-bold text-slate-600 tabular-nums leading-[1.7]">
+                                            {t.split_each.replace("{amount}", formatTHB(s[0]))}
+                                        </span>
+                                        {s[0] !== s[n - 1] && (
+                                            <span className="text-xs text-slate-500 tabular-nums leading-[1.7]">
+                                                {t.split_last.replace("{amount}", formatTHB(s[n - 1]))}
+                                            </span>
+                                        )}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                        <div className="flex justify-end">
+                            <button
+                                onClick={() => setChoosingSplit(false)}
+                                className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-600"
+                            >
+                                {t.cancel}
+                            </button>
+                        </div>
+                    </div>
+                )}
                 {/* Two labelled rows, the SambaPOS shape: what the bill comes
                     to, and what is being taken right now. Reading down answers
                     "am I taking all of it?" without doing arithmetic. */}
@@ -577,7 +679,14 @@ function SettleScreen() {
                         {/* The tenders are greyed out until this row says
                             something. Without a line saying why, a disabled
                             Cash button is just a till that appears broken. */}
-                        {untouched && (
+                        {split ? (
+                            <span className="me-auto font-bold text-amber-800">
+                                {t.split_hint
+                                    .replace("{n}", String(split.paid.length + 1))
+                                    .replace("{m}", String(split.people))
+                                    .replace("{amount}", formatTHB(shown))}
+                            </span>
+                        ) : untouched && (
                             <span className="me-auto font-bold text-amber-800">{t.enter_amount_received}</span>
                         )}
                     </div>

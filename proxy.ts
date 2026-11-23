@@ -66,7 +66,7 @@ export function proxy(request: NextRequest) {
     // Pages that need someone signed in. /users and /shifts are new to the
     // list: their APIs were always behind a sign-in, so the pages rendered
     // empty for anyone who walked up to them.
-    const protectedRoutes = ['/dashboard', '/pos', '/tables', '/tabs', '/orders', '/inventory', '/customers', '/promotions', '/reports', '/menu', '/settings', '/users', '/shifts']
+    const protectedRoutes = ['/dashboard', '/pos', '/tables', '/tabs', '/kept-bottles', '/orders', '/inventory', '/customers', '/promotions', '/reports', '/menu', '/settings', '/users', '/shifts']
     const isProtectedRoute = protectedRoutes.some(route => path.startsWith(route))
 
     if (isProtectedRoute) {

@@ -83,8 +83,30 @@ test('A2 four friends split one tab: by item works, and asking for an even split
     const asked = await till.getByText(/which bill/i).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
     await soft(till, 'A2 tapping a split table asks which bill', async () => { expect(asked).toBe(true) })
 
-    await finding('your-call', 'A2 four friends want to split 480 evenly (120 each)',
-        'Now: the till only splits by ticking items; there is no "split evenly by N". Options: a) add "split evenly" for 2-6 people b) keep item-only, staff take part-payments of 120 on one bill instead', till)
+    // Split evenly (owner chose it, 23 Nov): the 300 left on the first bill, 4 ways.
+    await settle(till, sessionId)
+    await tap(till, 'Split evenly')
+    await till.getByRole('button', { name: /^4 .*each/ }).tap()
+    await soft(till, 'A2 split 4 ways asks 75 from person 1', async () => {
+        await expect(till.getByText('Person 1 of 4 pays ฿75')).toBeVisible()
+    })
+    await till.getByRole('button', { name: 'Cash', exact: true }).tap()
+    // Person 2 pays 100 instead: the 125 left is spread over the other two.
+    await expect(till.getByText('Person 2 of 4 pays ฿75')).toBeVisible()
+    await tap(till, 'CLR')
+    await keypad(till, '100')
+    await till.getByRole('button', { name: 'Cash', exact: true }).tap()
+    await soft(till, 'A2 after an overpay the next share is 63 (125 over 2)', async () => {
+        await expect(till.getByText('Person 3 of 4 pays ฿63')).toBeVisible()
+    })
+    await till.getByRole('button', { name: 'Cash', exact: true }).tap()
+    await expect(till.getByText('Person 4 of 4 pays ฿62')).toBeVisible()
+    await till.getByRole('button', { name: 'Cash', exact: true }).tap()
+    await soft(till, 'A2 the bill closes once all four have paid, 75+100+63+62', async () => {
+        await expect.poll(async () => (await bill(api, sessionId)).status, { timeout: 10_000 }).toBe('CLOSED')
+        const amounts = (await bill(api, sessionId)).payments.map((p: any) => p.amount)
+        expect(amounts.sort((x: number, y: number) => x - y)).toEqual([62, 63, 75, 100])
+    })
 })
 
 test('A3 one bill paid part cash, part bank transfer', async ({ api, till }) => {

@@ -12,6 +12,7 @@ import {
     Tag,
     ChartLine,
     Clock3,
+    Wine,
     Settings,
     LogOut,
     Store,
@@ -126,6 +127,7 @@ export function Sidebar() {
         { name: t.user_management, href: "/users", icon: Users },
         { name: t.promotions, href: "/promotions", icon: Tag },
         { name: t.tabs, href: "/tabs", icon: Clock3 },
+        { name: t.kept_bottles, href: "/kept-bottles", icon: Wine },
         { name: t.reports, href: "/reports", icon: ChartLine, managerAllowed: true },
     ]
 

@@ -4,7 +4,8 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
 import { Button } from "@/components/ui/button"
-import { Printer, Plus, Minus, Trash2, Ban, Repeat, ArrowRightLeft, StickyNote, ShoppingBag } from "lucide-react"
+import { Printer, Plus, Minus, Trash2, Ban, Repeat, ArrowRightLeft, StickyNote, ShoppingBag, Wine } from "lucide-react"
+import { KeepBottleDialog } from "@/components/pos/keep-bottle-dialog"
 import { formatTHB } from "@/lib/currency"
 import { canPrintBill } from "@/lib/table-ops"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
@@ -30,6 +31,9 @@ export type TicketOrder = {
         menuId?: string | null
         note?: string | null
         swappable?: boolean
+        /** A set with a whole bottle in it, so the rest can be kept (D5). */
+        keepable?: boolean
+        keptBottle?: { tag: string; customer: { name: string } } | null
         swaps?: { lines: { direction: string; name: string; quantity: number }[] }[]
         voidedAt?: string | null; voidReason?: string | null; voidNote?: string | null
         voidedBy?: { name: string } | null
@@ -105,6 +109,7 @@ export function TicketPanel({
     const [now, setNow] = useState(() => new Date())
     const [voiding, setVoiding] = useState<VoidTarget | null>(null)
     const [exchanging, setExchanging] = useState<string | null>(null)
+    const [keeping, setKeeping] = useState<{ id: string; name: string } | null>(null)
     const [opsOpen, setOpsOpen] = useState(false)
     const [qtyLine, setQtyLine] = useState<{ id: string; quantity: number; name: string } | null>(null)
     const [qtyDraft, setQtyDraft] = useState("")
@@ -186,6 +191,12 @@ export function TicketPanel({
                                                 ticket because the bar pours from
                                                 this, not from the package's name. */}
                                             <SwapSummary swaps={item.swaps} struck={struck} />
+                                            {item.keptBottle && (
+                                                <p className="inline-flex items-center gap-1 mt-1 rounded-md bg-amber-100 px-2 text-xs font-bold text-amber-900 leading-[1.7]">
+                                                    <Wine className="w-3.5 h-3.5" aria-hidden />
+                                                    {t.kept_badge.replace("{tag}", item.keptBottle.tag).replace("{name}", item.keptBottle.customer.name)}
+                                                </p>
+                                            )}
                                             <p className={`text-[11px] font-bold tracking-wide mt-0.5 ${struck ? "text-rose-500" : "text-emerald-600"}`}>
                                                 {struck ? t.state_void : t.state_submitted}
                                             </p>
@@ -212,6 +223,16 @@ export function TicketPanel({
                                                 className="h-8 w-8 grid place-items-center rounded-md text-slate-300 hover:text-amber-800 hover:bg-amber-50 shrink-0 transition-colors duration-150"
                                             >
                                                 <Repeat className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                        {/* They did not finish the bottle (D5). */}
+                                        {!struck && item.keepable && !item.keptBottle && (
+                                            <button
+                                                onClick={() => setKeeping({ id: item.id, name: item.localName || item.name })}
+                                                aria-label={t.keep_bottle}
+                                                className="h-8 w-8 grid place-items-center rounded-md text-slate-300 hover:text-amber-800 hover:bg-amber-50 shrink-0 transition-colors duration-150"
+                                            >
+                                                <Wine className="w-4 h-4" />
                                             </button>
                                         )}
                                         {/* One of the five beers came back. */}
@@ -400,6 +421,13 @@ export function TicketPanel({
             <ExchangeDialog
                 itemId={exchanging}
                 onClose={() => setExchanging(null)}
+                onDone={onVoided}
+            />
+
+            <KeepBottleDialog
+                line={keeping}
+                defaultCustomerId={bill.customer?.id ?? null}
+                onClose={() => setKeeping(null)}
                 onDone={onVoided}
             />
 

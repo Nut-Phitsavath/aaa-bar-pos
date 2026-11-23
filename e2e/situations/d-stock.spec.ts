@@ -99,14 +99,56 @@ test('D4 the night\'s stock count against the night\'s sales: the variance repor
 })
 
 test('D5 a regular buys a bottle of Chivas and wants the rest kept behind the bar for next time', async ({ api, till }) => {
-    // Common in Lao bars. Nothing in the app tracks a kept bottle.
+    // Common in Lao bars; the owner asked for kept bottles (23 Nov).
     await newNight(api, till, '2027-01-14')
     const { sessionId } = await openTab(api, (await makeTable(api, 'D5')).tableId)
     await sendRound(api, sessionId, 'Nok', [{ item: 'Chivas 12 Set', qty: 1 }])
-    await finding('your-call', 'D5 keeping a customer\'s unfinished bottle for their next visit',
-        'Now: the till has no "keep bottle" record; the set is sold and its bottle leaves stock in full. Staff would track kept bottles on paper. ' +
-        'Options: a) add kept bottles (customer, bottle, level, date, expiry) b) paper is fine for now', till)
-    void bill
+    await expectStatus(await api.post('/api/customers', { data: { name: 'Noy Keomany', phone: '020 2233 4411' } }), 201)
+    const shelf = await stock(api, 'Chivas 12 (bottle)')
+
+    // Keep it from the ticket: the Chivas line has a Keep bottle button.
+    await till.goto(`/pos?session=${sessionId}`)
+    await till.getByRole('button', { name: 'Keep bottle' }).first().tap()
+    await till.getByRole('button', { name: /Noy Keomany/ }).tap()
+    await till.getByRole('button', { name: '¾' }).tap()
+    await till.getByRole('dialog').getByRole('button', { name: 'Keep bottle' }).tap()
+    await expect(till.getByText('Write this number on the bottle')).toBeVisible()
+    const [kept] = await expectStatus(await api.get('/api/kept-bottles'), 200)
+    await soft(till, 'D5 the kept bottle is the customer\'s, at ¾, with a K- tag and 30 days', async () => {
+        expect(kept.customer.name).toBe('Noy Keomany')
+        expect(kept.level).toBe(0.75)
+        expect(kept.tag).toMatch(/^K-\d{3}$/)
+        expect(Math.round((new Date(kept.expiresAt).getTime() - new Date(kept.keptAt).getTime()) / 86400000)).toBe(30)
+    })
+    await soft(till, 'D5 keeping the bottle moves no stock', async () => {
+        expect(await stock(api, 'Chivas 12 (bottle)')).toBe(shelf)
+    })
+    const again = await api.post('/api/kept-bottles', { data: { orderItemId: kept.orderItemId, customerId: kept.customerId, level: 1 } })
+    await soft(till, 'D5 the same bottle cannot be kept twice', async () => { expect(again.status()).toBe(409) })
+
+    // Next visit: found by phone on the Kept bottles page and poured at their new table.
+    const next = await openTab(api, (await makeTable(api, 'D5-next')).tableId)
+    await sendRound(api, next.sessionId, 'Nok', [{ item: 'Soda', qty: 2 }])
+    const before = (await bill(api, next.sessionId)).total
+    await till.keyboard.press('Escape')
+    await till.goto('/kept-bottles')
+    await till.getByLabel(/Name, phone or tag/).fill('2233')
+    await till.getByRole('button', { name: 'Pour' }).first().tap()
+    await till.getByRole('dialog').getByRole('button', { name: /D5-next/ }).tap()
+    await till.getByRole('dialog').getByRole('button', { name: 'Half' }).tap()
+    await expect(till.getByText(/Poured at/)).toBeVisible()
+    await soft(till, 'D5 pouring puts a ฿0 line with the tag on the new table\'s bill', async () => {
+        const b = await bill(api, next.sessionId)
+        const line = b.orders.flatMap((o: any) => o.items).find((i: any) => i.note === kept.tag)
+        expect(line?.total).toBe(0)
+        expect(b.total).toBe(before)
+    })
+    await soft(till, 'D5 after the pour the bottle reads half, and stock still has not moved', async () => {
+        const [now] = await expectStatus(await api.get('/api/kept-bottles'), 200)
+        expect(now.level).toBe(0.5)
+        expect(await stock(api, 'Chivas 12 (bottle)')).toBe(shelf)
+    })
+    await finding('fine', 'D5 kept bottles page after a pour', 'screenshot for a look at the row and the Lao copy', till)
 })
 
 test('D6 goods arrive mid-night: a delivery of Beer Lao is booked in', async ({ api, till }) => {

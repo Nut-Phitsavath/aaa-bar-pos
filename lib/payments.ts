@@ -121,6 +121,21 @@ export function discountAmount(
 }
 
 /**
+ * What each of `people` pays when what is left is split evenly (A2).
+ *
+ * Whole baht each, the first ones 1 baht more until it adds up; a satang
+ * remainder (a percent discount) goes on the last share so the total is exact.
+ */
+export function splitShares(remaining: number, people: number): number[] {
+    const base = Math.floor(remaining / people)
+    const extra = Math.floor(remaining - base * people)
+    const shares = Array.from({ length: people }, (_, i) => base + (i < extra ? 1 : 0))
+    const rest = Math.round((remaining - shares.reduce((a, b) => a + b, 0)) * 100) / 100
+    shares[people - 1] = Math.round((shares[people - 1] + rest) * 100) / 100
+    return shares
+}
+
+/**
  * What the customer actually owes, after any discount.
  *
  * Rounds UP to whole baht: the requirement's own example is 2,499.5 becoming

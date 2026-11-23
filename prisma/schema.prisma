@@ -201,6 +201,7 @@ model Customer {
   updatedAt     DateTime       @updatedAt
   orders        Order[]
   tableSessions TableSession[]
+  keptBottles   KeptBottle[]
 }
 
 model Promotion {
@@ -548,6 +549,8 @@ model OrderItem {
   voidedBy        User?          @relation("OrderItemVoidedBy", fields: [voidedById], references: [id])
   /// Swaps made against this line when it is a package (req #8).
   swaps           PackageSwap[]
+  /// Set when the rest of this set's bottle was kept for the customer (D5).
+  keptBottle      KeptBottle?
 
   // orderId is looked up once per order on any query that includes items.
   @@index([orderId])
@@ -636,4 +639,31 @@ model TableSessionEvent {
 
   @@index([sessionId])
   @@index([createdAt])
+}
+
+/// The rest of a bottle the bar keeps for a customer (D5).
+///
+/// The bottle left stock when its set was sold, so keeping and pouring it move
+/// no stock. Pouring puts a ฿0 line on that night's bill, which is the record
+/// of the drink; this row only says what is on the shelf and whose it is.
+model KeptBottle {
+  id          String     @id @default(uuid())
+  /// Written on the bottle: K-001, K-002...
+  tag         String     @unique
+  /// What was kept, snapshotted like an order line: "ຊຸດຊີວາສ 12".
+  name        String
+  orderItemId String?    @unique
+  orderItem   OrderItem? @relation(fields: [orderItemId], references: [id])
+  customerId  String
+  customer    Customer   @relation(fields: [customerId], references: [id])
+  /// Roughly how much is left: 1, 0.75, 0.5, 0.25.
+  level       Float
+  keptAt      DateTime   @default(now())
+  /// 30 days from keeping or the last extension. Null keeps it forever.
+  expiresAt   DateTime?
+  /// Poured to the last drop or thrown out; off the shelf from then.
+  finishedAt  DateTime?
+  keptById    String?
+
+  @@index([finishedAt])
 }
