@@ -2,9 +2,9 @@
  * Money.
  *
  * Lao kip only: every price, order total, slip and report figure is a number
- * of kip, in whole kip. (Until Dec 2026 the till held baht and showed kip as a
- * converted line; migration 20261202120000_kip_main_currency converted every
- * stored figure at the till's rate_lak setting.)
+ * of kip, in whole kip. (Until Dec 2026 the till showed baht and a converted
+ * kip line. Stored figures were not converted when kip took over: the shop had
+ * already typed some prices in kip, so any left in baht are re-typed by hand.)
  *
  * The rate is a per-transaction fact, not a global one. A closed bill carries
  * the rate it was settled at (TableSession.fxRateLAK), so changing

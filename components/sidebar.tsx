@@ -181,7 +181,7 @@ export function Sidebar() {
                     <div className="flex items-center gap-2 overflow-hidden">
                         {/* The shop's own name and logo once set in Settings;
                             CaniSoftware's until then (lib/brand.ts). */}
-                        <BrandMark brand={brand} className="w-10 h-10 text-[12px]" />
+                        <BrandMark brand={brand} className="w-14 h-14 text-[17px]" />
                         {!isCollapsed && <BrandName brand={brand} />}
                     </div>
 

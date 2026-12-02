@@ -122,7 +122,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         <img
                             src={settings.shopLogo}
                             alt=""
-                            className="h-16 w-auto object-contain grayscale contrast-[1.6] print:h-12"
+                            className="h-[90px] w-auto object-contain grayscale contrast-[1.6] print:h-[67px]"
                         />
                     </div>
                 )}

@@ -259,7 +259,7 @@ export default function CustomerViewPage() {
                 <div className="relative max-w-xl space-y-8 z-10">
                     <div className="w-36 h-36 bg-white/80 backdrop-blur rounded-3xl flex items-center justify-center mx-auto shadow-lg shadow-amber-200/50 border border-amber-100">
                         {settings?.shopLogo
-                            ? <Image src={settings.shopLogo} alt="Logo" width={136} height={136} priority className="object-contain rounded-2xl" />
+                            ? <Image src={settings.shopLogo} alt="Logo" width={190} height={190} priority className="object-contain rounded-2xl" />
                             : <span className="text-5xl">☕</span>
                         }
                     </div>

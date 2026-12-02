@@ -119,7 +119,7 @@ function ZSlip() {
             <div className="text-center">
                 {settings?.shopLogo && (
                     <div className="flex justify-center mb-1">
-                        <img src={settings.shopLogo} alt="" className="h-12 w-auto object-contain grayscale contrast-[1.6]" />
+                        <img src={settings.shopLogo} alt="" className="h-[67px] w-auto object-contain grayscale contrast-[1.6]" />
                     </div>
                 )}
                 <h2 className="text-lg font-black tracking-tight uppercase">{settings?.shopName || APP_NAME}</h2>
