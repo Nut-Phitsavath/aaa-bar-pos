@@ -23,7 +23,7 @@ import {
 import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
-import { formatTHB, calculateChange, THB_DENOMINATIONS } from "@/lib/currency"
+import { formatKip, calculateChange, KIP_DENOMINATIONS } from "@/lib/currency"
 import { counterTenders } from "@/lib/bills"
 import { promoBlocker, promoDiscountFor, type PromoBlocker } from "@/lib/promotions"
 import { recentDuplicates, type DuplicateWarning } from "@/lib/duplicates"
@@ -1622,7 +1622,7 @@ function POSPageInner() {
                       <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, 1)}>
                         <Plus className="w-3 h-3" />
                       </Button>
-                      <span className="text-sm font-bold text-amber-800 w-20 text-right">{formatTHB(item.price * item.quantity)}</span>
+                      <span className="text-sm font-bold text-amber-800 w-20 text-right">{formatKip(item.price * item.quantity)}</span>
                       <Button variant="ghost" size="icon" className="h-11 w-11 text-red-400 hover:text-red-600 hover:bg-red-50 ml-1" onClick={() => removeItem(item.id)}>
                         <X className="w-6 h-6" />
                       </Button>
@@ -1644,7 +1644,7 @@ function POSPageInner() {
           )}
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">{t.subtotal}</span>
-            <span className="font-semibold">{formatTHB(subtotal)}</span>
+            <span className="font-semibold">{formatKip(subtotal)}</span>
           </div>
           {appliedPromo && (() => {
             // Inert promo: show why, not "-0" beside a name that looks applied.
@@ -1654,7 +1654,7 @@ function POSPageInner() {
                 <span className="flex items-center gap-1 min-w-0">
                   <Tag className="w-3 h-3 shrink-0" /> <span className="truncate">{appliedPromo.name}</span>
                 </span>
-                <span className="shrink-0">{blocker ? promoBlockerLabel(blocker, appliedPromo) : `-${formatTHB(promoDiscount)}`}</span>
+                <span className="shrink-0">{blocker ? promoBlockerLabel(blocker, appliedPromo) : `-${formatKip(promoDiscount)}`}</span>
               </div>
             )
           })()}
@@ -1663,13 +1663,13 @@ function POSPageInner() {
               <span className="flex items-center gap-1">
                 <Star className="w-3 h-3" /> {t.loyalty_points_redeemed || "Points Redeemed"}
               </span>
-              <span>-{formatTHB(loyaltyDiscount)}</span>
+              <span>-{formatKip(loyaltyDiscount)}</span>
             </div>
           )}
 
           <div className="flex justify-between text-sm font-bold pt-2 border-t">
             <span>{t.total}</span>
-            <span className="text-amber-800">{formatTHB(total)}</span>
+            <span className="text-amber-800">{formatKip(total)}</span>
           </div>
         </div>
 
@@ -2052,7 +2052,7 @@ function POSPageInner() {
                   <div className="space-y-4">
                     <div className="p-4 bg-amber-50 rounded-xl border border-amber-100">
                       <p className="text-sm text-amber-800 font-medium mb-1">{t.total_to_pay}</p>
-                      <p className="text-3xl font-black text-amber-900">{formatTHB(total)}</p>
+                      <p className="text-3xl font-black text-amber-900">{formatKip(total)}</p>
                     </div>
 
                     <div className="space-y-2">
@@ -2091,14 +2091,14 @@ function POSPageInner() {
                   <div className="space-y-3 pt-6 border-t font-medium">
                     <div className="flex justify-between text-slate-500">
                       <span>{t.cash_received}</span>
-                      <span>{formatTHB(Number(cashReceived) || 0)}</span>
+                      <span>{formatKip(Number(cashReceived) || 0)}</span>
                     </div>
                     <div className="flex justify-between items-center pt-2">
                       <span className="text-lg font-bold text-slate-800">
                         {calculateChange(total, Number(cashReceived)).totalChange >= 0 ? t.change : t.missing_amount}
                       </span>
                       <span className={`text-2xl font-black ${calculateChange(total, Number(cashReceived)).totalChange >= 0 ? 'text-green-600' : 'text-rose-500'}`}>
-                        {formatTHB(Math.abs(calculateChange(total, Number(cashReceived)).totalChange))}
+                        {formatKip(Math.abs(calculateChange(total, Number(cashReceived)).totalChange))}
                       </span>
                     </div>
                   </div>
@@ -2198,13 +2198,9 @@ function POSPageInner() {
                               {t.pay_exact}
                             </Button>
                           </div>
-                          {/* Baht notes, because the bill is in baht and this
-                              field is subtracted from a baht total. These were
-                              kip notes - 10,000 among them - so one tap on an
-                              80 baht sale recorded 10,000 baht received and
-                              offered 9,920 in change. */}
+                          {/* Kip notes: the bill is in kip. */}
                           <div className="grid grid-cols-3 gap-1.5">
-                            {[20, 50, 100, 200, 500, 1000].map(val => (
+                            {[5000, 10000, 20000, 50000, 100000, 200000].map(val => (
                               <Button
                                 key={val}
                                 variant="outline"
@@ -2292,7 +2288,7 @@ function POSPageInner() {
                   const blocker = promoBlocker(promo, cartItemCount)
                   const amount = promo.discountType === 'percentage'
                     ? `${promo.discountValue}%`
-                    : formatTHB(promo.discountValue)
+                    : formatKip(promo.discountValue)
                   return (
                     <button
                       key={promo.id}

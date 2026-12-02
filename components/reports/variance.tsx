@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useTranslation } from "@/hooks/use-translation"
 import { Card } from "@/components/ui/card"
 import { ClipboardCheck } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { formatStockOf, type MeasureType } from "@/lib/units"
 
 type VarianceRow = {
@@ -76,13 +76,13 @@ export function VarianceReport({ startDate, endDate }: { startDate: string; endD
                 <Card className="p-5">
                     <p className="text-xs font-black uppercase tracking-widest text-slate-400">{t.shrinkage}</p>
                     <p className="text-3xl font-black text-rose-600 tabular-nums mt-1">
-                        {formatTHB(data.shrinkage)}
+                        {formatKip(data.shrinkage)}
                     </p>
                 </Card>
                 <Card className="p-5">
                     <p className="text-xs font-black uppercase tracking-widest text-slate-400">{t.overage}</p>
                     <p className="text-3xl font-black text-emerald-700 tabular-nums mt-1">
-                        {formatTHB(data.overage)}
+                        {formatKip(data.overage)}
                     </p>
                 </Card>
             </div>
@@ -113,7 +113,7 @@ export function VarianceReport({ startDate, endDate }: { startDate: string; endD
                                 <td className={`py-2.5 text-right tabular-nums font-bold ${
                                     row.valueAtCost < 0 ? "text-rose-600" : row.valueAtCost > 0 ? "text-emerald-700" : "text-slate-400"
                                 }`}>
-                                    {formatTHB(row.valueAtCost)}
+                                    {formatKip(row.valueAtCost)}
                                 </td>
                                 <td className="py-2.5 ps-6 text-slate-500">
                                     {row.countedBy}

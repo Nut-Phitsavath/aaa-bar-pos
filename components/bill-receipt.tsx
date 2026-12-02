@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatTHB, formatLAK, thbToLak } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { billQrFor, billQrMode, decodeQrImage } from "@/lib/bank-qr"
 import { APP_NAME } from "@/lib/shop"
 import { QRCodeSVG } from "qrcode.react"
@@ -189,7 +189,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                                 long Lao name run straight into its own price. */}
                             <div className="flex justify-between items-start gap-3 font-black">
                                 <span className="flex-1">{lao} x{item.quantity}</span>
-                                <span className="whitespace-nowrap">{formatTHB(item.total)}</span>
+                                <span className="whitespace-nowrap">{formatKip(item.total)}</span>
                             </div>
                             {english && (
                                 <div className="text-[10px] text-slate-500 font-bold leading-snug">{english}</div>
@@ -244,13 +244,13 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 {(data.discount ?? 0) > 0 && data.gross != null && (
                     <div className="flex justify-between gap-4 text-[11px]">
                         <span>{t.subtotal}</span>
-                        <span>{formatTHB(data.gross)}</span>
+                        <span>{formatKip(data.gross)}</span>
                     </div>
                 )}
                 {(data.discount ?? 0) > 0 && (
                     <div className="flex justify-between gap-4 text-rose-600 font-bold text-[11px]">
                         <span>{t.discount}</span>
-                        <span>-{formatTHB(data.discount!)}</span>
+                        <span>-{formatKip(data.discount!)}</span>
                     </div>
                 )}
                 {/* No VAT line: tax was removed (Nov 2026). */}
@@ -262,18 +262,8 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     the section's rule is enough, or the slip shows two. */}
                 <div className={`flex justify-between items-baseline gap-4 font-black text-xl ${(data.discount ?? 0) > 0 ? "mt-3 pt-3 border-t border-dashed border-slate-300" : ""}`}>
                     <span>{t.total_caps}</span>
-                    <span className="whitespace-nowrap">{formatTHB(data.total)}</span>
+                    <span className="whitespace-nowrap">{formatKip(data.total)}</span>
                 </div>
-
-                {/* Requirement #17: the total in kip, and the rate it was struck
-                    at. On a settled bill this is the rate stored on the row, so
-                    a reprint next month says the same. */}
-                {data.fxRateLAK ? (
-                    <div className="flex justify-between gap-4 opacity-70 text-[11px]">
-                        <span>1 ฿ = {data.fxRateLAK.toLocaleString("en-US")} ₭</span>
-                        <span>{formatLAK(thbToLak(data.total, data.fxRateLAK))}</span>
-                    </div>
-                ) : null}
 
                 {/* How it was paid: one line per method, so a split bill says
                     what came in each way and a comp reads as a comp rather
@@ -285,7 +275,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                             return (
                                 <div key={tender.method} className="flex justify-between gap-4 text-[11px]">
                                     <span>{t.paid_by} · {key ? t[key] : tender.method}</span>
-                                    <span>-{formatTHB(tender.amount)}</span>
+                                    <span>-{formatKip(tender.amount)}</span>
                                 </div>
                             )
                         })}
@@ -295,18 +285,18 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                             <>
                                 <div className="flex justify-between gap-4 opacity-70 text-[11px]">
                                     <span>{t.cash_received}</span>
-                                    <span>{formatTHB(data.cashReceived)}</span>
+                                    <span>{formatKip(data.cashReceived)}</span>
                                 </div>
                                 <div className="flex justify-between gap-4 font-black text-lg text-emerald-700">
                                     <span>{t.change}</span>
-                                    <span>{formatTHB(data.change ?? Math.max(0, data.cashReceived - data.total))}</span>
+                                    <span>{formatKip(data.change ?? Math.max(0, data.cashReceived - data.total))}</span>
                                 </div>
                             </>
                         )}
                         {data.balance != null && !data.tabCustomer && (
                             <div className="flex justify-between gap-4 font-black text-lg">
                                 <span>{t.balance_due}</span>
-                                <span>{formatTHB(data.balance)}</span>
+                                <span>{formatKip(data.balance)}</span>
                             </div>
                         )}
                     </div>
@@ -323,7 +313,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         </div>
                         <div className="flex justify-between gap-4 font-black text-lg">
                             <span>{t.balance_due}</span>
-                            <span className="shrink-0 whitespace-nowrap">{formatTHB(data.balance!)}</span>
+                            <span className="shrink-0 whitespace-nowrap">{formatKip(data.balance!)}</span>
                         </div>
                     </div>
                 )}
@@ -334,7 +324,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         <div className="inline-block mt-1">
                             <QRCodeSVG value={qr.payload} size={150} level="H" />
                         </div>
-                        <p className="font-black mt-1">{formatTHB(qr.thb)}</p>
+                        <p className="font-black mt-1">{formatKip(qr.thb)}</p>
                         {/* Which app to open: the customer has several. */}
                         <p className="text-[11px] font-bold mt-1">BCEL OnePay</p>
                     </div>
@@ -368,7 +358,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                             <img src={bankQr.src} alt="" className="block mx-auto mt-2 w-[44mm] max-w-full h-auto" />
                         )}
                         <p className="text-[10px] mt-2">{t.amount_to_transfer}</p>
-                        <p className="font-black text-lg leading-tight">{formatTHB(bankQr.thb)}</p>
+                        <p className="font-black text-lg leading-tight">{formatKip(bankQr.thb)}</p>
                     </div>
                 )}
 

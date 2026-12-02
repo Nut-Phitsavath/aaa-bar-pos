@@ -6,22 +6,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    formatTHB, formatLAK,
+    formatKip, formatLAK,
     thbToLak,
     calculateChange,
     DEFAULT_RATE_LAK,
     billRates,
 } from './currency.ts'
 
-test('formatTHB groups thousands and shows no decimals', () => {
+test('formatKip groups thousands and shows no decimals', () => {
     // Bar prices are whole baht. Satang on a bill is noise.
-    assert.equal(formatTHB(4120), '฿4,120')
-    assert.equal(formatTHB(0), '฿0')
-    assert.equal(formatTHB(120), '฿120')
+    assert.equal(formatKip(4120), '4,120 ₭')
+    assert.equal(formatKip(0), '0 ₭')
+    assert.equal(formatKip(120), '120 ₭')
 })
 
-test('formatTHB rounds rather than printing a fraction', () => {
-    assert.equal(formatTHB(2499.5), '฿2,500')
+test('formatKip rounds rather than printing a fraction', () => {
+    assert.equal(formatKip(2499.5), '2,500 ₭')
 })
 
 test('formatLAK keeps the kip suffix the tills already show', () => {
@@ -29,7 +29,7 @@ test('formatLAK keeps the kip suffix the tills already show', () => {
 })
 
 test('formatters never emit NaN onto a bill', () => {
-    assert.equal(formatTHB(NaN), '฿0')
+    assert.equal(formatKip(NaN), '0 ₭')
     assert.equal(formatLAK(undefined as unknown as number), '0 ₭')
 })
 
@@ -57,12 +57,12 @@ test('conversion is pure: the same rate always gives the same figure', () => {
     assert.notEqual(thbToLak(4120, rateChangedInSettings), atClose)
 })
 
-test('change is broken into real baht denominations', () => {
-    const { totalChange, denominations } = calculateChange(880, 1000)
-    assert.equal(totalChange, 120)
+test('change is broken into real kip notes', () => {
+    const { totalChange, denominations } = calculateChange(78000, 100000)
+    assert.equal(totalChange, 22000)
     assert.deepEqual(denominations, [
-        { denom: 100, count: 1 },
-        { denom: 20, count: 1 },
+        { denom: 20000, count: 1 },
+        { denom: 2000, count: 1 },
     ])
 })
 

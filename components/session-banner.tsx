@@ -12,7 +12,7 @@ import { formatDuration, openedClock } from "@/lib/sessions"
 import { billLabel, orderBills } from "@/lib/table-ops"
 // The same dialog the floor plan opens, so the question looks the same.
 import { BillPickerDialog, type PickableBill } from "@/components/pos/bill-picker-dialog"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 
 export type BannerSession = {
   id: string
@@ -94,7 +94,7 @@ export function SessionBanner({
       if (!res.ok) { toast.error(t.error); return }
       const data = await res.json()
       if (data.outstanding > 0) {
-        toast.warning(`${data.customer.name} · ${t.outstanding} ${formatTHB(data.outstanding)}`)
+        toast.warning(`${data.customer.name} · ${t.outstanding} ${formatKip(data.outstanding)}`)
       }
       setNaming(false)
       setQ(""); setNewName(""); setNewPhone("")
@@ -238,7 +238,7 @@ export function SessionBanner({
             <span className={`block text-2xl font-black mt-1.5 truncate max-w-[220px] ${customer ? "" : "text-slate-500"
               }`}>
               {customerOwes > 0
-                ? formatTHB(customerOwes)
+                ? formatKip(customerOwes)
                 : customer?.name || t.guest}
             </span>
           </span>

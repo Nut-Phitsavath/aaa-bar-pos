@@ -2,7 +2,7 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { billLabel, orderBills, type BillIdentity } from "@/lib/table-ops"
 
 export type PickableBill = BillIdentity & {
@@ -74,7 +74,7 @@ export function BillPickerDialog({
                                     {s.status === "BILL_REQUESTED" && ` · ${t.bill_requested}`}
                                 </span>
                                 <span className="ms-auto text-lg font-bold tabular-nums text-slate-900 shrink-0">
-                                    {formatTHB(s.total)}
+                                    {formatKip(s.total)}
                                 </span>
                             </button>
                         )

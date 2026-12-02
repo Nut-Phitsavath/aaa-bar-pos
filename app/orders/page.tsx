@@ -18,7 +18,7 @@ import {
     ChevronRight, Clock, Receipt as ReceiptIcon, Users, Ban, Search,
     Calendar as CalendarIcon, StickyNote, ShoppingBag,
 } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { SwapSummary } from "@/components/pos/swap-summary"
 import { formatDuration } from "@/lib/sessions"
 
@@ -281,7 +281,7 @@ export default function BillsPage() {
                             {visible.length} {t.bills}
                         </p>
                         <p className="text-lg font-black text-slate-900 tabular-nums leading-none">
-                            {formatTHB(revenue)}
+                            {formatKip(revenue)}
                         </p>
                     </div>
                 </div>
@@ -315,10 +315,10 @@ export default function BillsPage() {
                 {exceptions && (exceptions.discountTotal > 0 || exceptions.compedTotal > 0 || exceptions.voidedLines > 0 || exceptions.owedTotal > 0) && (
                     <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3">
                         {[
-                            { label: t.discounts_given, value: formatTHB(exceptions.discountTotal), sub: `${exceptions.discountCount} ${t.bills}` },
-                            { label: t.comped_away, value: formatTHB(exceptions.compedTotal), sub: `${exceptions.compedCount} ${t.bills}` },
+                            { label: t.discounts_given, value: formatKip(exceptions.discountTotal), sub: `${exceptions.discountCount} ${t.bills}` },
+                            { label: t.comped_away, value: formatKip(exceptions.compedTotal), sub: `${exceptions.compedCount} ${t.bills}` },
                             { label: t.status_voided, value: String(exceptions.voidedLines), sub: t.items_label },
-                            { label: t.still_owed, value: formatTHB(exceptions.owedTotal), sub: `${exceptions.tabCount} ${t.status_tab}` },
+                            { label: t.still_owed, value: formatKip(exceptions.owedTotal), sub: `${exceptions.tabCount} ${t.status_tab}` },
                         ].map((x) => (
                             <div key={x.label}>
                                 <p className="text-[10px] font-bold uppercase tracking-widest text-amber-800/80">{x.label}</p>
@@ -411,7 +411,7 @@ export default function BillsPage() {
                                                 instead of a stretch of white. */}
                                             <p className="hidden @5xl:block text-sm text-slate-500 tabular-nums self-center">
                                                 {b.tenders.length > 0
-                                                    ? b.tenders.map((x) => `${formatTHB(x.amount)} ${methodLabel[x.method] ?? x.method}`).join("  +  ")
+                                                    ? b.tenders.map((x) => `${formatKip(x.amount)} ${methodLabel[x.method] ?? x.method}`).join("  +  ")
                                                     : b.customer
                                                         ? b.customer.name
                                                         : "—"}
@@ -419,13 +419,13 @@ export default function BillsPage() {
 
                                             <div className="text-end shrink-0">
                                                 <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
-                                                    {formatTHB(b.total)}
+                                                    {formatKip(b.total)}
                                                 </p>
                                                 {/* Below lg the tenders tuck under the total instead
                                                     of claiming a column there is no room for. */}
                                                 <p className="@5xl:hidden text-xs text-slate-500 mt-1.5 tabular-nums">
                                                     {b.tenders.length > 0
-                                                        ? b.tenders.map((x) => `${formatTHB(x.amount)} ${methodLabel[x.method] ?? x.method}`).join(" + ")
+                                                        ? b.tenders.map((x) => `${formatKip(x.amount)} ${methodLabel[x.method] ?? x.method}`).join(" + ")
                                                         : b.customer
                                                             ? b.customer.name
                                                             : "—"}
@@ -456,7 +456,7 @@ export default function BillsPage() {
                                                             <span className="text-rose-600">· {t.state_void}</span>
                                                         )}
                                                         <span className="ms-auto tabular-nums text-slate-700">
-                                                            {formatTHB(r.total)}
+                                                            {formatKip(r.total)}
                                                         </span>
                                                     </div>
                                                     <div className="mt-2 space-y-1">
@@ -478,7 +478,7 @@ export default function BillsPage() {
                                                                         </span>
                                                                     )}
                                                                     <span className={`ms-auto tabular-nums shrink-0 ${struck ? "line-through text-slate-400" : "text-slate-700"}`}>
-                                                                        {formatTHB(i.total)}
+                                                                        {formatKip(i.total)}
                                                                     </span>
                                                                 </div>
                                                                 {/* Under the line, aligned to the name
@@ -521,7 +521,7 @@ export default function BillsPage() {
                                                     {b.payments.map((pmt) => (
                                                         <div key={pmt.id} className="flex items-center gap-3 text-sm">
                                                             <span className={`tabular-nums ${pmt.voidedAt ? "line-through text-slate-400" : "text-slate-800 font-semibold"}`}>
-                                                                {formatTHB(pmt.amount)}
+                                                                {formatKip(pmt.amount)}
                                                             </span>
                                                             <span className="text-slate-500">{methodLabel[pmt.method] ?? pmt.method}</span>
                                                             <span className="text-slate-400 tabular-nums">{time(pmt.at)}</span>
@@ -554,12 +554,12 @@ export default function BillsPage() {
                                                     somebody made at the table. */}
                                                 {b.promoDiscount > 0 && (
                                                     <span className="text-sm text-rose-600 font-bold tabular-nums">
-                                                        {b.promoName ?? t.apply_promo} −{formatTHB(b.promoDiscount)}
+                                                        {b.promoName ?? t.apply_promo} −{formatKip(b.promoDiscount)}
                                                     </span>
                                                 )}
                                                 {b.discount > 0 && (
                                                     <span className="text-sm text-rose-600 font-bold tabular-nums">
-                                                        {t.discount} −{formatTHB(b.discount)}
+                                                        {t.discount} −{formatKip(b.discount)}
                                                     </span>
                                                 )}
                                                 {/* The arithmetic, spelled out. The
@@ -569,7 +569,7 @@ export default function BillsPage() {
                                                     them up. */}
                                                 {(b.promoDiscount > 0 || b.discount > 0) && (
                                                     <span className="text-xs text-slate-500 tabular-nums">
-                                                        {formatTHB(b.gross)} → {formatTHB(b.total)}
+                                                        {formatKip(b.gross)} → {formatKip(b.total)}
                                                     </span>
                                                 )}
                                                 {b.reopenedAt && (

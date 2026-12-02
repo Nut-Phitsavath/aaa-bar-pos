@@ -10,7 +10,7 @@ import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
 import { useConfirm } from "@/components/confirm-provider"
 import { canManageTables } from "@/lib/roles"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 // Reordering inside one area without moving the areas themselves.
 import { moveInArea } from "@/lib/floor-order"
 import { lightDrag } from "@/hooks/light-drag"
@@ -369,7 +369,7 @@ export default function ManageTablesPage() {
                                                     )}
                                                     {table.minSpend ? (
                                                         <span className="rounded-md bg-slate-100 px-2 text-xs font-bold text-slate-700 leading-[1.7] tabular-nums">
-                                                            {t.min_spend_chip.replace("{amount}", formatTHB(table.minSpend))}
+                                                            {t.min_spend_chip.replace("{amount}", formatKip(table.minSpend))}
                                                         </span>
                                                     ) : null}
                                                 </span>

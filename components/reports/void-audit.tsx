@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useTranslation } from "@/hooks/use-translation"
 import { Card } from "@/components/ui/card"
 import { Ban } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 
 type VoidRow = {
     id: string
@@ -87,7 +87,7 @@ export function VoidAudit({ startDate, endDate }: { startDate: string; endDate: 
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t.voids}</p>
                     <p className="text-3xl font-black text-slate-900 tabular-nums mt-1">{data.totalCount}</p>
                     <p className="text-sm font-bold text-rose-600 tabular-nums mt-1">
-                        {formatTHB(data.totalValue)}
+                        {formatKip(data.totalValue)}
                     </p>
                 </Card>
 
@@ -101,7 +101,7 @@ export function VoidAudit({ startDate, endDate }: { startDate: string; endDate: 
                             <div key={r.reason} className="flex items-baseline justify-between gap-3 text-sm">
                                 <span className="text-slate-700 truncate">{reasonLabel(r.reason)}</span>
                                 <span className="tabular-nums font-bold text-slate-900 shrink-0">
-                                    {r.count} · {formatTHB(r.value)}
+                                    {r.count} · {formatKip(r.value)}
                                 </span>
                             </div>
                         ))}
@@ -115,7 +115,7 @@ export function VoidAudit({ startDate, endDate }: { startDate: string; endDate: 
                             <div key={s.name} className="flex items-baseline justify-between gap-3 text-sm">
                                 <span className="text-slate-700 truncate">{s.name}</span>
                                 <span className="tabular-nums font-bold text-slate-900 shrink-0">
-                                    {s.count} · {formatTHB(s.value)}
+                                    {s.count} · {formatKip(s.value)}
                                 </span>
                             </div>
                         ))}
@@ -153,7 +153,7 @@ export function VoidAudit({ startDate, endDate }: { startDate: string; endDate: 
                                 <td className="px-3 py-2.5 text-slate-900">{r.item}</td>
                                 <td className="px-3 py-2.5 tabular-nums text-slate-700">{r.quantity}</td>
                                 <td className="px-3 py-2.5 tabular-nums font-bold text-rose-600 whitespace-nowrap">
-                                    {formatTHB(r.value)}
+                                    {formatKip(r.value)}
                                 </td>
                                 <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">{r.waiter ?? "—"}</td>
                                 <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{r.voidedBy ?? "—"}</td>

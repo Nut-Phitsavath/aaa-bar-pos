@@ -4,7 +4,7 @@ import Image from "next/image"
 import { Beer, CupSoda, Martini, Package, Utensils, Wine, type LucideIcon } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 
 // One card, both screens. The till and the menu manager show the same products,
 // so a person who learns the grid on /pos should recognise it on /menu and know
@@ -96,7 +96,7 @@ export function MenuItemCard({ item, index = 0, onClick, trailing, children, cla
             <div className="flex items-center gap-1.5 mt-1 min-w-0">
               {Number.isFinite(price) && price > 0 && (
                 <span className="text-[15px] font-bold text-slate-900 tabular-nums">
-                  {formatTHB(price)}
+                  {formatKip(price)}
                 </span>
               )}
               {children}

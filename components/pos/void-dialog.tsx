@@ -5,7 +5,7 @@ import { useTranslation } from "@/hooks/use-translation"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { VOID_REASONS, type VoidReason, voidNeedsManager } from "@/lib/voids"
 import { ManagerApproval } from "@/components/manager-approval"
 
@@ -99,7 +99,7 @@ export function VoidDialog({
                         <div className="flex items-baseline justify-between gap-3 rounded-xl bg-slate-100 px-4 py-3">
                             <span className="font-bold text-slate-900 truncate">{target.label}</span>
                             <span className="tabular-nums font-black text-rose-600 shrink-0">
-                                −{formatTHB(target.value)}
+                                −{formatKip(target.value)}
                             </span>
                         </div>
 
@@ -140,7 +140,7 @@ export function VoidDialog({
             <ManagerApproval
                 open={approving}
                 title={t.approval_required}
-                description={target ? `${t.confirm_void} · ${target.label} · −${formatTHB(target.value)}` : undefined}
+                description={target ? `${t.confirm_void} · ${target.label} · −${formatKip(target.value)}` : undefined}
                 busy={busy}
                 error={approvalError}
                 onCancel={() => { setApproving(false); setApprovalError(null) }}

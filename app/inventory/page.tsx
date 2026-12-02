@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Plus, Edit, Trash2, Package, ShoppingCart, Minus, Settings, Search, ArrowUpDown, Store, Warehouse, Printer, Pencil, ClipboardCheck } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { formatStock } from "@/lib/stock"
 import { formatStockOf, toBase, fromBase } from "@/lib/units"
 import { UnitFields } from "@/components/inventory/unit-fields"
@@ -673,7 +673,7 @@ export default function InventoryPage() {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <Label>{t.cost_per_unit} (฿)</Label>
+                        <Label>{t.cost_per_unit} (₭)</Label>
                         <FormattedNumberInput allowDecimals={true} value={formData.cost} onChange={val => setFormData({ ...formData, cost: val })} />
                       </div>
                     </div>
@@ -708,7 +708,7 @@ export default function InventoryPage() {
             <Card className="p-6">
               <p className="text-sm text-muted-foreground mb-1">{t.total_value}</p>
               <p className="text-2xl font-bold text-green-600">
-                {formatTHB(ingredients.reduce((sum, i) => sum + ((i.subStock) * i.cost), 0))}
+                {formatKip(ingredients.reduce((sum, i) => sum + ((i.subStock) * i.cost), 0))}
               </p>
             </Card>
           </div>
@@ -778,8 +778,8 @@ export default function InventoryPage() {
                           </TableCell>
                           <TableCell>{item.unit}</TableCell>
                           <TableCell className="tabular-nums">{formatStock(item.minStock)}</TableCell>
-                          <TableCell>{formatTHB(item.cost)}</TableCell>
-                          <TableCell>{formatTHB((item.subStock) * item.cost)}</TableCell>
+                          <TableCell>{formatKip(item.cost)}</TableCell>
+                          <TableCell>{formatKip((item.subStock) * item.cost)}</TableCell>
                           <TableCell>
                             <Badge className={status.color}>{status.label}</Badge>
                           </TableCell>

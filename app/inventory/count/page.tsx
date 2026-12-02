@@ -14,7 +14,7 @@ import { ArrowLeft, Printer, ClipboardCheck, AlertTriangle } from "lucide-react"
 import { notify } from "@/components/ui/sonner"
 import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { formatStockOf, toBase, type MeasureType } from "@/lib/units"
 
 /**
@@ -251,11 +251,11 @@ export default function StockCountPage() {
                     </p>
                     <p className="text-sm tabular-nums">
                         <span className="text-slate-500">{t.shrinkage} </span>
-                        <span className="font-black text-rose-600">{formatTHB(Math.abs(summary.shrinkage))}</span>
+                        <span className="font-black text-rose-600">{formatKip(Math.abs(summary.shrinkage))}</span>
                     </p>
                     <p className="text-sm tabular-nums">
                         <span className="text-slate-500">{t.overage} </span>
-                        <span className="font-black text-emerald-700">{formatTHB(summary.overage)}</span>
+                        <span className="font-black text-emerald-700">{formatKip(summary.overage)}</span>
                     </p>
                     <Button
                         onClick={() => setConfirming(true)}
@@ -289,10 +289,10 @@ export default function StockCountPage() {
                         </p>
                         <p>
                             <span className="text-slate-500">{t.shrinkage} </span>
-                            <span className="font-bold text-rose-600">{formatTHB(Math.abs(summary.shrinkage))}</span>
+                            <span className="font-bold text-rose-600">{formatKip(Math.abs(summary.shrinkage))}</span>
                             <span className="text-slate-300"> | </span>
                             <span className="text-slate-500">{t.overage} </span>
-                            <span className="font-bold text-emerald-700">{formatTHB(summary.overage)}</span>
+                            <span className="font-bold text-emerald-700">{formatKip(summary.overage)}</span>
                         </p>
                     </div>
                     <AlertDialogFooter>
@@ -374,7 +374,7 @@ function CountRow({ row, raw, note, line, onChange, onNote, t }: {
                 </p>
 
                 <p className={`w-24 shrink-0 text-right text-sm tabular-nums ${chip}`}>
-                    {counted && diff !== 0 ? formatTHB(Math.abs(line.value)) : ""}
+                    {counted && diff !== 0 ? formatKip(Math.abs(line.value)) : ""}
                 </p>
             </div>
 

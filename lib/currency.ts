@@ -1,10 +1,10 @@
 /**
  * Money.
  *
- * Thai baht only: every price, order total, slip and report figure is a number
- * of baht. Kip is a *display conversion* - a line under the total on a bill -
- * computed from a rate, never stored as a price. (A till used to be able to
- * print its whole slip in kip, and bills could show USD; both were removed.)
+ * Lao kip only: every price, order total, slip and report figure is a number
+ * of kip, in whole kip. (Until Dec 2026 the till held baht and showed kip as a
+ * converted line; migration 20261202120000_kip_main_currency converted every
+ * stored figure at the till's rate_lak setting.)
  *
  * The rate is a per-transaction fact, not a global one. A closed bill carries
  * the rate it was settled at (TableSession.fxRateLAK), so changing
@@ -31,8 +31,8 @@ const group = (n: number, decimals = 0) =>
 const safe = (amount: number): number =>
     typeof amount === 'number' && Number.isFinite(amount) ? amount : 0
 
-export function formatTHB(amount: number): string {
-    return `฿${group(Math.round(safe(amount)))}`
+export function formatKip(amount: number): string {
+    return `${group(Math.round(safe(amount)))} ₭`
 }
 
 export function formatLAK(amount: number): string {
@@ -46,8 +46,8 @@ export function thbToLak(thb: number, rateLak: number): number {
     return Math.round(safe(thb) * rate)
 }
 
-/** Notes and coins actually in a Thai drawer, largest first when making change. */
-export const THB_DENOMINATIONS = [1, 2, 5, 10, 20, 50, 100, 500, 1000]
+/** Lao notes in the drawer. */
+export const KIP_DENOMINATIONS = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
 
 export function calculateChange(total: number, cashReceived: number) {
     const totalChange = safe(cashReceived) - safe(total)
@@ -57,7 +57,7 @@ export function calculateChange(total: number, cashReceived: number) {
     // display; breaking a shortfall into notes would be nonsense.
     let remaining = totalChange
     if (remaining > 0) {
-        for (const denom of [...THB_DENOMINATIONS].sort((a, b) => b - a)) {
+        for (const denom of [...KIP_DENOMINATIONS].sort((a, b) => b - a)) {
             const count = Math.floor(remaining / denom)
             if (count > 0) {
                 denominations.push({ denom, count })

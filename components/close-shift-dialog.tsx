@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { ManagerApproval } from "@/components/manager-approval"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { NumberPad } from "@/components/number-pad"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 
 /**
@@ -98,23 +98,23 @@ export function CloseShiftDialog({ open, onOpenChange }: { open: boolean; onOpen
                             <div className="p-4 bg-slate-50 rounded-lg space-y-2 border border-slate-100 font-mono text-sm leading-relaxed">
                                 <div className="flex justify-between">
                                     <span>{t.starting_cash_with_colon}</span>
-                                    <span>{formatTHB(startCash || 0)}</span>
+                                    <span>{formatKip(startCash || 0)}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span>{t.cash_sales_with_colon}</span>
-                                    <span>{formatTHB(cashPayments || 0)}</span>
+                                    <span>{formatKip(cashPayments || 0)}</span>
                                 </div>
                                 <div className="flex justify-between font-bold border-t border-slate-200 pt-2 pb-1">
                                     <span>{t.expected_cash_with_colon}</span>
-                                    <span className="text-amber-800">{formatTHB(expected)}</span>
+                                    <span className="text-amber-800">{formatKip(expected)}</span>
                                 </div>
                                 <div className="flex justify-between border-t border-slate-100 pt-2 text-slate-600">
                                     <span>{t.onepay_total}: ({onePayCount || 0})</span>
-                                    <span>{formatTHB(onePayPayments || 0)}</span>
+                                    <span>{formatKip(onePayPayments || 0)}</span>
                                 </div>
                                 <div className="flex justify-between text-slate-600">
                                     <span>{t.transfer_total}: ({transferCount || 0})</span>
-                                    <span>{formatTHB(transferPayments || 0)}</span>
+                                    <span>{formatKip(transferPayments || 0)}</span>
                                 </div>
                             </div>
 
@@ -127,7 +127,7 @@ export function CloseShiftDialog({ open, onOpenChange }: { open: boolean; onOpen
                                     {blocking.map((b) => (
                                         <div key={b.id} className="flex items-center gap-3 text-sm">
                                             <span className="font-bold text-slate-900">{b.table}</span>
-                                            <span className="tabular-nums text-slate-700">{formatTHB(b.balance)}</span>
+                                            <span className="tabular-nums text-slate-700">{formatKip(b.balance)}</span>
                                             <Button
                                                 size="sm"
                                                 className="ms-auto h-9 bg-amber-600 hover:bg-amber-700 text-amber-950"
@@ -161,7 +161,7 @@ export function CloseShiftDialog({ open, onOpenChange }: { open: boolean; onOpen
                                     "p-3 rounded-md text-sm font-medium",
                                     Number(actualCash) - expected >= 0 ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700",
                                 )}>
-                                    {t.difference_label}: {formatTHB(Number(actualCash) - expected)}
+                                    {t.difference_label}: {formatKip(Number(actualCash) - expected)}
                                 </div>
                             )}
                             {/* No keyboard on the till: the drawer count is tapped in. */}

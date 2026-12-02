@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useTranslation } from "@/hooks/use-translation"
 import { Card } from "@/components/ui/card"
 import { AlertTriangle } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 
 type SwapRow = {
     id: string
@@ -80,11 +80,11 @@ export function ExchangeAudit({ startDate, endDate }: { startDate: string; endDa
                 {/* The number a manager is actually looking for. */}
                 <Card className="p-5 border-amber-200 bg-amber-50">
                     <p className="text-xs font-bold uppercase tracking-widest text-amber-800">{t.value_returned_shelf}</p>
-                    <p className="text-3xl font-black text-amber-900 tabular-nums mt-1">{formatTHB(data.totals.returnedValue)}</p>
+                    <p className="text-3xl font-black text-amber-900 tabular-nums mt-1">{formatKip(data.totals.returnedValue)}</p>
                 </Card>
                 <Card className="p-5">
                     <p className="text-xs font-bold uppercase tracking-widest text-slate-500">{t.exchange_charge}</p>
-                    <p className="text-3xl font-black text-emerald-700 tabular-nums mt-1">{formatTHB(data.totals.charged)}</p>
+                    <p className="text-3xl font-black text-emerald-700 tabular-nums mt-1">{formatKip(data.totals.charged)}</p>
                 </Card>
                 <Card className="p-5">
                     <p className="text-xs font-bold uppercase tracking-widest text-slate-500">{t.exchange_reversed}</p>
@@ -101,7 +101,7 @@ export function ExchangeAudit({ startDate, endDate }: { startDate: string; endDa
                         <span className="font-bold text-slate-900 min-w-0 flex-1 truncate">{s.staff}</span>
                         <span className="text-sm text-slate-500 tabular-nums">{s.count}</span>
                         <span className="w-28 text-right font-black tabular-nums text-amber-800">
-                            {formatTHB(s.returnedValue)}
+                            {formatKip(s.returnedValue)}
                         </span>
                     </div>
                 ))}
@@ -133,12 +133,12 @@ export function ExchangeAudit({ startDate, endDate }: { startDate: string; endDa
                                     <td className={`px-4 py-2.5 ${s.reversedAt ? "line-through" : "text-rose-600"}`}>{lines(s.out)}</td>
                                     <td className={`px-4 py-2.5 ${s.reversedAt ? "line-through" : "text-emerald-700"}`}>{lines(s.in)}</td>
                                     <td className="px-4 py-2.5 text-right tabular-nums font-bold">
-                                        {s.reversedAt ? "—" : s.returnedValue > 0 ? formatTHB(s.returnedValue) : "—"}
+                                        {s.reversedAt ? "—" : s.returnedValue > 0 ? formatKip(s.returnedValue) : "—"}
                                     </td>
                                     <td className="px-4 py-2.5 text-right tabular-nums">
                                         {s.reversedAt
                                             ? <span className="text-[11px] font-bold">{t.exchange_reversed}</span>
-                                            : s.charged > 0 ? formatTHB(s.charged) : "—"}
+                                            : s.charged > 0 ? formatKip(s.charged) : "—"}
                                     </td>
                                 </tr>
                             ))}

@@ -13,7 +13,7 @@ import { CloseShiftDialog } from "@/components/close-shift-dialog"
 import { shiftIsStale } from "@/lib/shift-guard"
 import { format } from "date-fns"
 import { Users, Clock, Receipt, AlertTriangle, LayoutGrid, Sparkles, CalendarClock, X, Beer, Plus } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { BillPickerDialog } from "@/components/pos/bill-picker-dialog"
 // One place decides what a table is doing; the card, the counts and the legend
 // all read it. See lib/table-state.
@@ -535,7 +535,7 @@ export default function TablesPage() {
               </span>
               <span className="text-xs text-slate-300 tabular-nums">
                 {counterBills.length
-                  ? `${counterBills.length} ${t.open_bills} · ${formatTHB(counterBills.reduce((sum, b) => sum + b.total, 0))}`
+                  ? `${counterBills.length} ${t.open_bills} · ${formatKip(counterBills.reduce((sum, b) => sum + b.total, 0))}`
                   : t.counter_empty}
               </span>
             </div>
@@ -561,7 +561,7 @@ export default function TablesPage() {
                       {asked ? t.bill_requested : (b.customer?.name ?? t.occupied)}
                     </span>
                     <span className="block text-xl font-black text-slate-900 tabular-nums mt-1 leading-none">
-                      {formatTHB(b.total)}
+                      {formatKip(b.total)}
                     </span>
                   </button>
                 )
@@ -625,7 +625,7 @@ export default function TablesPage() {
                     table.name,
                     needsBill ? t.bill_requested : session ? t.occupied : t.free,
                     splitCount > 1 ? `${splitCount} ${t.bills_on_table}` : null,
-                    session ? formatTHB(tableTotal) : null,
+                    session ? formatKip(tableTotal) : null,
                   ].filter(Boolean).join(", ")}
                   aria-busy={isOpening}
                   onClick={() => !opening && openTable(table)}
@@ -748,7 +748,7 @@ export default function TablesPage() {
                             {session.customer.name}
                             {session.customer.owes > 0 && (
                               <span className="ms-1.5 tabular-nums">
-                                · {t.owes} {formatTHB(session.customer.owes)}
+                                · {t.owes} {formatKip(session.customer.owes)}
                               </span>
                             )}
                           </p>
@@ -757,7 +757,7 @@ export default function TablesPage() {
                             scan a floor for, so it is the largest thing on an
                             occupied card - larger than the table's own name. */}
                         <p className="text-2xl font-black text-slate-900 leading-none tabular-nums">
-                          {formatTHB(tableTotal)}
+                          {formatKip(tableTotal)}
                         </p>
                         <p className={`text-xs mt-1.5 flex items-center gap-1 tabular-nums ${needsBill ? "text-amber-800" : "text-slate-500"
                           }`}>

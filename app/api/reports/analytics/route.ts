@@ -770,7 +770,9 @@ export async function GET(request: Request) {
                 mostAdded,
                 depletion,
                 transactionTypes,
-                recentTransactions: inventoryTransactions.slice(0, 20).map(t => ({
+                // The report picks how many rows to show (20 by default); capped so
+                // a long period cannot send an unbounded list.
+                recentTransactions: inventoryTransactions.slice(0, 1000).map(t => ({
                     id: t.id,
                     type: t.type,
                     ingredientName: t.ingredient.name,

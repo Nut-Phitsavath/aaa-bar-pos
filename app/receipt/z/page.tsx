@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { APP_NAME } from "@/lib/shop"
 
 /** Same paper rules as the bill (app/receipt/page.tsx): the receipt printer's roll. */
@@ -132,35 +132,35 @@ function ZSlip() {
             <Row label={t.opened_at} value={stamp(z.shift.startTime)} />
             {z.shift.endTime && <Row label={t.closed_at} value={stamp(z.shift.endTime)} />}
             <Rule />
-            <Row label={t.gross_sales} value={formatTHB(z.gross)} />
-            {z.discounts > 0 && <Row label={t.apply_discount} value={`-${formatTHB(z.discounts)}`} />}
-            <Row label={t.net_sales} value={formatTHB(z.net)} bold />
-            <Row label={t.tickets} value={z.tickets > 0 ? `${z.tickets} · ${t.average} ${formatTHB(Math.round(z.net / z.tickets))}` : "0"} />
-            <Row label={t.voids} value={`${z.voids.count} · ${formatTHB(z.voids.value)}`} />
-            <Row label={t.refunded} value={`${z.refunds.count} · ${formatTHB(z.refunds.value)}`} />
+            <Row label={t.gross_sales} value={formatKip(z.gross)} />
+            {z.discounts > 0 && <Row label={t.apply_discount} value={`-${formatKip(z.discounts)}`} />}
+            <Row label={t.net_sales} value={formatKip(z.net)} bold />
+            <Row label={t.tickets} value={z.tickets > 0 ? `${z.tickets} · ${t.average} ${formatKip(Math.round(z.net / z.tickets))}` : "0"} />
+            <Row label={t.voids} value={`${z.voids.count} · ${formatKip(z.voids.value)}`} />
+            <Row label={t.refunded} value={`${z.refunds.count} · ${formatKip(z.refunds.value)}`} />
             <Rule />
             <p className="font-bold">{t.settled_by}</p>
             {methods.length === 0 && <p className="ps-3 text-xs">{t.no_orders_yet}</p>}
-            {methods.map(([m, r]) => <Row key={m} label={`${methodLabel(m)} ×${r.count}`} value={formatTHB(r.amount)} indent />)}
-            <Row label={t.received} value={formatTHB(z.received)} />
-            {z.comped > 0 && <Row label={t.comped} value={formatTHB(z.comped)} />}
-            {z.owed > 0 && <Row label={`${t.tabs} · ${t.still_owed}`} value={formatTHB(z.owed)} />}
-            {z.tabs.map((tab, i) => <Row key={i} label={`${tab.table} · ${tab.customer}`} value={formatTHB(tab.amount)} indent />)}
-            {z.onOpenBills > 0 && <Row label={t.on_open_bills} value={formatTHB(z.onOpenBills)} />}
+            {methods.map(([m, r]) => <Row key={m} label={`${methodLabel(m)} ×${r.count}`} value={formatKip(r.amount)} indent />)}
+            <Row label={t.received} value={formatKip(z.received)} />
+            {z.comped > 0 && <Row label={t.comped} value={formatKip(z.comped)} />}
+            {z.owed > 0 && <Row label={`${t.tabs} · ${t.still_owed}`} value={formatKip(z.owed)} />}
+            {z.tabs.map((tab, i) => <Row key={i} label={`${tab.table} · ${tab.customer}`} value={formatKip(tab.amount)} indent />)}
+            {z.onOpenBills > 0 && <Row label={t.on_open_bills} value={formatKip(z.onOpenBills)} />}
             {z.unreconciled !== 0 && (
                 <div className="mt-1 border-2 border-slate-900 p-1.5 text-xs font-bold">
-                    {t.unreconciled}: {formatTHB(z.unreconciled)}
+                    {t.unreconciled}: {formatKip(z.unreconciled)}
                 </div>
             )}
             <Rule />
             <p className="font-bold">{t.expected_cash}</p>
-            <Row label={t.opening_float} value={formatTHB(z.shift.startCash)} indent />
-            <Row label={`+ ${t.pay_cash}`} value={formatTHB(z.expectedCash - z.shift.startCash)} indent />
-            <Row label={`= ${t.expected_cash}`} value={formatTHB(z.expectedCash)} indent />
+            <Row label={t.opening_float} value={formatKip(z.shift.startCash)} indent />
+            <Row label={`+ ${t.pay_cash}`} value={formatKip(z.expectedCash - z.shift.startCash)} indent />
+            <Row label={`= ${t.expected_cash}`} value={formatKip(z.expectedCash)} indent />
             {counted && (
                 <>
-                    <Row label={t.counted} value={formatTHB(z.shift.actualCash!)} indent />
-                    <Row label={t.difference_label} value={`${difference > 0 ? "+" : ""}${formatTHB(difference)}`} bold />
+                    <Row label={t.counted} value={formatKip(z.shift.actualCash!)} indent />
+                    <Row label={t.difference_label} value={`${difference > 0 ? "+" : ""}${formatKip(difference)}`} bold />
                 </>
             )}
             <Rule />

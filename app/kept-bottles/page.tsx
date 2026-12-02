@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useConfirm } from "@/components/confirm-provider"
 import { Search, Wine, CalendarPlus } from "lucide-react"
 import { toast } from "sonner"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
 import { BottleLevel, KEEP_LEVELS, levelWord } from "@/components/pos/bottle-level"
 
@@ -202,7 +202,7 @@ export default function KeptBottlesPage() {
                                 {bills.map((x) => (
                                     <button key={x.id} onClick={() => setBillId(x.id)} className="text-left rounded-xl border-2 border-slate-200 hover:border-amber-600 px-3 py-2.5 leading-[1.6]">
                                         <b className="block text-lg">{x.label}</b>
-                                        <small className="text-slate-500 tabular-nums">{t.kept_open_bill} · {formatTHB(x.total)}</small>
+                                        <small className="text-slate-500 tabular-nums">{t.kept_open_bill} · {formatKip(x.total)}</small>
                                     </button>
                                 ))}
                             </div>

@@ -8,7 +8,7 @@ import {
     Calendar as CalendarIcon, Clock, Package, History, ArrowRightLeft,
     Store, Wallet, ShoppingCart, AlertTriangle, Target, Users, CreditCard, ChevronDown
 } from "lucide-react"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { format, subDays, startOfDay, endOfDay, isSameDay } from "date-fns"
@@ -148,7 +148,7 @@ export default function MonitorPage() {
                             <CardHeader className="p-5 pb-0 flex flex-row items-center justify-between">
                                 <div>
                                     <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-400">{t.growth_trend}</CardTitle>
-                                    <CardDescription className="text-lg font-black text-slate-800 mt-1">{formatTHB(summary.totalRevenue || 0)}</CardDescription>
+                                    <CardDescription className="text-lg font-black text-slate-800 mt-1">{formatKip(summary.totalRevenue || 0)}</CardDescription>
                                 </div>
                                 <TrendingUp className="w-5 h-5 text-emerald-500" />
                             </CardHeader>
@@ -171,7 +171,7 @@ export default function MonitorPage() {
                                             tickFormatter={(val) => val > 0 ? `${(val / 1000).toFixed(0)}k` : ''}
                                         />
                                         <Tooltip
-                                            formatter={(value: number, name: string) => ['฿' + numFormat.format(value), name === 'revenue' ? 'Revenue' : 'Orders']}
+                                            formatter={(value: number, name: string) => [numFormat.format(value) + ' ₭', name === 'revenue' ? 'Revenue' : 'Orders']}
                                             contentStyle={{ backgroundColor: '#451a03', border: 'none', borderRadius: '12px' }}
                                             itemStyle={{ color: '#fbbf24', fontSize: '11px', fontWeight: 'black' }}
                                             labelStyle={{ color: '#fff', fontSize: '10px' }}
@@ -199,7 +199,7 @@ export default function MonitorPage() {
                                                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                                         ))}
                                                     </Pie>
-                                                    <Tooltip formatter={(value: number) => '฿' + numFormat.format(value)} />
+                                                    <Tooltip formatter={(value: number) => numFormat.format(value) + ' ₭'} />
                                                 </PieChart>
                                             </ResponsiveContainer>
                                         </div>
@@ -232,7 +232,7 @@ export default function MonitorPage() {
                                                             <Cell key={`cell-pm-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                                                         ))}
                                                     </Pie>
-                                                    <Tooltip formatter={(value: number) => '฿' + numFormat.format(value)} />
+                                                    <Tooltip formatter={(value: number) => numFormat.format(value) + ' ₭'} />
                                                 </PieChart>
                                             </ResponsiveContainer>
                                         </div>
@@ -259,7 +259,7 @@ export default function MonitorPage() {
                                 <Badge className="bg-rose-500/10 text-rose-600 border border-rose-500/20 text-[10px] font-black">{summary.complimentaryOrders || 0} {t.orders_lower}</Badge>
                             </CardHeader>
                             <CardContent className="p-4 pt-2">
-                                <p className="text-lg font-black text-rose-950 mb-3">{formatTHB(summary.complimentaryValue || 0)} <span className="text-[10px] font-bold text-rose-400/80 uppercase ml-1 tracking-tighter">{t.market_value}</span></p>
+                                <p className="text-lg font-black text-rose-950 mb-3">{formatKip(summary.complimentaryValue || 0)} <span className="text-[10px] font-bold text-rose-400/80 uppercase ml-1 tracking-tighter">{t.market_value}</span></p>
                                 <div className="flex gap-2 overflow-x-auto no-scrollbar">
                                     {data?.complimentaryDetails?.map((c: any, i: number) => (
                                         <Badge key={i} variant="outline" className="bg-white/50 border-rose-200 text-rose-700 text-[10px] whitespace-nowrap px-3 py-1 font-bold">
@@ -282,7 +282,7 @@ export default function MonitorPage() {
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                                         <XAxis dataKey="hour" tick={{ fontSize: 9 }} tickFormatter={(h) => `${h}h`} />
                                         <YAxis tick={{ fontSize: 8 }} tickFormatter={(v) => v > 0 ? `${(v / 1000).toFixed(0)}k` : ''} />
-                                        <Tooltip formatter={(value: number) => '฿' + numFormat.format(value)} />
+                                        <Tooltip formatter={(value: number) => numFormat.format(value) + ' ₭'} />
                                         <Bar dataKey="revenue" radius={[2, 2, 0, 0]} fill="#fbbf24" barSize={8}>
                                             {data?.hourlySales?.map((entry: any, index: number) => (
                                                 <Cell key={`cell-${index}`} fill={entry.hour === peakHour?.hour ? '#92400e' : '#fbbf24'} />

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { Header } from "@/components/header"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -724,6 +724,8 @@ export default function MenuPage() {
               // own - edit and delete are their own buttons - so a long press
               // costs nothing and is the gesture people already try.
               {...longPress}
+              // Double-click a row to edit it, the same as its pencil button.
+              onDoubleClick={() => handleEdit(item)}
               className={item.isAvailable ? "" : "opacity-60"}
               trailing={
                 <>

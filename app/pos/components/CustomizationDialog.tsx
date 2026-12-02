@@ -6,7 +6,7 @@ import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import {
     Droplet,
     Droplets,
@@ -174,7 +174,7 @@ export function CustomizationDialog({
             )}
             <DialogContent className="sm:max-w-[500px]" onPointerDownOutside={(e) => e.preventDefault()}>
                 <DialogHeader>
-                    <DialogTitle className="text-xl">{menuName} - {formatTHB(finalPrice)}</DialogTitle>
+                    <DialogTitle className="text-xl">{menuName} - {formatKip(finalPrice)}</DialogTitle>
                     <DialogDescription className="text-md">
                         {t.customization}
                     </DialogDescription>
@@ -266,7 +266,7 @@ export function CustomizationDialog({
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>{t.cancel || "Cancel"}</Button>
                     <Button onClick={handleConfirm}>
-                        {editing ? t.save : `${t.add_to_cart || "Add to Cart"} - ${formatTHB(finalPrice)}`}
+                        {editing ? t.save : `${t.add_to_cart || "Add to Cart"} - ${formatKip(finalPrice)}`}
                     </Button>
                 </DialogFooter>
             </DialogContent>

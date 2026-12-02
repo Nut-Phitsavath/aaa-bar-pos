@@ -390,28 +390,6 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Exchange rates. Prices are held in baht; these only drive the
-              converted figures shown on a bill. Changing them never touches a
-              bill that has already been settled - each one stores the rate it
-              was closed at. */}
-          <div className="mt-6 pt-5 border-t">
-            <h3 className="font-semibold text-slate-900">{t.exchange_rates}</h3>
-            <p className="text-sm text-muted-foreground mt-0.5">{t.exchange_rates_desc}</p>
-
-            <div className="grid grid-cols-2 gap-4 mt-4">
-              <div className="space-y-2">
-                <Label>{t.rate_lak_label}</Label>
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  placeholder="680"
-                  value={settings.rate_lak || ""}
-                  onChange={(e) => setSettings({ ...settings, rate_lak: e.target.value })}
-                />
-              </div>
-            </div>
-          </div>
-
           <div className="mt-6 flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
             <div className="flex items-center gap-3 min-w-0">
               <div className="bg-slate-200 p-2 rounded-lg shrink-0">

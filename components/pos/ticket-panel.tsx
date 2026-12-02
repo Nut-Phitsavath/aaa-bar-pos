@@ -6,7 +6,7 @@ import { useTranslation } from "@/hooks/use-translation"
 import { Button } from "@/components/ui/button"
 import { Printer, Plus, Minus, Trash2, Ban, Repeat, ArrowRightLeft, StickyNote, ShoppingBag, Wine } from "lucide-react"
 import { KeepBottleDialog } from "@/components/pos/keep-bottle-dialog"
-import { formatTHB } from "@/lib/currency"
+import { formatKip } from "@/lib/currency"
 import { canPrintBill } from "@/lib/table-ops"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { ExchangeDialog } from "@/components/pos/exchange-dialog"
@@ -212,7 +212,7 @@ export function TicketPanel({
                                             )}
                                         </div>
                                         <span className={`text-base font-semibold tabular-nums shrink-0 ${struck ? "line-through text-slate-400" : "text-slate-800"}`}>
-                                            {formatTHB(item.total)}
+                                            {formatKip(item.total)}
                                         </span>
                                         {/* The customer wants different drinks in
                                             the set they already bought (req #8). */}
@@ -342,7 +342,7 @@ export function TicketPanel({
                                     </button>
                                 </div>
                                 <span className="w-20 text-right text-base font-semibold tabular-nums text-slate-800 shrink-0">
-                                    {formatTHB(line.price * line.quantity)}
+                                    {formatKip(line.price * line.quantity)}
                                 </span>
                             </div>
                         ))}
@@ -354,19 +354,19 @@ export function TicketPanel({
                 {bill.discount > 0 && (
                     <div className="flex justify-between text-xs text-rose-600">
                         <span>{t.apply_discount}</span>
-                        <span className="tabular-nums">− {formatTHB(bill.discount)}</span>
+                        <span className="tabular-nums">− {formatKip(bill.discount)}</span>
                     </div>
                 )}
                 {hasPending && (
                     <div className="flex justify-between text-sm text-amber-800">
                         <span>{t.state_new}</span>
-                        <span className="tabular-nums">+ {formatTHB(pendingTotal)}</span>
+                        <span className="tabular-nums">+ {formatKip(pendingTotal)}</span>
                     </div>
                 )}
                 <div className="flex items-baseline justify-between">
                     <span className="text-sm font-semibold text-slate-700">{t.balance_due}</span>
                     <span className="text-2xl font-bold text-slate-900 tabular-nums">
-                        {formatTHB(bill.balance + pendingTotal)}
+                        {formatKip(bill.balance + pendingTotal)}
                     </span>
                 </div>
                 {!printable.ok && (
