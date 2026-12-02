@@ -278,7 +278,10 @@ export default function ManageTablesPage() {
 
             {!loaded ? (
                 <div className="flex-1 grid place-items-center text-slate-400">{t.loading}</div>
-            ) : tables.length === 0 ? (
+            ) : tables.length === 0 && !isOpen ? (
+                // A new till has no tables. The edit panel lives in the layout
+                // below, so opening it must show that layout, or Add table
+                // does nothing on the very first table.
                 <div className="flex-1 grid place-items-center text-slate-500">{t.no_tables_yet}</div>
             ) : (
                 <div className="relative flex-1 min-h-0 flex flex-col md:flex-row">
