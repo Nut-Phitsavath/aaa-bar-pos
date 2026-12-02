@@ -20,9 +20,15 @@ Production mode - `npm run build`, then `npm run start` - never `npm run dev` on
   npm run start
   ```
   `npm run setup` refuses on a till that already has sales. It also writes `POS_TILL=1` into `.env`, which stops the test-data scripts (`db:seed` deletes every order, `db:demo` invents ~600) from running on the till.
-- **Daily:** `npm run start`, or the `run-pos.bat` shortcut below. Both back up the database and apply any new migrations (`prisma migrate deploy`) before the server starts.
-- **Update:** stop the POS (close the POS Server window), then `git pull`, double-click `scriptsuild.bat` (`npm ci` + `npm run build`), and start it again.
-- **The till's data is not in git:** `prisma/dev.db`, `.env`, `backups/` and the photos uploaded on the till are all gitignored, so `git pull` never touches them. Never run `git clean -x` on the till - it deletes ignored files, the database included.
+- **Daily:** use `run-pos.bat` (or its shortcut below). It backs up the database and applies any new migrations before the server starts. After a power cut during an update, it also repairs the update first. `npm run start` skips that repair.
+- **Update:** double-click `UPDATE-SHOP.bat` and answer its questions. Do not run `git pull` or `scripts/build.bat` yourself. Allow 15 minutes when nobody is being served.
+  - It downloads, backs up, installs, builds, migrates **a copy** of the database, tests the new version on it, and only then switches over. If a step fails before the new version opens, the previous one comes back by itself.
+  - If it says **STOPPED**, read the reason. If it is about the code or a migration, fix that and push it to `main`. Otherwise do what it says. Then run `UPDATE-SHOP.bat` again. It fetches its own fixes too.
+  - If it lists data that will change and you did not expect that, press Enter to cancel. Only type `YES` if the change is intended.
+  - If the power cuts out, start `run-pos.bat` or `UPDATE-SHOP.bat`. Never delete the `<POS folder>-update` folder next to the POS folder while an update is unfinished: the old version is in it. Logs are in its `logs` folder.
+  - Backups from before each update are in `backups/<date>_pre-update` (the database, photos, `.env` and any files changed on the till). They are deleted after 14 days.
+- **The first time, on a till without `UPDATE-SHOP.bat`**, get only the updater, not the rest of the new version. In the POS folder run `git fetch origin main`, then `git checkout origin/main -- UPDATE-SHOP.bat scripts/update-shop.ps1 scripts/update-db.js`, then double-click `UPDATE-SHOP.bat`.
+- **The till's data:** `prisma/dev.db`, `.env` and `backups/` are gitignored. New photos are too, but the original menu photos in `public/uploads` **are** in git, so `git pull` or `git reset` can replace them. `UPDATE-SHOP.bat` always keeps the till's photos. Never run `git clean -x` on the till: it deletes ignored files, including the database.
 
 ## 1b. Installing from the package (the alternative, without git on the till)
 `build-deploy.ps1` on the developer's machine makes `..\deploy-bar-pos`, which holds the app and none of the till's data (no database, no photos, no `.env`).
