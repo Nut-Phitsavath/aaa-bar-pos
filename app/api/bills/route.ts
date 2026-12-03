@@ -5,6 +5,7 @@ import { sessionTotal, BILLABLE_ORDER_STATUSES, sessionBillTotal } from '@/lib/s
 import { discountAmount, paidTotal } from '@/lib/payments'
 import { tendersOf, billStatus } from '@/lib/bills'
 import { exceptionsOf } from '@/lib/bill-operations'
+import { splitSuffix } from '@/lib/table-ops'
 
 export const dynamic = 'force-dynamic'
 
@@ -111,7 +112,8 @@ export async function GET(request: Request) {
             return {
                 id: s.id,
                 kind: 'TABLE' as const,
-                reference: s.table.name,
+                // T2-a / T2-b, as the floor plan and receipt name a split bill.
+                reference: s.splitIndex != null ? `${s.table.name}-${splitSuffix(s.splitIndex)}` : s.table.name,
                 area: s.table.area,
                 openedAt: s.openedAt,
                 closedAt: s.closedAt,
