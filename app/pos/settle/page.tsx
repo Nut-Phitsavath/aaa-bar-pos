@@ -615,7 +615,7 @@ function SettleScreen() {
                 {choosingSplit && (
                     <div className="absolute inset-0 z-10 bg-white flex flex-col px-7 py-5 gap-4">
                         <h3 className="text-2xl font-bold leading-[1.5]">{t.split_how_many}</h3>
-                        <p className="-mt-3 text-sm text-slate-500 leading-[1.7]">{t.split_how_many_sub}</p>
+                        <p className="-mt-3 text-sm text-slate-500 leading-[1.7]">{t.split_how_many_sub.replace("{one}", formatMoney(1))}</p>
                         <div className="flex-1 grid grid-cols-3 gap-3 min-h-0">
                             {/* 2 to 10: a bigger party than that is two bills. */}
                             {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {

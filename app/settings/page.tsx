@@ -389,6 +389,14 @@ export default function SettingsPage() {
                 onChange={(e) => setSettings({ ...settings, loyaltyRate: e.target.value })}
               />
             </div>
+            {/* Read-only: chosen once by npm run setup (lib/currency.ts). */}
+            <div className="space-y-2 min-w-0">
+              <Label>{t.shop_currency}</Label>
+              <p className="h-10 flex items-center font-semibold text-slate-900">
+                {shopCurrency() === "THB" ? t.currency_thb : t.currency_lak}
+              </p>
+              <p className="text-xs text-muted-foreground leading-[1.7]">{t.shop_currency_desc}</p>
+            </div>
           </div>
 
           {/* A baht till still charges OnePay in kip, so it needs the rate.
