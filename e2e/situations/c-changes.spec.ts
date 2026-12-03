@@ -241,3 +241,27 @@ test('C11 part of a bill is sent over to another table\'s bill', async ({ api, t
         await expect(till.getByText(/S-C11a/).first()).toBeVisible({ timeout: 5000 })
     })
 })
+
+test('C12 on the till, the only round on a table is voided: the till goes back to Tables and the table is free', async ({ api, till }) => {
+    // Owner's call (2 Dec 2026): an emptied bill closes itself. C1 checks the
+    // server; this is the tap a bartender actually makes. 1 Tiger = 55.
+    await newNight(api, till, '2027-01-17')
+    const { tableId } = await makeTable(api, 'C12')
+    const { sessionId } = await openTab(api, tableId)
+    await sendRound(api, sessionId, 'Ting', [{ item: 'Tiger', qty: 1 }])
+
+    await till.goto(`/pos?session=${sessionId}`)
+    await till.getByRole('button', { name: /void item/i }).first().tap()
+    await till.getByRole('button', { name: /changed/i }).first().tap()
+    await till.getByRole('button', { name: /^void$/i }).last().tap()
+
+    await soft(till, 'C12 the till says the table was closed and goes back to Tables', async () => {
+        await expect(till.getByText(/table closed|ປິດໂຕະແລ້ວ/i).first()).toBeVisible()
+        await expect(till).toHaveURL(/\/tables/)
+    })
+    await soft(till, 'C12 the bill is closed', async () => { expect((await bill(api, sessionId)).status).toBe('CLOSED') })
+    const t = ((await expectStatus(await api.get('/api/tables'), 200)) as any[]).find(x => x.id === tableId)
+    await soft(till, 'C12 the table has no open bill, so the floor plan shows it free', async () => { expect(t.sessions).toHaveLength(0) })
+    // A round was served, so its glass is still on the table.
+    await soft(till, 'C12 the table is marked for clearing (a drink was served)', async () => { expect(t.needsClearing).toBe(true) })
+})
