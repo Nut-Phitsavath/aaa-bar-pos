@@ -1102,6 +1102,7 @@ export const translations = {
         no_servers_yet: "No servers yet. Add one and they appear on the table screen.",
         add_person: "Add person",
         only_admin_edits: "Only the owner can edit this account",
+        last_owner: "The till needs at least one active Owner. Add another Owner first.",
         // Floor plan editor
         manage_floor: "Manage floor",
         floor_plan: "Floor plan",
@@ -2341,6 +2342,7 @@ export const translations = {
         no_servers_yet: "ຍັງບໍ່ມີພະນັກງານເສີບ. ເພີ່ມແລ້ວຈະປາກົດຢູ່ໜ້າໂຕະ.",
         add_person: "ເພີ່ມພະນັກງານ",
         only_admin_edits: "ມີແຕ່ເຈົ້າຂອງຮ້ານທີ່ແກ້ໄຂບັນຊີນີ້ໄດ້",
+        last_owner: "ຮ້ານຕ້ອງມີເຈົ້າຂອງທີ່ໃຊ້ງານຢູ່ຢ່າງໜ້ອຍໜຶ່ງຄົນ. ໃຫ້ເພີ່ມເຈົ້າຂອງອີກຄົນກ່ອນ.",
         manage_floor: "ຈັດການໂຕະ",
         floor_plan: "ຜັງໂຕະ",
         floor_plan_desc: "ເພີ່ມ, ປ່ຽນຊື່ ແລະ ລຶບໂຕະ. ເຄື່ອງ POS ອ່ານລາຍການນີ້ຕະຫຼອດຄືນ.",

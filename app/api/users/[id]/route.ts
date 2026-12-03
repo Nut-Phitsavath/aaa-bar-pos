@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import { requireManager } from '@/lib/auth'
-import { canManageUser, isRole, isTillRole } from '@/lib/roles'
+import { canManageUser, isRole, isTillRole, removesLastOwner } from '@/lib/roles'
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
     // Same hole as POST /api/users: role and pin came from the body, so this
@@ -20,13 +20,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
         }
 
-        const target = await prisma.user.findUnique({ where: { id }, select: { role: true, username: true } })
+        const target = await prisma.user.findUnique({ where: { id }, select: { role: true, username: true, isActive: true } })
         if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
         // Both ends are checked: a manager may not edit an admin, and may not
         // turn someone they CAN edit into someone they could not.
         if (!canManageUser(gate.role, target.role) || !canManageUser(gate.role, role)) {
             return NextResponse.json({ error: 'ROLE_NOT_ALLOWED' }, { status: 403 })
+        }
+
+        const otherOwners = await prisma.user.count({ where: { role: 'ADMIN', isActive: true, id: { not: id } } })
+        if (removesLastOwner(target, { role, isActive }, otherOwners)) {
+            return NextResponse.json({ error: 'LAST_OWNER' }, { status: 400 })
         }
 
         const isTill = isTillRole(role)

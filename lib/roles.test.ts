@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canManageUser, canManageStaff, isTillRole, isRole, usernameFrom, canOpen } from './roles.ts'
+import { canManageUser, canManageStaff, isTillRole, isRole, usernameFrom, canOpen, removesLastOwner } from './roles.ts'
 
 test('an admin may manage every role', () => {
     for (const role of ['ADMIN', 'MANAGER', 'STAFF', 'WAITER']) {
@@ -110,4 +110,18 @@ test('Accounting reads menu, settings and promotions but cannot change them', ()
     assert.equal(canOpen('STAFF', '/api/menu/abc', 'PUT'), false)
     assert.equal(canOpen('STAFF', '/api/promotions', 'DELETE'), false)
     assert.equal(canOpen('MANAGER', '/api/settings', 'POST'), true)
+})
+
+// A till with no active Owner cannot be fixed from the screen: a manager may
+// not edit or create an admin. It happened on the test till (3 Dec 2026).
+test('the last active owner cannot be deactivated or demoted', () => {
+    const owner = { role: 'ADMIN', isActive: true }
+    assert.equal(removesLastOwner(owner, { role: 'ADMIN', isActive: false }, 0), true)
+    assert.equal(removesLastOwner(owner, { role: 'MANAGER', isActive: true }, 0), true)
+    assert.equal(removesLastOwner(owner, { role: 'ADMIN', isActive: true }, 0), false)
+    // isActive left out of the body leaves it as it was
+    assert.equal(removesLastOwner(owner, { role: 'ADMIN' }, 0), false)
+    assert.equal(removesLastOwner(owner, { role: 'ADMIN', isActive: false }, 1), false)
+    assert.equal(removesLastOwner({ role: 'ADMIN', isActive: false }, { role: 'STAFF', isActive: false }, 0), false)
+    assert.equal(removesLastOwner({ role: 'MANAGER', isActive: true }, { role: 'STAFF', isActive: false }, 0), false)
 })

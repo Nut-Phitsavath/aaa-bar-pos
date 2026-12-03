@@ -17,10 +17,11 @@
  *   3. the shop's currency: Lao kip or Thai baht (Settings key `currency`)
  *   4. the Owner and their PIN
  *
- * It refuses to touch a database that already has sales: before this,
- * first-time setup wiped and re-seeded on "type YES", which on a live till is
- * the whole night's takings gone. Run again on a till with no sales yet and it
- * just resets the Owner's PIN.
+ * It never deletes anything: before this, first-time setup wiped and
+ * re-seeded on "type YES", which on a live till is the whole night's takings
+ * gone. Run again later and it just brings the Owner back - resets the PIN and
+ * makes "admin" an active Owner again - and on a till with sales it skips the
+ * currency question.
  *
  *   npm run setup                                  asks for the PIN (twice, hidden)
  *   OWNER_PIN=4821 node prisma/setupFirstInstall.js   (for scripted installs/tests)
@@ -160,15 +161,14 @@ async function main() {
     const { PrismaClient } = require('@prisma/client')
     prisma = new PrismaClient()
 
+    // On a till with sales this only brings the Owner back (lost PIN, or the
+    // Owner was deactivated or demoted); it touches no sale and no setting.
     const sales = await prisma.order.count()
     if (sales > 0) {
-        console.log(`This till already has ${sales} order(s). Setup only runs on a till with no sales,`)
-        console.log('so nothing was changed. To change the Owner PIN, sign in and use User Management.')
-        process.exitCode = 1
-        return
+        console.log(`This till already has ${sales} order(s): only the Owner sign-in will be reset.`)
+    } else {
+        await chooseCurrency()
     }
-
-    await chooseCurrency()
     const pin = await choosePin()
     const hash = await bcrypt.hash(pin, 10)
     const existing = await prisma.user.findUnique({ where: { username: 'admin' } })

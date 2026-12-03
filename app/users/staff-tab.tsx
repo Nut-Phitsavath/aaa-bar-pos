@@ -111,7 +111,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                 fetchStaff()
             } else {
                 const err = await res.json().catch(() => ({}))
-                notify.error(err.error === 'ROLE_NOT_ALLOWED' ? t.only_admin_edits : (err.error || t.save_staff_failed))
+                notify.error(err.error === 'ROLE_NOT_ALLOWED' ? t.only_admin_edits : err.error === 'LAST_OWNER' ? t.last_owner : (err.error || t.save_staff_failed))
             }
         } catch (e) { console.error(e) }
         finally { setIsLoading(false) }

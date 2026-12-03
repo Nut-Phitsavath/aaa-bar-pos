@@ -95,3 +95,17 @@ export function usernameFrom(name: string): string {
         .slice(0, 20)
     return base || 'server'
 }
+
+/**
+ * Would this edit leave the till with no active Owner? Nobody could then
+ * bring one back from the screen, since a manager may not edit or create an
+ * admin. `otherActiveOwners` counts active admins besides this one.
+ */
+export function removesLastOwner(
+    target: { role: string; isActive: boolean },
+    next: { role: string; isActive?: boolean },
+    otherActiveOwners: number,
+): boolean {
+    if (target.role !== 'ADMIN' || !target.isActive || otherActiveOwners > 0) return false
+    return next.role !== 'ADMIN' || next.isActive === false
+}
