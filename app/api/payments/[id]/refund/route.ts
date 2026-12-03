@@ -78,6 +78,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     where: { id: payment.sessionId },
                     data: { status: 'OPEN', closedAt: null },
                 })
+                // Its rounds are not takings any more: back to served, so the
+                // reports stop counting them and staff can void a cancelled
+                // drink. Settling again books them as before.
+                await tx.order.updateMany({
+                    where: { sessionId: payment.sessionId, status: 'COMPLETED' },
+                    data: { status: 'SENT' },
+                })
             }
 
             return updated

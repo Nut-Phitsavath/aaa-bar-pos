@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { Header } from "@/components/header"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -171,7 +171,7 @@ export default function MenuPage() {
         fetchCategories()
       } else {
         const data = await res.json()
-        notify.error(data.error || t.delete_category_failed)
+        notify.refused(data.error || t.delete_category_failed)
       }
     } catch (e) {
       console.error("Failed to delete category", e)
@@ -243,11 +243,11 @@ export default function MenuPage() {
       } else {
         // Was completely silent: a refused delete looked exactly like a successful
         // one, so the item simply stayed on screen with no explanation.
-        notify.error((await res.json()).error || t.delete_failed)
+        notify.refused((await res.json()).error || t.delete_failed)
       }
     } catch (error) {
       console.error("Failed to delete", error)
-      notify.error(t.delete_failed)
+      notify.refused(t.delete_failed)
     }
   }
 

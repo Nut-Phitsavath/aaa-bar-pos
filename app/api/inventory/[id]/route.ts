@@ -83,6 +83,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         })
         return NextResponse.json({ success: true })
     } catch (error) {
+        // Stock history and recipes point at the item, so the database
+        // refuses: say why, so the screen can tell the owner in their language.
+        if ((error as { code?: string })?.code === 'P2003') {
+            return NextResponse.json({ error: 'INGREDIENT_IN_USE' }, { status: 409 })
+        }
         console.error(error)
         return NextResponse.json({ error: 'Failed to delete ingredient' }, { status: 500 })
     }

@@ -219,3 +219,37 @@ test('openedClock takes the ISO string the API actually sends', () => {
 test('openedClock prints nothing rather than "NaN:NaN" on a bad date', () => {
     assert.equal(openedClock('not a date'), '')
 })
+
+
+// --- isEmptyBill: nothing left to charge, nothing taken ----------------------
+
+import { isEmptyBill } from './sessions.ts'
+
+test('a bill whose every round was voided is empty', () => {
+    assert.equal(isEmptyBill([{ status: 'CANCELLED', total: 0 }], []), true)
+})
+
+test('a bill opened by mistake with no rounds is empty', () => {
+    assert.equal(isEmptyBill([], []), true)
+})
+
+test('a bill with one live round is not empty', () => {
+    assert.equal(isEmptyBill([{ status: 'CANCELLED', total: 0 }, { status: 'SENT', total: 50 }], []), false)
+})
+
+test('a held or unsent round keeps the bill open', () => {
+    assert.equal(isEmptyBill([{ status: 'HOLD', total: 50 }], []), false)
+    assert.equal(isEmptyBill([{ status: 'PENDING', total: 50 }], []), false)
+})
+
+test('money taken keeps the bill open even with every round voided', () => {
+    // Somebody has to hand it back; closing would hide it.
+    assert.equal(isEmptyBill([{ status: 'CANCELLED', total: 0 }], [{ method: 'CASH', amount: 100 }]), false)
+})
+
+test('a refunded payment or an unpaid QR does not keep the bill open', () => {
+    assert.equal(isEmptyBill([{ status: 'CANCELLED', total: 0 }], [
+        { method: 'CASH', amount: 100, voidedAt: new Date() },
+        { method: 'ONEPAY', amount: 100, paymentStatus: 'PENDING' },
+    ]), true)
+})

@@ -23,34 +23,37 @@ test('B1 a staff member tries to void, comp and refund without a manager, then w
         expect((await bill(api, sessionId)).balance).toBe(120)
     })
 
-    // Owner's call (23 Nov): voids need a manager PIN too, unless Settings switches it off.
+    // Owner's call (2 Dec 2026): staff void at the table with a reason only;
+    // refunds still need a manager. Settings can switch the PIN back on.
+    // A second round first: voiding a table's only round closes the bill.
+    const r2 = await sendRound(api, sessionId, 'Nok', [{ item: 'Coke', qty: 1 }])
+    const coke = (await bill(api, sessionId)).orders.find((o: any) => o.id === r2.orderId).items[0]
     const voidNoMgr = await staff.post(`/api/orders/${round.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'B1' } })
-    await soft(till, 'B1 void without a manager PIN is refused (403)', async () => { expect(voidNoMgr.status()).toBe(403) })
-    await soft(till, 'B1 the refused void struck nothing', async () => { expect((await bill(api, sessionId)).balance).toBe(120) })
-
-    await till.goto(`/pos?session=${sessionId}`)
-    await till.getByRole('button', { name: /void item/i }).first().tap()
-    await till.getByRole('button', { name: /changed/i }).first().tap()
-    await till.getByRole('button', { name: /^void$/i }).last().tap()
-    await soft(till, 'B1 on the till, Void asks for a manager first', async () => {
-        await expect(till.getByText(/manager approval required/i).first()).toBeVisible()
-    })
-    await till.keyboard.press('Escape')
-
-    const voided = await staff.post(`/api/orders/${round.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'B1', ...MGR } })
-    await soft(till, 'B1 with the manager\'s PIN the void goes through', async () => { expect(voided.status()).toBe(200) })
+    await soft(till, 'B1 staff void a line with a reason only, no manager PIN', async () => { expect(voidNoMgr.status()).toBe(200) })
     const voids = await expectStatus(await api.get('/api/reports/voids?startDate=2026-12-20T00:00:00%2B07:00&endDate=2026-12-21T06:00:00%2B07:00'), 200)
     await soft(till, 'B1 the void report still names who struck it (Kee)', async () => { expect(JSON.stringify(voids)).toMatch(/Kee/) })
 
-    // The Settings switch turns the PIN off for a shop that wants one-tap voids.
-    const r2 = await sendRound(api, sessionId, 'Nok', [{ item: 'Coke', qty: 1 }])
-    const coke = (await bill(api, sessionId)).orders.find((o: any) => o.id === r2.orderId).items[0]
-    await expectStatus(await api.post('/api/settings', { data: { void_needs_manager: 'false' } }), 200)
+    // The Settings switch puts the PIN back for a shop that wants it.
+    await expectStatus(await api.post('/api/settings', { data: { void_needs_manager: 'true' } }), 200)
     try {
-        const off = await staff.post(`/api/orders/${r2.orderId}/void`, { data: { itemIds: [coke.id], reason: 'CUSTOMER_CHANGED', note: 'B1 off' } })
-        await soft(till, 'B1 with the switch off, staff void with a reason only', async () => { expect(off.status()).toBe(200) })
+        const before = (await bill(api, sessionId)).balance
+        const on = await staff.post(`/api/orders/${r2.orderId}/void`, { data: { itemIds: [coke.id], reason: 'CUSTOMER_CHANGED', note: 'B1 on' } })
+        await soft(till, 'B1 with the switch on, void without a manager PIN is refused (403)', async () => { expect(on.status()).toBe(403) })
+        await soft(till, 'B1 the refused void struck nothing', async () => { expect((await bill(api, sessionId)).balance).toBe(before) })
+
+        await till.goto(`/pos?session=${sessionId}`)
+        await till.getByRole('button', { name: /void item/i }).first().tap()
+        await till.getByRole('button', { name: /changed/i }).first().tap()
+        await till.getByRole('button', { name: /^void$/i }).last().tap()
+        await soft(till, 'B1 with the switch on, Void on the till asks for a manager first', async () => {
+            await expect(till.getByText(/manager approval required/i).first()).toBeVisible()
+        })
+        await till.keyboard.press('Escape')
+
+        const voided = await staff.post(`/api/orders/${r2.orderId}/void`, { data: { itemIds: [coke.id], reason: 'CUSTOMER_CHANGED', note: 'B1 on', ...MGR } })
+        await soft(till, 'B1 with the manager\'s PIN the void goes through', async () => { expect(voided.status()).toBe(200) })
     } finally {
-        await api.post('/api/settings', { data: { void_needs_manager: 'true' } })
+        await api.post('/api/settings', { data: { void_needs_manager: 'false' } })
     }
 
     // Refund: pay the (now zero or remaining) bill, then try to refund as staff.

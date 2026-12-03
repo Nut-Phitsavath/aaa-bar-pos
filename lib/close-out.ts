@@ -7,7 +7,14 @@ import type { Prisma } from '@prisma/client'
  * table for clearing - a tab sent to a customer left its glasses on a table
  * the floor plan called free. Both now come through here.
  */
-export async function closeOutTable(tx: Prisma.TransactionClient, sessionId: string, tableId: string) {
+export async function closeOutTable(
+    tx: Prisma.TransactionClient,
+    sessionId: string,
+    tableId: string,
+    // False for a bill that never had a round (opened by mistake): nothing
+    // was served, so there is nothing to clear.
+    markDirty = true,
+) {
     // A QR printed on the bill that nobody used would sit on a closed bill
     // looking unresolved. It never counted towards the balance, so retiring it
     // changes no money - only the reading.
@@ -21,7 +28,7 @@ export async function closeOutTable(tx: Prisma.TransactionClient, sessionId: str
     const stillOpen = await tx.tableSession.count({
         where: { tableId, status: { not: 'CLOSED' } },
     })
-    if (stillOpen === 0) {
+    if (stillOpen === 0 && markDirty) {
         await tx.table.update({ where: { id: tableId }, data: { needsClearing: true } })
     }
 }

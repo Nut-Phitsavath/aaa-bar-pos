@@ -13,7 +13,7 @@ import { CloseShiftDialog } from "@/components/close-shift-dialog"
 import { shiftIsStale } from "@/lib/shift-guard"
 import { format } from "date-fns"
 import { Users, Clock, Receipt, AlertTriangle, LayoutGrid, Sparkles, CalendarClock, X, Beer, Plus } from "lucide-react"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { BillPickerDialog } from "@/components/pos/bill-picker-dialog"
 // One place decides what a table is doing; the card, the counts and the legend
 // all read it. See lib/table-state.
@@ -86,6 +86,7 @@ export default function TablesPage() {
   const [canManage, setCanManage] = useState(false)
   // Which table is being cleared, so its button can say so.
   const [clearing, setClearing] = useState<string | null>(null)
+  const [closingEmpty, setClosingEmpty] = useState<string | null>(null)
   // The bookings dialog: which table, for whom, at what time.
   const [reserving, setReserving] = useState(false)
   const [reserveTable, setReserveTable] = useState("")
@@ -203,6 +204,20 @@ export default function TablesPage() {
     if (isCounter(value)) return t.area_counter
     return value
   }, [t])
+
+  /** A bill with nothing on it and nothing paid: opened by mistake, or every
+   *  round voided. Settling it is meaningless, so it gets closed instead. */
+  const closeEmptyBill = async (sessionId: string) => {
+    setClosingEmpty(sessionId)
+    try {
+      const res = await fetch(`/api/table-sessions/${sessionId}/close`, { method: "POST" })
+      if (!res.ok) { notify.error(t.save_failed); return }
+      notify.success(t.table_freed)
+      await reload()
+    } catch {
+      notify.error(t.save_failed)
+    } finally { setClosingEmpty(null) }
+  }
 
   /** The glasses are gone; the table can take the next party. */
   const clearTable = async (table: TableWithSession) => {
@@ -535,7 +550,7 @@ export default function TablesPage() {
               </span>
               <span className="text-xs text-slate-300 tabular-nums">
                 {counterBills.length
-                  ? `${counterBills.length} ${t.open_bills} · ${formatKip(counterBills.reduce((sum, b) => sum + b.total, 0))}`
+                  ? `${counterBills.length} ${t.open_bills} · ${formatMoney(counterBills.reduce((sum, b) => sum + b.total, 0))}`
                   : t.counter_empty}
               </span>
             </div>
@@ -561,7 +576,7 @@ export default function TablesPage() {
                       {asked ? t.bill_requested : (b.customer?.name ?? t.occupied)}
                     </span>
                     <span className="block text-xl font-black text-slate-900 tabular-nums mt-1 leading-none">
-                      {formatKip(b.total)}
+                      {formatMoney(b.total)}
                     </span>
                   </button>
                 )
@@ -625,7 +640,7 @@ export default function TablesPage() {
                     table.name,
                     needsBill ? t.bill_requested : session ? t.occupied : t.free,
                     splitCount > 1 ? `${splitCount} ${t.bills_on_table}` : null,
-                    session ? formatKip(tableTotal) : null,
+                    session ? formatMoney(tableTotal) : null,
                   ].filter(Boolean).join(", ")}
                   aria-busy={isOpening}
                   onClick={() => !opening && openTable(table)}
@@ -748,7 +763,7 @@ export default function TablesPage() {
                             {session.customer.name}
                             {session.customer.owes > 0 && (
                               <span className="ms-1.5 tabular-nums">
-                                · {t.owes} {formatKip(session.customer.owes)}
+                                · {t.owes} {formatMoney(session.customer.owes)}
                               </span>
                             )}
                           </p>
@@ -757,7 +772,7 @@ export default function TablesPage() {
                             scan a floor for, so it is the largest thing on an
                             occupied card - larger than the table's own name. */}
                         <p className="text-2xl font-black text-slate-900 leading-none tabular-nums">
-                          {formatKip(tableTotal)}
+                          {formatMoney(tableTotal)}
                         </p>
                         <p className={`text-xs mt-1.5 flex items-center gap-1 tabular-nums ${needsBill ? "text-amber-800" : "text-slate-500"
                           }`}>
@@ -777,6 +792,16 @@ export default function TablesPage() {
                             ticket to order, this goes straight to taking money.
                             There is no third "view the bill" screen - the ticket
                             already shows every round. */}
+                        {session.orderCount === 0 && tableTotal === 0 && session.paid === 0 ? (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); closeEmptyBill(session.id) }}
+                          disabled={closingEmpty === session.id}
+                          className="mt-3 w-full h-11 rounded-md text-sm font-bold border-2 border-slate-300 text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 transition-colors duration-150 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden />
+                          {closingEmpty === session.id ? `${t.close_empty_table}…` : t.close_empty_table}
+                        </button>
+                        ) : (
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
@@ -794,6 +819,7 @@ export default function TablesPage() {
                           <Receipt className="w-3.5 h-3.5" aria-hidden />
                           {t.settle_bill}
                         </button>
+                        )}
                       </>
                     ) : (
                       // A dirty table gets the action that unblocks it, not an

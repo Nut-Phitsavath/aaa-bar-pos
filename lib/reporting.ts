@@ -13,7 +13,7 @@
  */
 
 import { sessionTotal, type SessionOrderLike, sessionBillTotal } from './sessions.ts'
-import { billTotalOf } from './payments.ts'
+import { billTotalOf, isConfirmed, type PaymentLike } from './payments.ts'
 
 /**
  * An order that counts towards revenue.
@@ -142,4 +142,54 @@ export function areaStats(sessions: AreaSession[]) {
             revenuePerSeatHour: t.minutes > 0 && t.seats > 0 ? Math.round(t.revenue / (t.minutes / 60) / t.seats) : 0,
         })).sort((x, y) => y.revenue - x.revenue),
     })).sort((x, y) => y.revenue - x.revenue)
+}
+
+
+/**
+ * What came in, by tender, over a period - the payment-type split.
+ *
+ * Same rules as the Z-report's drawer: a tender refunded inside the period
+ * never counted; one refunded after it was still taken in it; and cash handed
+ * back in the period for an earlier period's bill comes off this one. Before
+ * this the chart counted refunded tenders at full value, so cash never dropped
+ * after a refund (ຄືນເງິນ).
+ *
+ * Comps (OWNER_VIP) and tabs (PAY_LATER) are not takings and stay out.
+ * BANK_NOTE is cash.
+ */
+export function methodTakings(
+    payments: (PaymentLike & { createdAt: Date })[],
+    start: Date,
+    end: Date
+): { method: string; amount: number; count: number }[] {
+    const by = new Map<string, { method: string; amount: number; count: number }>()
+    const slot = (raw: string) => {
+        const method = raw === 'BANK_NOTE' ? 'CASH' : raw
+        if (method === 'OWNER_VIP' || method === 'PAY_LATER') return null
+        if (!by.has(method)) by.set(method, { method, amount: 0, count: 0 })
+        return by.get(method)!
+    }
+    const time = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : null)
+    const s = start.getTime()
+    const e = end.getTime()
+
+    for (const p of payments) {
+        const created = time(p.createdAt)!
+        const voided = time(p.voidedAt)
+        if (created >= s && created <= e) {
+            const asOfEnd = voided !== null && voided > e ? { ...p, voidedAt: null } : p
+            if (!isConfirmed(asOfEnd)) continue
+            const row = slot(p.method)
+            if (!row) continue
+            row.amount += p.amount
+            row.count += 1
+        } else if (created < s && voided !== null && voided >= s && voided <= e) {
+            // Refund of an earlier period's tender: money out today. A QR that
+            // never confirmed was never in, so it has nothing to hand back.
+            if (p.method === 'ONEPAY' && p.paymentStatus !== 'PAID') continue
+            const row = slot(p.method)
+            if (row) row.amount -= p.amount
+        }
+    }
+    return Array.from(by.values())
 }

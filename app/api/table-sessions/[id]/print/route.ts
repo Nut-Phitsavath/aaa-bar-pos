@@ -8,6 +8,8 @@ import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { canPrintBill } from '@/lib/table-ops'
 import { now as clockNow } from '@/lib/clock'
+import { loadShopCurrency } from '@/lib/shop-currency'
+import { onepayKip } from '@/lib/currency'
 
 export const dynamic = 'force-dynamic'
 
@@ -91,8 +93,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
             const bcelUuid = `${payment.id}-${Date.now()}`
             try {
+                // BCEL only takes kip: a baht till converts at its rate.
+                const { currency, rateLak } = await loadShopCurrency()
                 qrCode = await generateOnepayQR({
-                    amount: balance,
+                    amount: onepayKip(balance, currency, rateLak),
                     uuid: bcelUuid,
                     invoiceid: session.table.name,
                     description: `Table ${session.table.name}`

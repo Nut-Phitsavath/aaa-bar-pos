@@ -49,7 +49,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             )
         }
 
-        const settled = await closeSessionIfSettled(id)
+        // A bill that never had a round leaves no glasses behind.
+        const settled = await closeSessionIfSettled(id, { markDirty: session.orders.length > 0 })
         if (!settled.closed) {
             return NextResponse.json({ error: settled.reason || 'CLOSE_FAILED' }, { status: 409 })
         }

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Store, Receipt, DollarSign, Languages, AlertTriangle, Trash2, Bold, Banknote, QrCode, ShieldCheck } from "lucide-react"
 import { voidNeedsManager } from "@/lib/voids"
+import { shopCurrency, currencySymbol } from "@/lib/currency"
 import { BILL_QR_MODES, billQrMode } from "@/lib/bank-qr"
 import { Switch } from "@/components/ui/switch"
 import { useTranslation } from "@/hooks/use-translation"
@@ -381,7 +382,7 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>{t.loyalty_rate_label}</Label>
+              <Label>{t.loyalty_rate_label.replace("{cur}", currencySymbol())}</Label>
               <Input
                 type="number"
                 value={settings.loyaltyRate || ""}
@@ -389,6 +390,29 @@ export default function SettingsPage() {
               />
             </div>
           </div>
+
+          {/* A baht till still charges OnePay in kip, so it needs the rate.
+              A kip till has nothing to convert and does not show it. Changing
+              it never touches a settled bill - each stores the rate it closed at. */}
+          {shopCurrency() === "THB" && (
+            <div className="mt-6 pt-5 border-t">
+              <h3 className="font-semibold text-slate-900">{t.exchange_rates}</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">{t.exchange_rates_desc}</p>
+
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div className="space-y-2">
+                  <Label>{t.rate_lak_label}</Label>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    placeholder="680"
+                    value={settings.rate_lak || ""}
+                    onChange={(e) => setSettings({ ...settings, rate_lak: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
             <div className="flex items-center gap-3 min-w-0">

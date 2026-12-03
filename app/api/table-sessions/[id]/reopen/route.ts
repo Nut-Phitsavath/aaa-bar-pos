@@ -57,16 +57,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             )
         }
 
-        const reopened = await prisma.tableSession.update({
-            where: { id },
-            data: {
-                status: 'OPEN',
-                closedAt: null,
-                reopenedAt: clockNow(),
-                reopenedById: user.id,
-                reopenReason: typeof reason === 'string' && reason.trim() ? reason.trim() : null,
-            },
-        })
+        const [, reopened] = await prisma.$transaction([
+            // Same as a refund reopening the bill: its rounds go back to served,
+            // so a wrong line can be voided and settling again books them once.
+            prisma.order.updateMany({
+                where: { sessionId: id, status: 'COMPLETED' },
+                data: { status: 'SENT' },
+            }),
+            prisma.tableSession.update({
+                where: { id },
+                data: {
+                    status: 'OPEN',
+                    closedAt: null,
+                    reopenedAt: clockNow(),
+                    reopenedById: user.id,
+                    reopenReason: typeof reason === 'string' && reason.trim() ? reason.trim() : null,
+                },
+            }),
+        ])
 
         return NextResponse.json({ session: reopened })
     } catch (error) {

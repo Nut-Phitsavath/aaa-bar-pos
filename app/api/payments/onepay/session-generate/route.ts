@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { generateOnepayQR } from '@/lib/onepay'
 import { classifyPaymentFailure } from '@/lib/net-status'
+import { loadShopCurrency } from '@/lib/shop-currency'
+import { onepayKip } from '@/lib/currency'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,8 +39,10 @@ export async function POST(request: Request) {
         // sees a duplicate if a QR is regenerated.
         const bcelUuid = `${paymentId}-${Date.now()}`
 
+        // BCEL only takes kip: a baht till converts at its rate.
+        const { currency, rateLak } = await loadShopCurrency()
         const qrData = await generateOnepayQR({
-            amount: payment.amount,
+            amount: onepayKip(payment.amount, currency, rateLak),
             uuid: bcelUuid,
             invoiceid: payment.session.table.name,
             description: `Table ${payment.session.table.name}`

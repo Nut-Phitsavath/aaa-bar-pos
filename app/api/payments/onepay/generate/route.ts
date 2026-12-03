@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { generateOnepayQR } from '@/lib/onepay';
 import { classifyPaymentFailure } from '@/lib/net-status';
+import { loadShopCurrency } from '@/lib/shop-currency';
+import { onepayKip } from '@/lib/currency';
 
 export async function POST(request: Request) {
     try {
@@ -38,8 +40,10 @@ export async function POST(request: Request) {
         const bcelUuid = `${orderId}-${Date.now()}`;
 
         // Generate QR Data using real BCEL API
+        // BCEL only takes kip: a baht till converts at its rate.
+        const { currency, rateLak } = await loadShopCurrency();
         const qrData = await generateOnepayQR({
-            amount: order.total,
+            amount: onepayKip(order.total, currency, rateLak),
             uuid: bcelUuid,          // Unique ID for this specific payment attempt
             invoiceid: order.orderNumber, // Human readable
             description: `Order ${order.orderNumber}`

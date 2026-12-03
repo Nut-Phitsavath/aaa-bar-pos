@@ -29,9 +29,11 @@ export async function POST(request: Request) {
 
         const updates = await request.json()
 
-        // Use a transaction for multiple updates
+        // The currency is chosen once at install (prisma/setupFirstInstall.js):
+        // prices are plain numbers in it, so switching later would turn every
+        // stored kip price into baht or back. Never written from here.
         await prisma.$transaction(
-            Object.entries(updates).map(([key, value]) =>
+            Object.entries(updates).filter(([key]) => key !== 'currency').map(([key, value]) =>
                 prisma.setting.upsert({
                     where: { key },
                     update: { value: String(value) },

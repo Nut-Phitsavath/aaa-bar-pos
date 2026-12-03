@@ -23,7 +23,7 @@ import {
   Receipt
 } from "lucide-react"
 import Link from "next/link"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { formatStockOf } from "@/lib/units"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -305,7 +305,7 @@ export default function ReportsPage() {
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
                 <CardDescription>{t.revenue || "Revenue"}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatKip(data?.summary.totalRevenue || 0)}</CardTitle>
+                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.totalRevenue || 0)}</CardTitle>
                 {/* Net of the per-table discount, so this is the same figure
                     the Z-report calls `net`. It used to be the gross, which is
                     why the two documents disagreed on the same night. */}
@@ -315,7 +315,7 @@ export default function ReportsPage() {
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
                 <CardDescription>{t.net_sales}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatKip(data?.summary.netSales || 0)}</CardTitle>
+                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.netSales || 0)}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.revenue_before_tax}</p>
               </CardHeader>
             </Card>
@@ -329,14 +329,14 @@ export default function ReportsPage() {
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
                 <CardDescription>{t.aov}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatKip(data?.summary.aov || 0)}</CardTitle>
+                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.aov || 0)}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.average_order_value}</p>
               </CardHeader>
             </Card>
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
                 <CardDescription>{t.cogs}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatKip(data?.summary.totalCOGS || 0)}</CardTitle>
+                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.totalCOGS || 0)}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.cost_of_goods_sold}</p>
               </CardHeader>
             </Card>
@@ -345,7 +345,7 @@ export default function ReportsPage() {
                 <CardDescription>{t.gross_profit}</CardDescription>
                 {/* Colour that says something: green while the bar makes money on what it
                     sells, red if it does not. It was indigo either way. */}
-                <CardTitle className={`text-2xl font-bold ${(data?.summary.grossProfit || 0) < 0 ? "text-rose-600" : "text-emerald-700"}`}>{formatKip(data?.summary.grossProfit || 0)}</CardTitle>
+                <CardTitle className={`text-2xl font-bold ${(data?.summary.grossProfit || 0) < 0 ? "text-rose-600" : "text-emerald-700"}`}>{formatMoney(data?.summary.grossProfit || 0)}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.revenue_minus_cogs}</p>
               </CardHeader>
             </Card>
@@ -357,7 +357,7 @@ export default function ReportsPage() {
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
                 <CardDescription>{t.discounts_given}</CardDescription>
-                <CardTitle className="text-2xl font-bold text-orange-700">{formatKip(data?.summary.totalDiscounts || 0)}</CardTitle>
+                <CardTitle className="text-2xl font-bold text-orange-700">{formatMoney(data?.summary.totalDiscounts || 0)}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.table_discounts_desc}</p>
               </CardHeader>
             </Card>
@@ -365,7 +365,7 @@ export default function ReportsPage() {
             <Card className="shadow-none bg-slate-50/50">
               <CardHeader className="p-4">
                 <CardDescription>{t.debt_period}</CardDescription>
-                <CardTitle className="text-2xl font-bold text-rose-700">{formatKip(data?.owed?.total || 0)}</CardTitle>
+                <CardTitle className="text-2xl font-bold text-rose-700">{formatMoney(data?.owed?.total || 0)}</CardTitle>
                 <p className="text-[14px] text-muted-foreground mt-1 font-semibold">{data?.owed?.tabs?.length || 0} {t.tabs}</p>
               </CardHeader>
             </Card>
@@ -484,7 +484,7 @@ export default function ReportsPage() {
                       <XAxis dataKey="date" fontSize={11} tickFormatter={(val) => val.split('-').slice(1).join('/')} />
                       <YAxis yAxisId="left" orientation="left" stroke="#d39d40" fontSize={11} tickFormatter={(v) => `${(v / 1000)}k`} />
                       <YAxis yAxisId="right" orientation="right" stroke="#2563eb" fontSize={11} />
-                      <Tooltip formatter={(v, name) => [name === 'revenue' ? formatKip(v as number) : v, name]} />
+                      <Tooltip formatter={(v, name) => [name === 'revenue' ? formatMoney(v as number) : v, name]} />
                       <Legend />
                       <Line yAxisId="left" type="monotone" dataKey="revenue" stroke="#d39d40" strokeWidth={2} dot={false} />
                       <Line yAxisId="right" type="monotone" dataKey="orders" stroke="#2563eb" strokeWidth={2} dot={false} />
@@ -512,7 +512,7 @@ export default function ReportsPage() {
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(v) => formatKip(v as number)} />
+                      <Tooltip formatter={(v) => formatMoney(v as number)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </CardContent>
@@ -576,11 +576,11 @@ export default function ReportsPage() {
                                     {a.area}
                                   </button>
                                 </td>
-                                <td className="py-2 px-3 text-right tabular-nums font-semibold">{formatKip(a.revenue)}</td>
+                                <td className="py-2 px-3 text-right tabular-nums font-semibold">{formatMoney(a.revenue)}</td>
                                 <td className="py-2 px-3 text-right tabular-nums text-muted-foreground">{a.bills}</td>
-                                <td className="py-2 px-3 text-right tabular-nums">{formatKip(a.avgBill)}</td>
+                                <td className="py-2 px-3 text-right tabular-nums">{formatMoney(a.avgBill)}</td>
                                 <td className="py-2 px-3 text-right tabular-nums text-muted-foreground">{hm(a.avgMinutes)}</td>
-                                <td className="py-2 px-3 text-right tabular-nums font-black text-amber-800">{formatKip(a.revenuePerHour)}</td>
+                                <td className="py-2 px-3 text-right tabular-nums font-black text-amber-800">{formatMoney(a.revenuePerHour)}</td>
                               </tr>
                               {open && (
                                 <>
@@ -604,11 +604,11 @@ export default function ReportsPage() {
                                         <span className="font-semibold">{tb.name}</span>
                                         {tb.seats > 0 && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-600">{tb.seats} {t.seats}</span>}
                                       </td>
-                                      <td className="py-1.5 px-3 text-right tabular-nums">{formatKip(tb.revenue)}</td>
+                                      <td className="py-1.5 px-3 text-right tabular-nums">{formatMoney(tb.revenue)}</td>
                                       <td className="py-1.5 px-3 text-right tabular-nums text-slate-600">{tb.bills}</td>
-                                      <td className="py-1.5 px-3 text-right tabular-nums">{formatKip(tb.avgBill)}</td>
+                                      <td className="py-1.5 px-3 text-right tabular-nums">{formatMoney(tb.avgBill)}</td>
                                       <td className="py-1.5 px-3 text-right tabular-nums text-slate-600">{hm(tb.avgMinutes)}</td>
-                                      <td className="py-1.5 px-3 text-right tabular-nums font-bold text-amber-800">{formatKip(tb.revenuePerSeatHour)}</td>
+                                      <td className="py-1.5 px-3 text-right tabular-nums font-bold text-amber-800">{formatMoney(tb.revenuePerSeatHour)}</td>
                                     </motion.tr>
                                   ))}
                                 </>
@@ -642,7 +642,7 @@ export default function ReportsPage() {
                       <div key={c.category} className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0">
                         <div>
                           <p className="font-bold text-slate-800">{c.category}</p>
-                          <p className="text-xs text-muted-foreground">{formatKip(c.revenue)} · {formatKip(c.cost || 0)} {t.value_at_cost}</p>
+                          <p className="text-xs text-muted-foreground">{formatMoney(c.revenue)} · {formatMoney(c.cost || 0)} {t.value_at_cost}</p>
                         </div>
                         <div className="text-right">
                           <p className={`font-black tabular-nums ${c.verdict === "OK" ? "text-emerald-600"
@@ -681,7 +681,7 @@ export default function ReportsPage() {
                       <Pie
                         data={(data?.serviceStats || []).map((s: any) => ({
                           ...s,
-                          name: `${s.name === 'Tables' ? t.tables : t.walk_in} · ${formatKip(s.revenue)}`,
+                          name: `${s.name === 'Tables' ? t.tables : t.walk_in} · ${formatMoney(s.revenue)}`,
                         }))}
                         dataKey="revenue"
                         nameKey="name"
@@ -693,7 +693,7 @@ export default function ReportsPage() {
                           <Cell key={`cell-${index}`} fill={index === 0 ? '#d39d40' : '#2563eb'} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(v) => formatKip(v as number)} />
+                      <Tooltip formatter={(v) => formatMoney(v as number)} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>
@@ -714,7 +714,7 @@ export default function ReportsPage() {
                       </div>
                       <div className="text-right">
                         <p className="text-sm text-muted-foreground">{t.total_value}</p>
-                        <p className="text-2xl font-bold text-orange-600">{formatKip(data?.summary.complimentaryValue || 0)}</p>
+                        <p className="text-2xl font-bold text-orange-600">{formatMoney(data?.summary.complimentaryValue || 0)}</p>
                       </div>
                     </div>
                     {data?.complimentaryDetails?.length > 0 ? (
@@ -726,7 +726,7 @@ export default function ReportsPage() {
                               <p className="font-semibold text-slate-900">{c.customerName}</p>
                               <p className="text-xs text-muted-foreground">{c.orderCount} {t.orders_lower}</p>
                             </div>
-                            <p className="font-bold text-rose-600">{formatKip(c.totalValue)}</p>
+                            <p className="font-bold text-rose-600">{formatMoney(c.totalValue)}</p>
                           </div>
                         ))}
                       </div>
@@ -763,7 +763,7 @@ export default function ReportsPage() {
                         </div>
                         <div className="text-right">
                           <p className="font-bold text-lg text-emerald-600 leading-none">{p.sold} <span className="text-[10px] text-muted-foreground uppercase font-normal">{t.sold}</span></p>
-                          <p className="text-sm font-semibold text-slate-500 mt-1">{formatKip(p.revenue)}</p>
+                          <p className="text-sm font-semibold text-slate-500 mt-1">{formatMoney(p.revenue)}</p>
                         </div>
                       </div>
                     ))}
@@ -806,7 +806,7 @@ export default function ReportsPage() {
                         </div>
                         <div className="text-right">
                           <p className="font-black text-amber-800">{p.sold}</p>
-                          <p className="text-[10px] font-bold text-slate-400">{formatKip(p.revenue)}</p>
+                          <p className="text-[10px] font-bold text-slate-400">{formatMoney(p.revenue)}</p>
                         </div>
                       </div>
                     ))}
@@ -855,7 +855,7 @@ export default function ReportsPage() {
                       {data?.zeroSales.map((p: any, i: number) => (
                         <div key={i} className="p-2 text-xs bg-muted rounded flex justify-between">
                           <span className="truncate mr-2">{p.name}</span>
-                          <span className="text-muted-foreground">{formatKip(p.price)}</span>
+                          <span className="text-muted-foreground">{formatMoney(p.price)}</span>
                         </div>
                       ))}
                       {data?.zeroSales.length === 0 && <p className="text-sm text-green-600">{t.great_all_items_sold}</p>}
@@ -895,18 +895,18 @@ export default function ReportsPage() {
                         </div>
                         <div className="flex justify-between text-sm">
                           <span className="text-muted-foreground">{t.revenue_gained}</span>
-                          <span className="font-bold text-green-600 tabular-nums">{formatKip(p.totalRevenue)}</span>
+                          <span className="font-bold text-green-600 tabular-nums">{formatMoney(p.totalRevenue)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
                           <span className="text-muted-foreground">{t.total_discount_cost}</span>
-                          <span className="font-bold text-rose-600 tabular-nums">−{formatKip(p.totalDiscount)}</span>
+                          <span className="font-bold text-rose-600 tabular-nums">−{formatMoney(p.totalDiscount)}</span>
                         </div>
                         {/* What the deal actually left behind, which is the
                             question "ROI" is asking and the old card made you
                             work out in your head. */}
                         <div className="flex justify-between text-sm border-t pt-2">
                           <span className="font-semibold">{t.net_after_promo}</span>
-                          <span className="font-black tabular-nums">{formatKip(p.totalRevenue - p.totalDiscount)}</span>
+                          <span className="font-black tabular-nums">{formatMoney(p.totalRevenue - p.totalDiscount)}</span>
                         </div>
                       </div>
                     </Card>
@@ -931,7 +931,7 @@ export default function ReportsPage() {
                     <BarChart data={data?.hourlySales}>
                       <XAxis dataKey="hour" tickFormatter={(h) => `${h}:00`} />
                       <YAxis fontSize={11} tickFormatter={(v) => `${(v / 1000)}k`} />
-                      <Tooltip formatter={(v) => formatKip(v as number)} />
+                      <Tooltip formatter={(v) => formatMoney(v as number)} />
                       <Bar dataKey="revenue" fill="#d39d40" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -959,7 +959,7 @@ export default function ReportsPage() {
                           <Cell key={`cell-${index}`} fill={index === 0 ? '#16a34a' : '#2563eb'} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(v) => formatKip(v as number)} />
+                      <Tooltip formatter={(v) => formatMoney(v as number)} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>
@@ -1013,21 +1013,21 @@ export default function ReportsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                       <p className="text-[11px] font-black uppercase tracking-widest text-amber-800">{t.in_window}</p>
-                      <p className="mt-1 text-2xl font-black tabular-nums text-amber-900">{formatKip(inside.perHour)}</p>
+                      <p className="mt-1 text-2xl font-black tabular-nums text-amber-900">{formatMoney(inside.perHour)}</p>
                       <p className="text-[11px] uppercase text-amber-800/70">{t.per_hour}</p>
                       <div className="mt-3 space-y-0.5 text-xs text-slate-600 tabular-nums">
-                        <p>{formatKip(inside.revenue)} · {inside.rounds} {t.rounds_label}</p>
-                        <p>{t.avg_round} {formatKip(inside.avgRound)}</p>
+                        <p>{formatMoney(inside.revenue)} · {inside.rounds} {t.rounds_label}</p>
+                        <p>{t.avg_round} {formatMoney(inside.avgRound)}</p>
                       </div>
                     </div>
 
                     <div className="rounded-xl border border-slate-200 bg-white p-4">
                       <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">{t.outside_window}</p>
-                      <p className="mt-1 text-2xl font-black tabular-nums text-slate-800">{formatKip(outside.perHour)}</p>
+                      <p className="mt-1 text-2xl font-black tabular-nums text-slate-800">{formatMoney(outside.perHour)}</p>
                       <p className="text-[11px] uppercase text-slate-400">{t.per_hour}</p>
                       <div className="mt-3 space-y-0.5 text-xs text-slate-600 tabular-nums">
-                        <p>{formatKip(outside.revenue)} · {outside.rounds} {t.rounds_label}</p>
-                        <p>{t.avg_round} {formatKip(outside.avgRound)}</p>
+                        <p>{formatMoney(outside.revenue)} · {outside.rounds} {t.rounds_label}</p>
+                        <p>{t.avg_round} {formatMoney(outside.avgRound)}</p>
                       </div>
                     </div>
 
@@ -1068,7 +1068,7 @@ export default function ReportsPage() {
                     <BarChart data={data?.serverSales || []}>
                       <XAxis dataKey="name" />
                       <YAxis fontSize={11} tickFormatter={(v) => `${(v / 1000)}k`} />
-                      <Tooltip formatter={(v) => formatKip(v as number)} />
+                      <Tooltip formatter={(v) => formatMoney(v as number)} />
                       <Bar dataKey="revenue" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -1210,7 +1210,7 @@ export default function ReportsPage() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-black text-purple-600">{formatKip(item.valueAtCost)}</p>
+                          <p className="font-black text-purple-600">{formatMoney(item.valueAtCost)}</p>
                           <p className="text-[10px] text-muted-foreground uppercase">{t.value_at_cost}</p>
                         </div>
                       </div>
@@ -1313,7 +1313,7 @@ export default function ReportsPage() {
                   </div>
                   {refunds?.totalCount > 0 && (
                     <div className="text-right">
-                      <p className="text-xl font-black text-rose-600 tabular-nums">{formatKip(refunds.totalValue)}</p>
+                      <p className="text-xl font-black text-rose-600 tabular-nums">{formatMoney(refunds.totalValue)}</p>
                       <p className="text-[10px] uppercase text-muted-foreground">{refunds.totalCount} {t.refunded}</p>
                     </div>
                   )}
@@ -1346,7 +1346,7 @@ export default function ReportsPage() {
                                   beats an empty cell. */}
                               <td className="py-2 px-3 font-medium text-slate-700">{r.table ?? t.walk_in}</td>
                               <td className="py-2 px-3 text-slate-500">{r.method}</td>
-                              <td className="py-2 px-3 text-right font-bold text-rose-600">{formatKip(r.amount)}</td>
+                              <td className="py-2 px-3 text-right font-bold text-rose-600">{formatMoney(r.amount)}</td>
                               <td className="py-2 px-3 text-xs text-slate-500">
                                 {r.refundedBy ?? "—"}
                                 {r.takenBy && r.takenBy !== r.refundedBy && (
@@ -1387,15 +1387,15 @@ export default function ReportsPage() {
                         <div className="grid grid-cols-3 gap-2 text-center border-t pt-2">
                           <div>
                             <p className="text-[10px] text-muted-foreground uppercase">{t.price}</p>
-                            <p className="font-bold text-blue-600">{formatKip(item.price)}</p>
+                            <p className="font-bold text-blue-600">{formatMoney(item.price)}</p>
                           </div>
                           <div>
                             <p className="text-[10px] text-muted-foreground uppercase">{t.cost}</p>
-                            <p className="font-bold text-rose-500">{formatKip(item.cost)}</p>
+                            <p className="font-bold text-rose-500">{formatMoney(item.cost)}</p>
                           </div>
                           <div>
                             <p className="text-[10px] text-muted-foreground uppercase">{t.profit}</p>
-                            <p className="font-bold text-emerald-600">{formatKip(item.margin)}</p>
+                            <p className="font-bold text-emerald-600">{formatMoney(item.margin)}</p>
                           </div>
                         </div>
 
@@ -1444,21 +1444,21 @@ export default function ReportsPage() {
                   <div className="p-4 bg-slate-50 rounded-2xl space-y-3">
                     <div className="flex justify-between items-center text-sm">
                       <span className="text-muted-foreground">{t.sales_usage_cost}</span>
-                      <span className="font-bold">{formatKip(data?.summary.salesCost || 0)}</span>
+                      <span className="font-bold">{formatMoney(data?.summary.salesCost || 0)}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
                       <span className="text-muted-foreground">{t.recorded_wastage}</span>
-                      <span className="font-bold text-rose-600">{formatKip(data?.summary.wastageCost || 0)}</span>
+                      <span className="font-bold text-rose-600">{formatMoney(data?.summary.wastageCost || 0)}</span>
                     </div>
                     <div className="border-t pt-2 flex justify-between items-center text-lg">
                       <span className="font-bold text-slate-800">{t.total_cogs}</span>
-                      <span className="font-black text-rose-600">{formatKip(data?.summary.totalCOGS || 0)}</span>
+                      <span className="font-black text-rose-600">{formatMoney(data?.summary.totalCOGS || 0)}</span>
                     </div>
                   </div>
                   <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100">
                     <div className="flex justify-between items-center">
                       <span className="text-sm font-bold text-amber-900">{t.est_inventory_shrinkage}</span>
-                      <span className="text-xl font-black text-rose-600">{formatKip(data?.summary.shrinkageCost || 0)}</span>
+                      <span className="text-xl font-black text-rose-600">{formatMoney(data?.summary.shrinkageCost || 0)}</span>
                     </div>
                     <p className="text-[10px] text-amber-800 mt-1">{t.stock_loss_shift_discrepancies}</p>
                   </div>
@@ -1493,7 +1493,7 @@ export default function ReportsPage() {
                               <td className="py-2 px-3 text-right font-bold text-rose-600">{s.difference}</td>
                               <td className="py-2 px-3 text-left whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">{s.reason}</td>
                               <td className="py-2 px-3 text-left text-xs italic text-slate-500 max-w-[200px] truncate">{s.notes}</td>
-                              <td className="py-2 px-3 text-right font-bold text-rose-700">{formatKip(s.lossValue)}</td>
+                              <td className="py-2 px-3 text-right font-bold text-rose-700">{formatMoney(s.lossValue)}</td>
                             </tr>
                           ))
                         )}

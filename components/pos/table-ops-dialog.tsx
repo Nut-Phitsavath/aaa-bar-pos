@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { ArrowRightLeft, Merge, Minus, Plus, Share2, SplitSquareHorizontal, Users } from "lucide-react"
 import { toast } from "sonner"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 
 type FloorTable = {
     id: string
@@ -196,7 +196,7 @@ export function TableOpsDialog({
                         )}
 
                         <span className="w-20 text-end tabular-nums text-slate-700 shrink-0">
-                            {formatKip(unitPrice(l) * (on ? n : l.quantity))}
+                            {formatMoney(unitPrice(l) * (on ? n : l.quantity))}
                         </span>
                     </div>
                 )
@@ -268,7 +268,7 @@ export function TableOpsDialog({
                                     <span className="text-sm text-slate-500 flex-1 min-w-0 truncate">
                                         {bill.orderCount} {t.round_no}
                                     </span>
-                                    <span className="tabular-nums font-bold text-slate-800">{formatKip(bill.total)}</span>
+                                    <span className="tabular-nums font-bold text-slate-800">{formatMoney(bill.total)}</span>
                                     <Button
                                         variant="outline" size="sm" className="h-10 shrink-0"
                                         disabled={busy}
@@ -293,10 +293,10 @@ export function TableOpsDialog({
                         {/* Both halves, before the button that creates them. */}
                         <div className="flex items-center gap-4 flex-wrap rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm">
                             <span className="text-slate-600">
-                                {t.op_new_bill} <strong className="text-slate-900 tabular-nums">{formatKip(splitTotal)}</strong>
+                                {t.op_new_bill} <strong className="text-slate-900 tabular-nums">{formatMoney(splitTotal)}</strong>
                             </span>
                             <span className="text-slate-600">
-                                {tableName} <strong className="text-slate-900 tabular-nums">{formatKip(stayingTotal)}</strong>
+                                {tableName} <strong className="text-slate-900 tabular-nums">{formatMoney(stayingTotal)}</strong>
                             </span>
                             <Button
                                 className="ms-auto h-11 bg-amber-600 hover:bg-amber-700 font-bold"
@@ -328,10 +328,10 @@ export function TableOpsDialog({
                             confirm nobody reads. */}
                         <div className="flex items-center gap-4 flex-wrap rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm">
                             <span className="text-slate-600">
-                                {t.op_sending} <strong className="text-slate-900 tabular-nums">{formatKip(splitTotal)}</strong>
+                                {t.op_sending} <strong className="text-slate-900 tabular-nums">{formatMoney(splitTotal)}</strong>
                             </span>
                             <span className="text-slate-600">
-                                {tableName} <strong className="text-slate-900 tabular-nums">{formatKip(stayingTotal)}</strong>
+                                {tableName} <strong className="text-slate-900 tabular-nums">{formatMoney(stayingTotal)}</strong>
                             </span>
                         </div>
 
@@ -359,7 +359,7 @@ export function TableOpsDialog({
                                         {bill.orderCount} {t.round_no}
                                     </span>
                                     <span className="tabular-nums font-bold text-slate-800 shrink-0">
-                                        {formatKip(bill.total)}
+                                        {formatMoney(bill.total)}
                                     </span>
                                 </button>
                             ))}

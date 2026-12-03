@@ -1,10 +1,19 @@
 /**
  * Money.
  *
- * Lao kip only: every price, order total, slip and report figure is a number
- * of kip, in whole kip. (Until Dec 2026 the till showed baht and a converted
- * kip line. Stored figures were not converted when kip took over: the shop had
- * already typed some prices in kip, so any left in baht are re-typed by hand.)
+ * One currency per till, chosen when it is installed (Settings key `currency`,
+ * written by prisma/setupFirstInstall.js): kip ('LAK', the default and the
+ * first shop's) or baht ('THB', for a shop that prices in baht because kip
+ * moves too much). Every price, order total, slip and report figure is a whole
+ * number of that currency, and nothing converts stored figures, so the choice
+ * is locked once a till has prices. (Until Dec 2026 the first shop showed baht
+ * and a converted kip line; it re-typed its prices in kip by hand.)
+ *
+ * A baht till still charges OnePay in kip - BCEL only takes kip - converted at
+ * the rate_lak setting (onepayKip), and its bills show the kip figure too.
+ *
+ * The root layout reads the setting and calls setShopCurrency before anything
+ * renders, so formatMoney and calculateChange need no argument at call sites.
  *
  * The rate is a per-transaction fact, not a global one. A closed bill carries
  * the rate it was settled at (TableSession.fxRateLAK), so changing
@@ -31,6 +40,37 @@ const group = (n: number, decimals = 0) =>
 const safe = (amount: number): number =>
     typeof amount === 'number' && Number.isFinite(amount) ? amount : 0
 
+export type ShopCurrency = 'LAK' | 'THB'
+
+let current: ShopCurrency = 'LAK'
+
+/** Anything but exactly 'THB' is kip: a typo must never turn a till into baht. */
+export function setShopCurrency(value: unknown): void {
+    current = value === 'THB' ? 'THB' : 'LAK'
+}
+
+export function shopCurrency(): ShopCurrency {
+    return current
+}
+
+export function currencySymbol(currency: ShopCurrency = current): string {
+    return currency === 'THB' ? '฿' : '₭'
+}
+
+/** Money in the till's own currency. Use this, not formatKip, on every screen. */
+export function formatMoney(amount: number, currency: ShopCurrency = current): string {
+    return currency === 'THB' ? formatTHB(amount) : formatKip(amount)
+}
+
+export function formatTHB(amount: number): string {
+    return `฿${group(Math.round(safe(amount)))}`
+}
+
+/** What to ask BCEL OnePay for: always kip, whatever the till prices in. */
+export function onepayKip(amount: number, currency: ShopCurrency, rateLak: number): number {
+    return currency === 'THB' ? thbToLak(amount, rateLak) : Math.round(safe(amount))
+}
+
 export function formatKip(amount: number): string {
     return `${group(Math.round(safe(amount)))} ₭`
 }
@@ -49,6 +89,13 @@ export function thbToLak(thb: number, rateLak: number): number {
 /** Lao notes in the drawer. */
 export const KIP_DENOMINATIONS = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
 
+/** Notes and coins in a Thai drawer. */
+export const THB_DENOMINATIONS = [1, 2, 5, 10, 20, 50, 100, 500, 1000]
+
+export function cashDenominations(currency: ShopCurrency = current): number[] {
+    return currency === 'THB' ? THB_DENOMINATIONS : KIP_DENOMINATIONS
+}
+
 export function calculateChange(total: number, cashReceived: number) {
     const totalChange = safe(cashReceived) - safe(total)
     const denominations: { denom: number; count: number }[] = []
@@ -57,7 +104,7 @@ export function calculateChange(total: number, cashReceived: number) {
     // display; breaking a shortfall into notes would be nonsense.
     let remaining = totalChange
     if (remaining > 0) {
-        for (const denom of [...KIP_DENOMINATIONS].sort((a, b) => b - a)) {
+        for (const denom of [...cashDenominations()].sort((a, b) => b - a)) {
             const count = Math.floor(remaining / denom)
             if (count > 0) {
                 denominations.push({ denom, count })

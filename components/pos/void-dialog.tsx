@@ -1,11 +1,12 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { VOID_REASONS, type VoidReason, voidNeedsManager } from "@/lib/voids"
 import { ManagerApproval } from "@/components/manager-approval"
 
@@ -38,11 +39,12 @@ export function VoidDialog({
     onVoided: () => void
 }) {
     const { t } = useTranslation()
+    const router = useRouter()
     const [reason, setReason] = useState<VoidReason | null>(null)
     const [note, setNote] = useState("")
     const [busy, setBusy] = useState(false)
-    // Settings → void_needs_manager; on unless the shop switched it off.
-    const [needsManager, setNeedsManager] = useState(true)
+    // Settings → void_needs_manager; off unless the shop switched it on.
+    const [needsManager, setNeedsManager] = useState(false)
     const [approving, setApproving] = useState(false)
     const [approvalError, setApprovalError] = useState<string | null>(null)
 
@@ -75,14 +77,28 @@ export function VoidDialog({
                 body: JSON.stringify({ itemIds: target.itemIds, reason, note, ...approval }),
             })
             const data = await res.json().catch(() => ({}))
+            if (res.status === 403 && !approval) {
+                // The shop switched the PIN on and the setting had not loaded
+                // yet when Void was tapped: ask for the manager now.
+                setNeedsManager(true)
+                setApproving(true)
+                return
+            }
             if (res.status === 403 || res.status === 429) {
                 setApprovalError(data.error === "TOO_MANY_ATTEMPTS" ? t.too_many_attempts : t.invalid_approval)
                 return
             }
             if (!res.ok) { toast.error(data.error || t.error); return }
-            toast.success(t.voided)
             setApproving(false)
             onClose()
+            // The last live round went: the server closed the empty bill, so
+            // there is no ticket left to show.
+            if (data.tableFreed) {
+                toast.success(t.table_freed)
+                router.push("/tables")
+                return
+            }
+            toast.success(t.voided)
             onVoided()
         } finally { setBusy(false) }
     }
@@ -99,7 +115,7 @@ export function VoidDialog({
                         <div className="flex items-baseline justify-between gap-3 rounded-xl bg-slate-100 px-4 py-3">
                             <span className="font-bold text-slate-900 truncate">{target.label}</span>
                             <span className="tabular-nums font-black text-rose-600 shrink-0">
-                                −{formatKip(target.value)}
+                                −{formatMoney(target.value)}
                             </span>
                         </div>
 
@@ -140,7 +156,7 @@ export function VoidDialog({
             <ManagerApproval
                 open={approving}
                 title={t.approval_required}
-                description={target ? `${t.confirm_void} · ${target.label} · −${formatKip(target.value)}` : undefined}
+                description={target ? `${t.confirm_void} · ${target.label} · −${formatMoney(target.value)}` : undefined}
                 busy={busy}
                 error={approvalError}
                 onCancel={() => { setApproving(false); setApprovalError(null) }}

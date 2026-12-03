@@ -1,4 +1,4 @@
-import { billTotalOf } from './payments.ts'
+import { billTotalOf, isConfirmed, type PaymentLike } from './payments.ts'
 
 /**
  * Open table sessions: bill math and lifecycle rules.
@@ -125,6 +125,17 @@ export function canRepricePromo(session: {
     if (session.status === 'CLOSED') return false
     if (session.reopenedAt) return false
     return true
+}
+
+/**
+ * Nothing left to charge and nothing taken: every round voided (or none sent),
+ * no held or unsent round waiting, and no money in. Such a bill closes on its
+ * own - left open it kept the table "occupied" at 0 with no way to free it.
+ * Money taken keeps it open: somebody has to hand that back first.
+ */
+export function isEmptyBill(orders: SessionOrderLike[], payments: PaymentLike[]): boolean {
+    if (orders.some((o) => o.status !== 'CANCELLED')) return false
+    return !payments.some(isConfirmed)
 }
 
 export function canCloseSession(session: { status: string }, orders: SessionOrderLike[]): CloseCheck {

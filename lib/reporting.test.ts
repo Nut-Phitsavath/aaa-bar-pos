@@ -83,3 +83,47 @@ test('the shared filters say what six routes used to each decide alone', () => {
     assert.deepEqual(COUNTED_ORDER, { status: 'COMPLETED', isReportable: true })
     assert.deepEqual(COUNTED_LINE, { voidedAt: null })
 })
+
+
+// --- methodTakings: the payment-type split nets refunds out -----------------
+
+import { methodTakings } from './reporting.ts'
+
+const S = new Date('2026-12-01T10:00:00Z')
+const E = new Date('2026-12-01T22:00:00Z')
+const at = (h: number) => new Date(Date.UTC(2026, 11, 1, h))
+
+test('a refunded cash payment inside the period is not cash taken', () => {
+    const rows = methodTakings([
+        { method: 'CASH', amount: 100, createdAt: at(12) },
+        { method: 'CASH', amount: 40, createdAt: at(13), voidedAt: at(14) },
+    ], S, E)
+    assert.deepEqual(rows, [{ method: 'CASH', amount: 100, count: 1 }])
+})
+
+test('a payment refunded after the period still counts in it', () => {
+    const rows = methodTakings([{ method: 'CASH', amount: 40, createdAt: at(13), voidedAt: at(23) }], S, E)
+    assert.deepEqual(rows, [{ method: 'CASH', amount: 40, count: 1 }])
+})
+
+test('cash handed back in the period for an earlier bill comes off this period', () => {
+    const rows = methodTakings([
+        { method: 'CASH', amount: 100, createdAt: at(12) },
+        { method: 'CASH', amount: 30, createdAt: at(2), voidedAt: at(15) },
+    ], S, E)
+    assert.deepEqual(rows, [{ method: 'CASH', amount: 70, count: 1 }])
+})
+
+test('an unconfirmed QR is not money; bank notes are cash; comps and tabs stay out', () => {
+    const rows = methodTakings([
+        { method: 'ONEPAY', amount: 50, createdAt: at(12), paymentStatus: 'PENDING' },
+        { method: 'ONEPAY', amount: 60, createdAt: at(12), paymentStatus: 'PAID' },
+        { method: 'BANK_NOTE', amount: 10, createdAt: at(12) },
+        { method: 'OWNER_VIP', amount: 99, createdAt: at(12) },
+        { method: 'PAY_LATER', amount: 99, createdAt: at(12) },
+    ], S, E)
+    assert.deepEqual(rows, [
+        { method: 'ONEPAY', amount: 60, count: 1 },
+        { method: 'CASH', amount: 10, count: 1 },
+    ])
+})

@@ -96,3 +96,52 @@ test('a bill closed before rates were stamped shows no conversion and no VAT', (
     const bill = { status: 'CLOSED', fxRateLAK: null, taxRate: null }
     assert.deepEqual(billRates(bill, { lak: 720 }), { lak: null, tax: 0 })
 })
+
+
+// --- Shop currency: kip by default, baht for a shop installed in baht --------
+
+import { setShopCurrency, shopCurrency, formatMoney, formatTHB, currencySymbol, cashDenominations, onepayKip } from './currency.ts'
+
+test('a till with no currency chosen is a kip till', () => {
+    setShopCurrency(undefined)
+    assert.equal(shopCurrency(), 'LAK')
+    assert.equal(formatMoney(4120), '4,120 ₭')
+    assert.equal(currencySymbol(), '₭')
+})
+
+test('a baht till prints baht everywhere money is formatted', () => {
+    setShopCurrency('THB')
+    try {
+        assert.equal(shopCurrency(), 'THB')
+        assert.equal(formatMoney(1250), '฿1,250')
+        assert.equal(currencySymbol(), '฿')
+    } finally { setShopCurrency('LAK') }
+})
+
+test('anything but THB is kip, so a typo never turns a till into baht', () => {
+    setShopCurrency('thb ')
+    assert.equal(shopCurrency(), 'LAK')
+    setShopCurrency('LAK')
+})
+
+test('formatTHB groups thousands with the baht sign in front', () => {
+    assert.equal(formatTHB(1250), '฿1,250')
+    assert.equal(formatTHB(NaN), '฿0')
+})
+
+test('a baht till makes change in baht notes and coins', () => {
+    setShopCurrency('THB')
+    try {
+        assert.deepEqual(cashDenominations(), [1, 2, 5, 10, 20, 50, 100, 500, 1000])
+        const { totalChange, denominations } = calculateChange(165, 500)
+        assert.equal(totalChange, 335)
+        assert.deepEqual(denominations, [
+            { denom: 100, count: 3 }, { denom: 20, count: 1 }, { denom: 10, count: 1 }, { denom: 5, count: 1 },
+        ])
+    } finally { setShopCurrency('LAK') }
+})
+
+test('OnePay is always charged in kip: a baht bill converts at the rate', () => {
+    assert.equal(onepayKip(4120, 'LAK', 680), 4120)
+    assert.equal(onepayKip(100, 'THB', 680), 68000)
+})

@@ -9,7 +9,8 @@ import { ArrowLeft, Banknote, CircleCheck, CreditCard, Phone } from "lucide-reac
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
+import { useShift } from "@/components/shift-provider"
 
 type Tab = {
     customer: { id: string; name: string; phone: string | null }
@@ -44,6 +45,8 @@ const ageClass = (days: number) => (days >= 21 ? "text-rose-600" : "text-slate-7
 export default function TabsPage() {
     const { t } = useTranslation()
     const router = useRouter()
+    // Cash taken here goes in the drawer: refresh the sidebar figure.
+    const { checkShiftStatus } = useShift()
     const [tabs, setTabs] = useState<Tab[]>([])
     const [total, setTotal] = useState(0)
     const [loading, setLoading] = useState(true)
@@ -83,7 +86,7 @@ export default function TabsPage() {
                 {!loading && tabs.length > 0 && (
                     <dl className="hidden sm:flex items-baseline gap-6 ms-4">
                         {[
-                            [t.outstanding, formatKip(total), "text-slate-900"],
+                            [t.outstanding, formatMoney(total), "text-slate-900"],
                             [t.customers, String(tabs.length), "text-slate-900"],
                             [t.oldest_debt, `${worstAge}d`, ageClass(worstAge)],
                         ].map(([label, value, tone]) => (
@@ -121,7 +124,7 @@ export default function TabsPage() {
                                             : "hover:bg-slate-50"}`}
                                     >
                                         <span className="font-bold text-base truncate">{tab.customer.name}</span>
-                                        <span className="font-extrabold text-base tabular-nums text-end">{formatKip(tab.outstanding)}</span>
+                                        <span className="font-extrabold text-base tabular-nums text-end">{formatMoney(tab.outstanding)}</span>
                                         <span className="text-sm text-slate-500">{tab.bills.length} {t.bill}</span>
                                         <span className={`text-sm font-bold tabular-nums text-end ${ageClass(oldest)}`}>{oldest}d</span>
                                     </button>
@@ -153,7 +156,7 @@ export default function TabsPage() {
                             </div>
                             <div className="ms-auto text-end leading-tight">
                                 <p className="text-xs font-semibold text-slate-500">{t.outstanding}</p>
-                                <p className="text-3xl font-black tabular-nums">{formatKip(current.outstanding)}</p>
+                                <p className="text-3xl font-black tabular-nums">{formatMoney(current.outstanding)}</p>
                             </div>
                         </div>
 
@@ -178,7 +181,7 @@ export default function TabsPage() {
                                                     <td className="px-4 h-14 font-bold text-base">{b.table}</td>
                                                     <td className="px-4 text-slate-500">{day(b.closedAt)}</td>
                                                     <td className={`px-4 font-bold ${ageClass(age)}`}>{age}d</td>
-                                                    <td className="px-4 text-end font-extrabold text-base">{formatKip(b.balance)}</td>
+                                                    <td className="px-4 text-end font-extrabold text-base">{formatMoney(b.balance)}</td>
                                                     <td className="px-4 text-end">
                                                         {/* That one bill, in the ordinary settle screen. */}
                                                         <Button
@@ -206,7 +209,7 @@ export default function TabsPage() {
                                 onClick={() => { setPaying(current); setAmount(String(current.outstanding)) }}
                             >
                                 <Banknote className="w-5 h-5" />
-                                {t.take_payment} · {formatKip(current.outstanding)}
+                                {t.take_payment} · {formatMoney(current.outstanding)}
                             </Button>
                         </div>
                     </section>
@@ -222,7 +225,7 @@ export default function TabsPage() {
                         <div className="space-y-3">
                             <div className="flex justify-between text-sm">
                                 <span className="text-slate-500">{t.outstanding}</span>
-                                <span className="font-bold tabular-nums">{formatKip(paying.outstanding)}</span>
+                                <span className="font-bold tabular-nums">{formatMoney(paying.outstanding)}</span>
                             </div>
                             <Input
                                 type="number"
@@ -247,11 +250,11 @@ export default function TabsPage() {
                                         if (!res.ok) { toast.error(data.error || "Failed"); return }
                                         toast.success(
                                             data.change > 0
-                                                ? `${t.payment_confirmed} · ${t.change} ${formatKip(data.change)}`
+                                                ? `${t.payment_confirmed} · ${t.change} ${formatMoney(data.change)}`
                                                 : t.payment_confirmed
                                         )
                                         setPaying(null)
-                                        await load()
+                                        await Promise.all([load(), checkShiftStatus()])
                                     } finally { setBusy(false) }
                                 }}
                             >

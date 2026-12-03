@@ -33,7 +33,7 @@ import { canOpen } from "@/lib/roles"
 import { ShiftDialog } from "@/components/shift-dialog"
 import { CloseShiftDialog } from "@/components/close-shift-dialog"
 import { useBrand, BrandMark, BrandName, PoweredBy } from "@/components/brand"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { useSidebar } from "@/components/sidebar-provider"
 
@@ -223,7 +223,7 @@ export function Sidebar() {
                             <div className="flex items-center gap-1.5">
                                 <Wallet className="w-3.5 h-3.5 text-amber-400" />
                                 <span className="text-[18px] font-black text-amber-300 leading-none">
-                                    {formatKip(currentCash)}
+                                    {formatMoney(currentCash)}
                                 </span>
                             </div>
                             {status === 'CLOSED' && (

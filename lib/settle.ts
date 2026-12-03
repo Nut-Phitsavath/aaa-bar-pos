@@ -14,7 +14,7 @@ import { now as clockNow } from './clock'
  * already-closed session is a no-op, not an error, because two devices can
  * both watch the same payment confirm.
  */
-export async function closeSessionIfSettled(sessionId: string): Promise<{
+export async function closeSessionIfSettled(sessionId: string, opts: { markDirty?: boolean } = {}): Promise<{
     closed: boolean
     reason?: string
     total?: number
@@ -81,7 +81,7 @@ export async function closeSessionIfSettled(sessionId: string): Promise<{
         })
 
         // Retire an unused printed QR and leave the table to be cleared.
-        await closeOutTable(tx, sessionId, closedSession.tableId)
+        await closeOutTable(tx, sessionId, closedSession.tableId, opts.markDirty ?? true)
     })
 
     return { closed: true, total }

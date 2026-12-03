@@ -14,7 +14,8 @@
  *      test-data scripts running here (notOnTill.js). Values already there,
  *      such as OnePay keys, are kept.
  *   2. builds the database, or brings it up to date (prisma migrate deploy)
- *   3. the Owner and their PIN
+ *   3. the shop's currency: Lao kip or Thai baht (Settings key `currency`)
+ *   4. the Owner and their PIN
  *
  * It refuses to touch a database that already has sales: before this,
  * first-time setup wiped and re-seeded on "type YES", which on a live till is
@@ -23,6 +24,10 @@
  *
  *   npm run setup                                  asks for the PIN (twice, hidden)
  *   OWNER_PIN=4821 node prisma/setupFirstInstall.js   (for scripted installs/tests)
+ *   SHOP_CURRENCY=THB ...                          skips the currency question
+ *
+ * The currency is chosen once. Prices are stored as plain numbers in it and
+ * nothing converts them, so a till that already has a currency keeps it.
  */
 
 const fs = require('node:fs')
@@ -95,6 +100,41 @@ function askHidden(question) {
     })
 }
 
+/** Ask with the answer shown (a menu choice, not a secret). */
+function ask(question) {
+    return new Promise((resolve, reject) => {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+        let answered = false
+        rl.on('close', () => { if (!answered) reject(new Error('No answer was entered - nothing was changed.')) })
+        rl.question(question, (answer) => { answered = true; rl.close(); resolve(answer.trim()) })
+    })
+}
+
+/** Kip ('LAK') or baht ('THB'). Asked once; a till that has one keeps it. */
+async function chooseCurrency() {
+    const existing = await prisma.setting.findUnique({ where: { key: 'currency' } })
+    if (existing) {
+        console.log(`Currency: ${existing.value === 'THB' ? 'Thai baht' : 'Lao kip'} (already set, kept).`)
+        return
+    }
+    let currency = (process.env.SHOP_CURRENCY || '').trim().toUpperCase()
+    if (currency && currency !== 'LAK' && currency !== 'THB') {
+        throw new Error('SHOP_CURRENCY: use LAK or THB.')
+    }
+    while (!currency) {
+        console.log('')
+        console.log('Which currency does this shop set its prices in?')
+        console.log('  1 = Lao kip (LAK)')
+        console.log('  2 = Thai baht (THB)   OnePay QR is still charged in kip, at the rate set in Settings')
+        const answer = await ask('Type 1 or 2: ')
+        if (answer === '1') currency = 'LAK'
+        else if (answer === '2') currency = 'THB'
+        else console.log('Type 1 or 2.')
+    }
+    await prisma.setting.create({ data: { key: 'currency', value: currency } })
+    console.log(`Currency: ${currency === 'THB' ? 'Thai baht' : 'Lao kip'}. This cannot be changed later.`)
+}
+
 async function choosePin() {
     if (process.env.OWNER_PIN) {
         const problem = pinProblem(process.env.OWNER_PIN)
@@ -128,6 +168,7 @@ async function main() {
         return
     }
 
+    await chooseCurrency()
     const pin = await choosePin()
     const hash = await bcrypt.hash(pin, 10)
     const existing = await prisma.user.findUnique({ where: { username: 'admin' } })
@@ -140,7 +181,7 @@ async function main() {
     }
     console.log('')
     console.log('Sign in as "Owner" with that PIN, then:')
-    console.log('  - Settings: shop name, VAT, kip rate, receipt footer, bank QR')
+    console.log('  - Settings: shop name, receipt footer, bank QR (and the kip rate on a baht shop)')
     console.log('  - User Management: managers, staff and waiters')
     console.log('  - Menu, and Tables -> Manage floor')
 }

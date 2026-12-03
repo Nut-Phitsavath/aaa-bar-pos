@@ -8,6 +8,8 @@ import { verifyManager } from '@/lib/manager-auth'
 // Striking a line can take a bill back under a deal's minimum.
 import { refreshSessionPromo } from '@/lib/session-promo'
 import { now as clockNow } from '@/lib/clock'
+import { isEmptyBill } from '@/lib/sessions'
+import { closeSessionIfSettled } from '@/lib/settle'
 
 export const dynamic = 'force-dynamic'
 
@@ -151,10 +153,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             return round
         })
 
+        // Voiding the last live round left a bill at 0 that kept the table
+        // "occupied" with nothing to settle and no way to free it.
+        let tableFreed = false
+        if (order.sessionId && updated.status === 'CANCELLED') {
+            const session = await prisma.tableSession.findUnique({
+                where: { id: order.sessionId },
+                include: { orders: { select: { status: true, total: true } }, payments: true },
+            })
+            if (session && session.status !== 'CLOSED' && isEmptyBill(session.orders, session.payments)) {
+                tableFreed = (await closeSessionIfSettled(session.id)).closed
+            }
+        }
+
         return NextResponse.json({
             order: updated,
             voidedCount: targets.length,
             roundCancelled: updated.status === 'CANCELLED',
+            tableFreed,
         })
     } catch (error) {
         console.error('[orders void] POST failed', error)

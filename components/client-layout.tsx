@@ -22,7 +22,9 @@ export function ClientLayout({ children, isMonitor }: { children: React.ReactNod
             <ChunkReloadGuard />
                 {isSidebarVisible && <Sidebar />}
                 <main className={cn(
-                    "flex-1 min-h-screen transition-all duration-300",
+                    // min-w-0: a wide table scrolls inside its own box instead of
+                    // pushing the whole page sideways past the screen edge.
+                    "flex-1 min-w-0 min-h-screen transition-all duration-300",
                     !isMonitor && "bg-slate-50/50",
                     isSidebarVisible ? (isCollapsed ? "pl-[80px]" : "pl-[260px]") : "pl-0"
                 )}>

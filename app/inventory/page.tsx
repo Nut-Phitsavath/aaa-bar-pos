@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, Fragment } from "react"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
-import { Plus, Edit, Trash2, Package, ShoppingCart, Minus, Settings, Search, ArrowUpDown, Store, Warehouse, Printer, Pencil, ClipboardCheck } from "lucide-react"
-import { formatKip } from "@/lib/currency"
+import { Plus, Edit, Trash2, Package, ShoppingCart, Minus, Settings, Search, ArrowUpDown, Store, Warehouse, Printer, Pencil, ClipboardCheck, History } from "lucide-react"
+import { formatMoney, currencySymbol } from "@/lib/currency"
 import { formatStock } from "@/lib/stock"
 import { formatStockOf, toBase, fromBase } from "@/lib/units"
 import { UnitFields } from "@/components/inventory/unit-fields"
+import { ItemHistoryRow } from "@/components/inventory/item-history"
 import { canEditUnits } from "@/lib/ingredient-form"
 import type { MeasureType } from "@/lib/units"
 import { Header } from "@/components/header"
@@ -68,6 +69,8 @@ export default function InventoryPage() {
   const router = useRouter()
   const confirm = useConfirm()
   const [ingredients, setIngredients] = useState<Ingredient[]>([])
+  // Which item has its stock movements open under its row.
+  const [historyId, setHistoryId] = useState<string | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   // Overlay, Escape, × and Cancel all ask before throwing away typing.
@@ -326,11 +329,12 @@ export default function InventoryPage() {
         notify.success(t.deleted_success)
         fetchInventory()
       } else {
-        notify.error((await res.json()).error || t.delete_failed)
+        const err = (await res.json().catch(() => ({}))).error
+        notify.refused(err === "INGREDIENT_IN_USE" ? t.ingredient_in_use : (err || t.delete_failed))
       }
     } catch (e) {
       console.error(e)
-      notify.error(t.delete_failed)
+      notify.refused(t.delete_failed)
     }
   }
 
@@ -432,7 +436,8 @@ export default function InventoryPage() {
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "SUB" | "MAIN")} className="w-full">
           <div className="flex justify-between items-center mb-6">
 
-            <div className="flex gap-2">
+            {/* Wraps on a 1366 till screen instead of pushing Add past the edge. */}
+            <div className="flex flex-wrap gap-2">
               <div className="relative w-64">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -590,7 +595,7 @@ export default function InventoryPage() {
                                     if (await confirm({ title: t.delete_category_confirm, description: `${cat.name} — ${t.delete_category_desc}`, confirmLabel: t.delete, destructive: true })) {
                                       const res = await fetch(`/api/inventory-categories/${cat.id}`, { method: 'DELETE' })
                                       if (res.ok) { notify.success(t.deleted_success); fetchCategories() }
-                                      else notify.error((await res.json()).error || t.delete_failed)
+                                      else notify.refused((await res.json()).error || t.delete_failed)
                                     }
                                   }}
                                 >
@@ -673,7 +678,7 @@ export default function InventoryPage() {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <Label>{t.cost_per_unit} (₭)</Label>
+                        <Label>{t.cost_per_unit} ({currencySymbol()})</Label>
                         <FormattedNumberInput allowDecimals={true} value={formData.cost} onChange={val => setFormData({ ...formData, cost: val })} />
                       </div>
                     </div>
@@ -708,7 +713,7 @@ export default function InventoryPage() {
             <Card className="p-6">
               <p className="text-sm text-muted-foreground mb-1">{t.total_value}</p>
               <p className="text-2xl font-bold text-green-600">
-                {formatKip(ingredients.reduce((sum, i) => sum + ((i.subStock) * i.cost), 0))}
+                {formatMoney(ingredients.reduce((sum, i) => sum + ((i.subStock) * i.cost), 0))}
               </p>
             </Card>
           </div>
@@ -747,7 +752,9 @@ export default function InventoryPage() {
                         <ArrowUpDown className="h-3 w-3" />
                       </div>
                     </TableHead>
-                    <TableHead className="text-right">{t.actions}</TableHead>
+                    {/* Pinned right: on a narrow till the table scrolls under it, and
+                        In / Adjust / History / Delete / Edit stay in reach. */}
+                    <TableHead className="text-right sticky right-0 bg-white z-[1]">{t.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -755,7 +762,8 @@ export default function InventoryPage() {
                     sortedIngredients.map((item) => {
                       const status = getStockStatus(item)
                       return (
-                        <TableRow key={item.id}>
+                        <Fragment key={item.id}>
+                        <TableRow>
                           <TableCell className="font-medium">
                             <div className="flex items-center gap-2">
                               <Package className="h-4 w-4 text-muted-foreground" />
@@ -778,12 +786,12 @@ export default function InventoryPage() {
                           </TableCell>
                           <TableCell>{item.unit}</TableCell>
                           <TableCell className="tabular-nums">{formatStock(item.minStock)}</TableCell>
-                          <TableCell>{formatKip(item.cost)}</TableCell>
-                          <TableCell>{formatKip((item.subStock) * item.cost)}</TableCell>
+                          <TableCell>{formatMoney(item.cost)}</TableCell>
+                          <TableCell>{formatMoney((item.subStock) * item.cost)}</TableCell>
                           <TableCell>
                             <Badge className={status.color}>{status.label}</Badge>
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right sticky right-0 bg-white z-[1]">
                             <div className="flex justify-end gap-2">
                               <Button
                                 variant="outline"
@@ -803,6 +811,17 @@ export default function InventoryPage() {
                                 <Settings className="w-4 h-4 mr-1" />
                                 Adjust
                               </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className={`h-11 w-11 ${historyId === item.id ? "bg-slate-100" : ""}`}
+                                aria-label={t.stock_history}
+                                aria-expanded={historyId === item.id}
+                                title={t.stock_history}
+                                onClick={() => setHistoryId(historyId === item.id ? null : item.id)}
+                              >
+                                <History className="w-4 h-4" />
+                              </Button>
                               <Button variant="ghost" size="icon" className="h-11 w-11 hover:bg-red-50 hover:text-red-600" onClick={() => handleDelete(item.id)}>
                                 <Trash2 className="w-4 h-4" />
                               </Button>
@@ -812,6 +831,9 @@ export default function InventoryPage() {
                             </div>
                           </TableCell>
                         </TableRow>
+                        {/* Keyed on the stock: an In or Adjust while it is open reloads it. */}
+                        {historyId === item.id && <ItemHistoryRow key={`${item.mainStock}:${item.subStock}`} item={item} colSpan={9} />}
+                        </Fragment>
                       )
                     })
                   ) : (

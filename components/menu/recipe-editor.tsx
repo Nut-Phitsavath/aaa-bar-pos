@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Trash2, Plus, Package } from "lucide-react"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { recipeCost, pourCost, bandFor, verdictFor } from "@/lib/pour-cost"
 import type { MeasureType } from "@/lib/units"
 
@@ -120,7 +120,7 @@ export function RecipeEditor({
                                 {row.quantity} {ing.baseUnit}
                             </span>
                             <span className="text-sm text-slate-400 tabular-nums w-20 text-right shrink-0">
-                                {formatKip(costOf(row, ing))}
+                                {formatMoney(costOf(row, ing))}
                             </span>
                             <Button
                                 type="button"
@@ -194,12 +194,12 @@ export function RecipeEditor({
             {lines.length > 0 && (
                 <div className="flex items-center gap-4 flex-wrap px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
                     <span className="text-slate-600">
-                        {t.recipe_cost} <strong className="text-slate-900 tabular-nums">{formatKip(total)}</strong>
+                        {t.recipe_cost} <strong className="text-slate-900 tabular-nums">{formatMoney(total)}</strong>
                     </span>
                     <span className="text-slate-300" aria-hidden>·</span>
                     <span className="text-slate-600">
                         {t.recipe_margin}{" "}
-                        <strong className="text-slate-900 tabular-nums">{formatKip(Math.round((price - total) * 100) / 100)}</strong>
+                        <strong className="text-slate-900 tabular-nums">{formatMoney(Math.round((price - total) * 100) / 100)}</strong>
                     </span>
                     {price > 0 && (
                         <span

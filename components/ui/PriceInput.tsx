@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { currencySymbol } from "@/lib/currency"
 
 type PriceInputProps = {
   id?: string
@@ -17,8 +18,8 @@ export function PriceInput({
   onChange,
   placeholder,
   className,
-  // Kip: every price in this app is stored in kip.
-  currency = "₭",
+  // The till's own currency (kip or baht, chosen at install).
+  currency = currencySymbol(),
 }: PriceInputProps) {
   const [display, setDisplay] = React.useState("")
 

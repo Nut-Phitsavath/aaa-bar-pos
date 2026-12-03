@@ -13,11 +13,12 @@ import { QRCodeSVG } from "qrcode.react"
 import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban, Users } from "lucide-react"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
-import { formatKip } from "@/lib/currency"
+import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount, splitShares } from "@/lib/payments"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
 import { toast } from "sonner"
+import { useShift } from "@/components/shift-provider"
 
 type SettleOrder = {
     id: string
@@ -38,6 +39,8 @@ type SettleBill = {
     /** sessions: the bills open at this table, for the T1-a / T1-b letter. */
     table: { name: string; area: string; minSpend: number | null; sessions?: BillIdentity[] }
     orders: SettleOrder[]
+    /** 1 THB = this many LAK, for a baht till's kip figures. */
+    fxRateLAK?: number | null
     payments: { id: string; method: string; amount: number; paymentStatus: string | null }[]
     gross: number
     /** A promotion on this bill, if one is on. */
@@ -160,6 +163,9 @@ function SettleScreen() {
      * paper. Fires for a comp and a tab too: a comped table still wants a slip
      * showing zero, and a tab wants one showing what is owed.
      */
+    // Cash lands in the drawer: the sidebar figure has to follow.
+    const { checkShiftStatus } = useShift()
+
     const printSettled = useCallback(() => {
         setReceiptSrc(`/receipt?session=${sessionId}`)
     }, [sessionId])
@@ -192,7 +198,7 @@ function SettleScreen() {
             const res = await fetch(`/api/table-sessions/${bill!.id}/min-spend`, { method: "POST" })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { toast.error(data.error || t.error); return }
-            toast.success(t.min_spend_added.replace("{amount}", formatKip(data.shortfall)))
+            toast.success(t.min_spend_added.replace("{amount}", formatMoney(data.shortfall)))
             await load()
         } finally { setBusy(false) }
     }
@@ -288,6 +294,7 @@ function SettleScreen() {
             setEntry("")
 
             if (method === "CASH") {
+                void checkShiftStatus()
                 if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
                 toast.success(t.payment_confirmed)
                 splitPaid(tendering)
@@ -434,7 +441,7 @@ function SettleScreen() {
                                     )}
                                     <span className="text-sm truncate">{order.waiter?.name || "—"}</span>
                                     <span className="ms-auto font-black text-lg tabular-nums shrink-0">
-                                        {formatKip(order.total)}
+                                        {formatMoney(order.total)}
                                     </span>
                                 </div>
                                 <ul className="pb-2 ps-6 pe-3 space-y-0.5">
@@ -450,7 +457,7 @@ function SettleScreen() {
                                                 <span className="tabular-nums font-bold text-slate-400 me-2">{i.quantity}</span>
                                                 {i.localName || i.name}
                                             </span>
-                                            <span className="ms-auto tabular-nums shrink-0">{formatKip(i.total)}</span>
+                                            <span className="ms-auto tabular-nums shrink-0">{formatMoney(i.total)}</span>
                                             {/* The guest can't finish it: strike it here, at
                                                 the bill, rather than walking back to the ticket. */}
                                             <button
@@ -493,12 +500,12 @@ function SettleScreen() {
                             <AlertTriangle className="w-5 h-5 shrink-0 mt-px" aria-hidden />
                             <div className="min-w-0">
                                 <p className="text-sm font-black uppercase tracking-wide leading-tight">
-                                    {t.min_spend} {formatKip(bill.table.minSpend ?? 0)}
+                                    {t.min_spend} {formatMoney(bill.table.minSpend ?? 0)}
                                 </p>
                                 {/* The figure that decides the tap, given its own
                                     line and the size of a number worth reading. */}
                                 <p className="text-xl font-black tabular-nums leading-tight mt-0.5">
-                                    {t.min_spend_short.replace("{amount}", formatKip(shortfall))}
+                                    {t.min_spend_short.replace("{amount}", formatMoney(shortfall))}
                                 </p>
                             </div>
                         </div>
@@ -507,7 +514,7 @@ function SettleScreen() {
                             disabled={busy}
                             className="w-full h-12 bg-slate-900 text-white font-black text-base hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:pointer-events-none tabular-nums"
                         >
-                            {t.min_spend_add.replace("{amount}", formatKip(shortfall))}
+                            {t.min_spend_add.replace("{amount}", formatMoney(shortfall))}
                         </button>
                     </div>
                 )}
@@ -516,19 +523,19 @@ function SettleScreen() {
                     {bill.promoDiscount > 0 && (
                         <div className="flex justify-between text-sm text-rose-600">
                             <span className="truncate">{bill.promoName ?? t.apply_promo}</span>
-                            <span className="tabular-nums shrink-0">− {formatKip(bill.promoDiscount)}</span>
+                            <span className="tabular-nums shrink-0">− {formatMoney(bill.promoDiscount)}</span>
                         </div>
                     )}
                     {bill.discount > 0 && (
                         <div className="flex justify-between text-sm text-rose-600">
                             <span>{t.apply_discount}</span>
-                            <span className="tabular-nums">− {formatKip(bill.discount)}</span>
+                            <span className="tabular-nums">− {formatMoney(bill.discount)}</span>
                         </div>
                     )}
                     {paid > 0 && (
                         <div className="flex justify-between text-sm text-emerald-600">
                             <span>{t.amount_paid}</span>
-                            <span className="tabular-nums">− {formatKip(paid)}</span>
+                            <span className="tabular-nums">− {formatMoney(paid)}</span>
                         </div>
                     )}
                     {bill.customer && (
@@ -539,7 +546,7 @@ function SettleScreen() {
                     )}
                     <div className="flex items-baseline justify-between">
                         <span className="text-base font-black text-rose-600">{t.balance_due}</span>
-                        <span className="text-2xl font-black text-rose-600 tabular-nums">{formatKip(bill.balance)}</span>
+                        <span className="text-2xl font-black text-rose-600 tabular-nums">{formatMoney(bill.balance)}</span>
                     </div>
                 </div>
             </aside>
@@ -590,7 +597,7 @@ function SettleScreen() {
                                                 {t.split_person.replace("{n}", String(i + 1))}{done ? ` · ${t.split_paid}` : ""}
                                             </span>
                                             <span className={`text-base font-extrabold tabular-nums whitespace-nowrap ${done ? "text-emerald-800" : ""}`}>
-                                                {formatKip(done ? split.paid[i] : left[i - split.paid.length] ?? 0)}
+                                                {formatMoney(done ? split.paid[i] : left[i - split.paid.length] ?? 0)}
                                             </span>
                                         </div>
                                     )
@@ -621,11 +628,11 @@ function SettleScreen() {
                                     >
                                         <span className="text-4xl font-black leading-tight tabular-nums">{n}</span>
                                         <span className="text-sm font-bold text-slate-600 tabular-nums leading-[1.7]">
-                                            {t.split_each.replace("{amount}", formatKip(s[0]))}
+                                            {t.split_each.replace("{amount}", formatMoney(s[0]))}
                                         </span>
                                         {s[0] !== s[n - 1] && (
                                             <span className="text-xs text-slate-500 tabular-nums leading-[1.7]">
-                                                {t.split_last.replace("{amount}", formatKip(s[n - 1]))}
+                                                {t.split_last.replace("{amount}", formatMoney(s[n - 1]))}
                                             </span>
                                         )}
                                     </button>
@@ -656,12 +663,12 @@ function SettleScreen() {
                             {paid > 0 ? t.balance_due : t.bill_total}
                         </span>
                         <span className="flex-1 text-right text-4xl font-light text-slate-500 tabular-nums border-b border-slate-200 pb-1">
-                            {formatKip(paid > 0 ? bill.balance : bill.total)}
+                            {formatMoney(paid > 0 ? bill.balance : bill.total)}
                         </span>
                     </div>
                     {paid > 0 && (
                         <p className="text-right text-xs text-slate-400 mt-1 tabular-nums">
-                            {t.bill_total} {formatKip(bill.total)} · {t.amount_paid} {formatKip(paid)}
+                            {t.bill_total} {formatMoney(bill.total)} · {t.amount_paid} {formatMoney(paid)}
                         </p>
                     )}
                     <div className="flex items-baseline gap-6 mt-3">
@@ -672,7 +679,7 @@ function SettleScreen() {
                             ? "text-slate-300 border-slate-200"
                             : "text-slate-900 border-amber-400"
                             }`}>
-                            {formatKip(shown)}
+                            {formatMoney(shown)}
                         </span>
                     </div>
                     <div className="flex items-baseline justify-end gap-3 mt-1.5 text-xs">
@@ -684,7 +691,7 @@ function SettleScreen() {
                                 {t.split_hint
                                     .replace("{n}", String(split.paid.length + 1))
                                     .replace("{m}", String(split.people))
-                                    .replace("{amount}", formatKip(shown))}
+                                    .replace("{amount}", formatMoney(shown))}
                             </span>
                         ) : untouched && (
                             <span className="me-auto font-bold text-amber-800">{t.enter_amount_received}</span>
@@ -826,7 +833,7 @@ function SettleScreen() {
                             <div className="mx-auto w-fit rounded-xl border-2 bg-white p-3">
                                 <QRCodeSVG value={pendingQr.qr} size={240} level="H" />
                             </div>
-                            <p className="text-2xl font-black tabular-nums">{formatKip(pendingQr.amount)}</p>
+                            <p className="text-2xl font-black tabular-nums">{formatMoney(pendingQr.amount)}</p>
                             <p className="text-sm text-amber-800">{t.waiting_for_payment}</p>
                         </div>
                     )}
@@ -861,7 +868,11 @@ function SettleScreen() {
                                 {t.no_transfer_qr}
                             </p>
                         )}
-                        <p className="text-3xl font-black tabular-nums">{formatKip(transferAmount ?? 0)}</p>
+                        <p className="text-3xl font-black tabular-nums">{formatMoney(transferAmount ?? 0)}</p>
+                        {/* A Lao account takes kip: on a baht till say how much. */}
+                        {shopCurrency() === "THB" && bill?.fxRateLAK ? (
+                            <p className="text-lg font-bold tabular-nums text-slate-700">{formatLAK(thbToLak(transferAmount ?? 0, bill.fxRateLAK))}</p>
+                        ) : null}
                         <p className="text-sm text-slate-500">{t.transfer_show_qr}</p>
                         <div className="grid grid-cols-2 gap-2 pt-1">
                             <Button variant="outline" className="h-12" onClick={closeTransfer} disabled={busy}>
@@ -904,7 +915,7 @@ function SettleScreen() {
                                         {bill.promoId === p.id && <Check className="w-4 h-4 text-rose-600 ms-auto" />}
                                     </div>
                                     <p className="text-xs text-slate-500 mt-0.5">
-                                        {p.discountType === "percentage" ? `${p.discountValue}%` : formatKip(p.discountValue)}
+                                        {p.discountType === "percentage" ? `${p.discountValue}%` : formatMoney(p.discountValue)}
                                         {p.category?.name ? ` · ${p.category.name}` : ""}
                                         {p.minItems ? ` · ${t.promo_min_items.replace("{n}", String(p.minItems))}` : ""}
                                     </p>
@@ -957,16 +968,16 @@ function SettleScreen() {
                             beside "too big" reads as an offer. */}
                         {discountCheck.ok ? (
                             <p className="text-sm text-slate-500">
-                                {formatKip(discountBase)} →{" "}
+                                {formatMoney(discountBase)} →{" "}
                                 <span className="font-bold text-slate-900">
-                                    {formatKip(Math.ceil(discountBase - discountAmount(discountBase, discountKind, Number(discountInput))))}
+                                    {formatMoney(Math.ceil(discountBase - discountAmount(discountBase, discountKind, Number(discountInput))))}
                                 </span>
                             </p>
                         ) : (
                             <p role="alert" className="text-sm font-bold text-slate-900 rounded-lg border-2 border-orange-300 bg-orange-50 px-3 py-2">
                                 {discountCheck.reason === "DISCOUNT_OVER_100_PERCENT"
                                     ? t.discount_over_100
-                                    : t.discount_exceeds_total.replace("{n}", formatKip(discountBase))}
+                                    : t.discount_exceeds_total.replace("{n}", formatMoney(discountBase))}
                             </p>
                         )}
                         <Button
@@ -1007,8 +1018,8 @@ function SettleScreen() {
                 title={t.approval_required}
                 description={
                     approving === "COMP" ? t.comp_confirm
-                        : approving === "PAY_LATER" ? `${t.pay_later} · ${formatKip(bill.balance)}${bill.customer ? ` · ${bill.customer.name}` : ""}`
-                            : `${t.apply_discount} · ${discountInput}${discountKind === "PERCENT" ? "%" : " ₭"}`
+                        : approving === "PAY_LATER" ? `${t.pay_later} · ${formatMoney(bill.balance)}${bill.customer ? ` · ${bill.customer.name}` : ""}`
+                            : `${t.apply_discount} · ${discountInput}${discountKind === "PERCENT" ? "%" : ` ${currencySymbol()}`}`
                 }
                 busy={busy}
                 error={approvalError}

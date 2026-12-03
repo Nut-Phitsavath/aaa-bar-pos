@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Minus, Plus, Search, ArrowRight, Undo2 } from "lucide-react"
 import { toast } from "sonner"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { chargeFor, valueOf, type Component } from "@/lib/packages"
 
 type PastSwap = {
@@ -171,7 +171,7 @@ export function ExchangeDialog({
                 toast.error(errorText(data.error))
                 return
             }
-            toast.success(data.charged > 0 ? `${t.exchange_done} · ${formatKip(data.charged)}` : t.exchange_done)
+            toast.success(data.charged > 0 ? `${t.exchange_done} · ${formatMoney(data.charged)}` : t.exchange_done)
             onDone()
             onClose()
         } finally { setBusy(false) }
@@ -226,7 +226,7 @@ export function ExchangeDialog({
                                                 a 1 means "one left" or "one
                                                 taken". */}
                                             <p className="text-xs text-slate-500 tabular-nums">
-                                                {formatKip(c.unitPrice)} · {t.set_qty} {c.quantity}
+                                                {formatMoney(c.unitPrice)} · {t.set_qty} {c.quantity}
                                                 {taken > 0 && (
                                                     <span className="text-rose-600 font-bold"> → {kept} (−{taken})</span>
                                                 )}
@@ -275,7 +275,7 @@ export function ExchangeDialog({
                                 <div key={m.id} className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 last:border-0">
                                     <div className="min-w-0 flex-1">
                                         <p className="font-bold text-slate-900 truncate">{m.localName || m.name}</p>
-                                        <p className="text-xs text-slate-500 tabular-nums">{formatKip(m.price)}</p>
+                                        <p className="text-xs text-slate-500 tabular-nums">{formatMoney(m.price)}</p>
                                     </div>
                                     <Button variant="outline" size="icon" className="h-9 w-9 shrink-0"
                                         aria-label={`${t.remove} ${m.name}`}
@@ -311,7 +311,7 @@ export function ExchangeDialog({
                                         {"  "}
                                         <span className="text-emerald-700">+ {text("IN") || "—"}</span>
                                         {s.charged > 0 && (
-                                            <strong className="ms-2 tabular-nums text-slate-900">{formatKip(s.charged)}</strong>
+                                            <strong className="ms-2 tabular-nums text-slate-900">{formatMoney(s.charged)}</strong>
                                         )}
                                     </span>
                                     {gone ? (
@@ -335,17 +335,17 @@ export function ExchangeDialog({
                 {/* The money, before the button that takes it. */}
                 <div className="flex items-center gap-3 flex-wrap rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
                     <span className="tabular-nums text-slate-600">
-                        {t.exchange_out} <strong className="text-slate-900">{formatKip(outValue)}</strong>
+                        {t.exchange_out} <strong className="text-slate-900">{formatMoney(outValue)}</strong>
                     </span>
                     <ArrowRight className="w-4 h-4 text-slate-400" />
                     <span className="tabular-nums text-slate-600">
-                        {t.exchange_in} <strong className="text-slate-900">{formatKip(inValue)}</strong>
+                        {t.exchange_in} <strong className="text-slate-900">{formatMoney(inValue)}</strong>
                     </span>
                     {touched && !ready && (
                         <span className="ms-auto text-sm font-bold text-amber-800">{t.replacement_required}</span>
                     )}
                     <span className={`${touched && !ready ? "" : "ms-auto "}font-black tabular-nums ${charge > 0 ? "text-amber-800" : "text-emerald-700"}`}>
-                        {charge > 0 ? `${t.exchange_charge} ${formatKip(charge)}` : t.exchange_no_charge}
+                        {charge > 0 ? `${t.exchange_charge} ${formatMoney(charge)}` : t.exchange_no_charge}
                     </span>
                 </div>
 

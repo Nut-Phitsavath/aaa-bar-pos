@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { LayoutDashboard, ShoppingCart, List, Package, Tag, Settings, Wallet, Store, Users, Receipt, DollarSign } from "lucide-react"
 import Link from "next/link"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 
 import { useShift } from "@/components/shift-provider"
 

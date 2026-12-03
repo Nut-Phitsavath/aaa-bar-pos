@@ -51,6 +51,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                         amount: part.amount,
                         paymentStatus: 'PAID',
                         user: { connect: { id: user.id } },
+                        // Same as a tender at the table: the refund screen reads
+                        // this to tell tonight's money from an earlier night's.
+                        ...(openShift ? { shift: { connect: { id: openShift.id } } } : {}),
                     },
                 })
             }

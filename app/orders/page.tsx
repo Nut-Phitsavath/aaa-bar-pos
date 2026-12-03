@@ -13,12 +13,13 @@ import { nightStart, nightEnd } from "@/lib/trading-day"
 import type { DateRange } from "react-day-picker"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { ManagerApproval } from "@/components/manager-approval"
+import { useShift } from "@/components/shift-provider"
 import { toast } from "sonner"
 import {
     ChevronRight, Clock, Receipt as ReceiptIcon, Users, Ban, Search,
     Calendar as CalendarIcon, StickyNote, ShoppingBag,
 } from "lucide-react"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { SwapSummary } from "@/components/pos/swap-summary"
 import { formatDuration } from "@/lib/sessions"
 
@@ -122,6 +123,20 @@ export default function BillsPage() {
     const [approvalError, setApprovalError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     const [reasonText, setReasonText] = useState("")
+    // A cash refund leaves the drawer: the sidebar figure must follow now,
+    // not on the next reload.
+    const { checkShiftStatus } = useShift()
+    // Refunds pick a reason from a fixed list (owner, 2 Dec 2026), so the
+    // refunds report groups them; "Other" asks for the words.
+    const [refundReason, setRefundReason] = useState<string | null>(null)
+    const refundReasons: { key: string; label: string }[] = [
+        { key: "CUSTOMER_CANCELLED", label: t.refund_customer_cancelled },
+        { key: "WRONG_ORDER", label: t.refund_wrong_order },
+        { key: "WRONG_AMOUNT", label: t.refund_wrong_amount },
+        { key: "WRONG_METHOD", label: t.refund_wrong_method },
+        { key: "PAID_TWICE", label: t.refund_paid_twice },
+        { key: "OTHER", label: t.void_other },
+    ]
 
     const load = useCallback(async () => {
         setLoading(true)
@@ -173,6 +188,7 @@ export default function BillsPage() {
 
     const methodLabel: Record<string, string> = {
         CASH: t.cash, ONEPAY: "BCEL QR", OWNER_VIP: t.owner_vip,
+        TRANSFER: t.bank_transfer, PAY_LATER: t.pay_later,
     }
 
     const time = (iso: string) =>
@@ -181,6 +197,15 @@ export default function BillsPage() {
 
     const runApproved = async (creds: { managerUsername: string; managerPin: string }) => {
         if (!pending) return
+        let reason = reasonText.trim()
+        if (pending.kind === "REFUND") {
+            const picked = refundReasons.find((r) => r.key === refundReason)
+            if (!picked || (picked.key === "OTHER" && !reason)) {
+                setApprovalError(t.refund_reason)
+                return
+            }
+            reason = picked.key === "OTHER" ? reason : [picked.label, reason].filter(Boolean).join(" · ")
+        }
         setBusy(true)
         setApprovalError(null)
         try {
@@ -190,7 +215,7 @@ export default function BillsPage() {
             const res = await fetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ...creds, reason: reasonText.trim() }),
+                body: JSON.stringify({ ...creds, reason }),
             })
             const data = await res.json().catch(() => ({}))
             if (res.status === 403 || res.status === 429) {
@@ -200,8 +225,8 @@ export default function BillsPage() {
             setPending(null)
             if (!res.ok) { toast.error(data.error || t.error); return }
             toast.success(pending.kind === "REOPEN" ? t.reopen_bill : t.refunded)
-            setReasonText("")
-            await load()
+            setReasonText(""); setRefundReason(null)
+            await Promise.all([load(), checkShiftStatus()])
         } finally { setBusy(false) }
     }
 
@@ -281,7 +306,7 @@ export default function BillsPage() {
                             {visible.length} {t.bills}
                         </p>
                         <p className="text-lg font-black text-slate-900 tabular-nums leading-none">
-                            {formatKip(revenue)}
+                            {formatMoney(revenue)}
                         </p>
                     </div>
                 </div>
@@ -315,10 +340,10 @@ export default function BillsPage() {
                 {exceptions && (exceptions.discountTotal > 0 || exceptions.compedTotal > 0 || exceptions.voidedLines > 0 || exceptions.owedTotal > 0) && (
                     <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3">
                         {[
-                            { label: t.discounts_given, value: formatKip(exceptions.discountTotal), sub: `${exceptions.discountCount} ${t.bills}` },
-                            { label: t.comped_away, value: formatKip(exceptions.compedTotal), sub: `${exceptions.compedCount} ${t.bills}` },
+                            { label: t.discounts_given, value: formatMoney(exceptions.discountTotal), sub: `${exceptions.discountCount} ${t.bills}` },
+                            { label: t.comped_away, value: formatMoney(exceptions.compedTotal), sub: `${exceptions.compedCount} ${t.bills}` },
                             { label: t.status_voided, value: String(exceptions.voidedLines), sub: t.items_label },
-                            { label: t.still_owed, value: formatKip(exceptions.owedTotal), sub: `${exceptions.tabCount} ${t.status_tab}` },
+                            { label: t.still_owed, value: formatMoney(exceptions.owedTotal), sub: `${exceptions.tabCount} ${t.status_tab}` },
                         ].map((x) => (
                             <div key={x.label}>
                                 <p className="text-[10px] font-bold uppercase tracking-widest text-amber-800/80">{x.label}</p>
@@ -411,7 +436,7 @@ export default function BillsPage() {
                                                 instead of a stretch of white. */}
                                             <p className="hidden @5xl:block text-sm text-slate-500 tabular-nums self-center">
                                                 {b.tenders.length > 0
-                                                    ? b.tenders.map((x) => `${formatKip(x.amount)} ${methodLabel[x.method] ?? x.method}`).join("  +  ")
+                                                    ? b.tenders.map((x) => `${formatMoney(x.amount)} ${methodLabel[x.method] ?? x.method}`).join("  +  ")
                                                     : b.customer
                                                         ? b.customer.name
                                                         : "—"}
@@ -419,13 +444,13 @@ export default function BillsPage() {
 
                                             <div className="text-end shrink-0">
                                                 <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
-                                                    {formatKip(b.total)}
+                                                    {formatMoney(b.total)}
                                                 </p>
                                                 {/* Below lg the tenders tuck under the total instead
                                                     of claiming a column there is no room for. */}
                                                 <p className="@5xl:hidden text-xs text-slate-500 mt-1.5 tabular-nums">
                                                     {b.tenders.length > 0
-                                                        ? b.tenders.map((x) => `${formatKip(x.amount)} ${methodLabel[x.method] ?? x.method}`).join(" + ")
+                                                        ? b.tenders.map((x) => `${formatMoney(x.amount)} ${methodLabel[x.method] ?? x.method}`).join(" + ")
                                                         : b.customer
                                                             ? b.customer.name
                                                             : "—"}
@@ -456,7 +481,7 @@ export default function BillsPage() {
                                                             <span className="text-rose-600">· {t.state_void}</span>
                                                         )}
                                                         <span className="ms-auto tabular-nums text-slate-700">
-                                                            {formatKip(r.total)}
+                                                            {formatMoney(r.total)}
                                                         </span>
                                                     </div>
                                                     <div className="mt-2 space-y-1">
@@ -478,7 +503,7 @@ export default function BillsPage() {
                                                                         </span>
                                                                     )}
                                                                     <span className={`ms-auto tabular-nums shrink-0 ${struck ? "line-through text-slate-400" : "text-slate-700"}`}>
-                                                                        {formatKip(i.total)}
+                                                                        {formatMoney(i.total)}
                                                                     </span>
                                                                 </div>
                                                                 {/* Under the line, aligned to the name
@@ -521,7 +546,7 @@ export default function BillsPage() {
                                                     {b.payments.map((pmt) => (
                                                         <div key={pmt.id} className="flex items-center gap-3 text-sm">
                                                             <span className={`tabular-nums ${pmt.voidedAt ? "line-through text-slate-400" : "text-slate-800 font-semibold"}`}>
-                                                                {formatKip(pmt.amount)}
+                                                                {formatMoney(pmt.amount)}
                                                             </span>
                                                             <span className="text-slate-500">{methodLabel[pmt.method] ?? pmt.method}</span>
                                                             <span className="text-slate-400 tabular-nums">{time(pmt.at)}</span>
@@ -533,9 +558,9 @@ export default function BillsPage() {
                                                                 <Button
                                                                     variant="outline"
                                                                     className="ms-auto h-9 text-rose-600 border-rose-200 hover:bg-rose-50"
-                                                                    onClick={() => { setReasonText(""); setApprovalError(null); setPending({ kind: "REFUND", paymentId: pmt.id }) }}
+                                                                    onClick={() => { setReasonText(""); setRefundReason(null); setApprovalError(null); setPending({ kind: "REFUND", paymentId: pmt.id }) }}
                                                                 >
-                                                                    {t.refund}
+                                                                    {t.cancel_refund}
                                                                 </Button>
                                                             )}
                                                         </div>
@@ -554,12 +579,12 @@ export default function BillsPage() {
                                                     somebody made at the table. */}
                                                 {b.promoDiscount > 0 && (
                                                     <span className="text-sm text-rose-600 font-bold tabular-nums">
-                                                        {b.promoName ?? t.apply_promo} −{formatKip(b.promoDiscount)}
+                                                        {b.promoName ?? t.apply_promo} −{formatMoney(b.promoDiscount)}
                                                     </span>
                                                 )}
                                                 {b.discount > 0 && (
                                                     <span className="text-sm text-rose-600 font-bold tabular-nums">
-                                                        {t.discount} −{formatKip(b.discount)}
+                                                        {t.discount} −{formatMoney(b.discount)}
                                                     </span>
                                                 )}
                                                 {/* The arithmetic, spelled out. The
@@ -569,7 +594,7 @@ export default function BillsPage() {
                                                     them up. */}
                                                 {(b.promoDiscount > 0 || b.discount > 0) && (
                                                     <span className="text-xs text-slate-500 tabular-nums">
-                                                        {formatKip(b.gross)} → {formatKip(b.total)}
+                                                        {formatMoney(b.gross)} → {formatMoney(b.total)}
                                                     </span>
                                                 )}
                                                 {b.reopenedAt && (
@@ -583,7 +608,7 @@ export default function BillsPage() {
                                                     <Button
                                                         variant="outline"
                                                         className="h-10"
-                                                        onClick={() => { setReasonText(""); setApprovalError(null); setPending({ kind: "REOPEN", billId: b.id }) }}
+                                                        onClick={() => { setReasonText(""); setRefundReason(null); setApprovalError(null); setPending({ kind: "REOPEN", billId: b.id }) }}
                                                     >
                                                         {t.reopen_bill}
                                                     </Button>
@@ -619,11 +644,11 @@ export default function BillsPage() {
                 because the point of doing this here is the audit trail. */}
             <ManagerApproval
                 open={!!pending}
-                title={pending?.kind === "REOPEN" ? t.reopen_bill : t.refund}
+                title={pending?.kind === "REOPEN" ? t.reopen_bill : t.cancel_refund}
                 description={pending?.kind === "REOPEN" ? t.manager_reopens_bill : t.manager_refunds}
                 busy={busy}
                 error={approvalError}
-                onCancel={() => { setPending(null); setApprovalError(null); setReasonText("") }}
+                onCancel={() => { setPending(null); setApprovalError(null); setReasonText(""); setRefundReason(null) }}
                 onApprove={runApproved}
             >
                 {/* Labelled, because unlabelled and sitting above the manager
@@ -633,6 +658,23 @@ export default function BillsPage() {
                     <label className="text-sm text-slate-600">
                         {pending?.kind === "REOPEN" ? t.reopen_reason : t.refund_reason}
                     </label>
+                    {pending?.kind === "REFUND" && (
+                        <div className="grid grid-cols-2 gap-2 mt-1 mb-2">
+                            {refundReasons.map((r) => (
+                                <button
+                                    key={r.key}
+                                    type="button"
+                                    onClick={() => { setRefundReason(r.key); setApprovalError(null) }}
+                                    className={`min-h-12 px-2 py-1.5 rounded-xl border-2 text-sm font-bold leading-snug transition-colors duration-150 ${r.key === refundReason
+                                        ? "bg-slate-900 border-slate-900 text-white"
+                                        : "border-slate-200 text-slate-700 hover:border-rose-300 hover:bg-rose-50"
+                                        }`}
+                                >
+                                    {r.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <Input
                         value={reasonText}
                         onChange={(e) => setReasonText(e.target.value)}

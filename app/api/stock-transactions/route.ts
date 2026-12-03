@@ -15,7 +15,8 @@ export async function GET(request: Request) {
         const transactions = await prisma.stockTransaction.findMany({
             where,
             include: {
-                ingredient: { select: { name: true, unit: true } }
+                ingredient: { select: { name: true, unit: true } },
+                user: { select: { name: true } }
             },
             orderBy: { createdAt: 'desc' },
             ...(Number.isFinite(limit) && limit > 0 ? { take: limit } : {})

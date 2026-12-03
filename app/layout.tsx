@@ -6,6 +6,8 @@ import { ShiftProvider } from '@/components/shift-provider'
 import { ClientLayout } from '@/components/client-layout'
 import { SidebarProvider } from '@/components/sidebar-provider'
 import { LanguageProvider } from '@/components/language-provider'
+import { CurrencyProvider } from '@/components/currency-provider'
+import { loadShopCurrency } from '@/lib/shop-currency'
 
 // Kept in the repo (app/fonts, SIL Open Font License) rather than fetched from
 // Google at build time: Turbopack failed the whole build whenever Google
@@ -58,10 +60,12 @@ export default async function RootLayout({
 
   // Robust check: can be the specific domain or a local debug flag
   const isMonitor = host.toLowerCase().includes('monitor.sattavath.store') || host.toLowerCase().includes('monitor.localhost')
+  const { currency } = await loadShopCurrency()
 
   return (
     <html lang="lo">
       <body className={`${notoLaos.className} ${cinzel.variable}`}>
+        <CurrencyProvider currency={currency}>
         <LanguageProvider>
           <ShiftProvider>
             <SidebarProvider>
@@ -71,6 +75,7 @@ export default async function RootLayout({
             </SidebarProvider>
           </ShiftProvider>
         </LanguageProvider>
+        </CurrencyProvider>
         <Analytics />
       </body>
     </html>

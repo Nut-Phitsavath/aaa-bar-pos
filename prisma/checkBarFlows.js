@@ -293,7 +293,7 @@ async function main() {
             itemIds: [target.id],
             reason: 'CUSTOMER_CHANGED',
             note: 'ordered by mistake',
-            // Voids need a manager PIN by default (Settings: void_needs_manager).
+            // Harmless when voids need no PIN (the default; Settings: void_needs_manager).
             managerUsername: USER,
             managerPin: PIN,
         })

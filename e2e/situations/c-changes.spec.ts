@@ -32,11 +32,11 @@ test('C1 a line is voided, then the rest of the round: struck through, total dro
 
     const beer = (await lines(api, sessionId)).find((l: any) => l.name.includes('Heineken'))
     await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [beer.id], reason: 'CUSTOMER_CHANGED', note: 'C1 all', ...MGR } }), 200)
-    await till.reload()
-    await soft(till, 'C1 a fully voided round reads as cancelled, not as an empty round', async () => {
-        await expect(till.getByText(/cancel|void/i).first()).toBeVisible({ timeout: 5000 })
-    })
-    await soft(till, 'C1 the bill is now 0', async () => { expect((await bill(api, sessionId)).total).toBe(0) })
+    // Owner's call (2 Dec 2026): a bill with every round voided and nothing
+    // paid closes itself, so the table stops reading "occupied" at 0.
+    const emptied = await bill(api, sessionId)
+    await soft(till, 'C1 the bill is now 0', async () => { expect(emptied.total).toBe(0) })
+    await soft(till, 'C1 the emptied bill closes itself and frees the table', async () => { expect(emptied.status).toBe('CLOSED') })
 })
 
 test('C2 a VIP Set has its Heinekens swapped for Beer Lao, then the swap is reversed', async ({ api, till }) => {

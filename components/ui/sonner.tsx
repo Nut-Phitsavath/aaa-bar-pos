@@ -143,6 +143,14 @@ export const notify = {
     error: (message: string, o?: Opts) =>
         toast.error(message, { ...o, duration: DURATION.error }),
 
+    /**
+     * A delete that was refused. Nothing was lost and the sale is untouched,
+     * so it reads red like an error but clears itself like a warning -
+     * waiting for a tap to dismiss it only got in the way.
+     */
+    refused: (message: string, o?: Opts) =>
+        toast.error(message, { ...o, duration: DURATION.warning }),
+
     /** The user must fix an input before this will work. */
     warn: (message: string, o?: Opts) =>
         toast.warning(message, { ...o, duration: DURATION.warning }),

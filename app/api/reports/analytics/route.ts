@@ -7,7 +7,7 @@ import { recipeCost, pourCost, verdictFor, bandFor } from '@/lib/pour-cost'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 // One definition of a countable sale, shared with the export and the Z-report
 // rather than re-decided here. See lib/reporting.ts for what drifted.
-import { COUNTED_ORDER, COUNTED_LINE, periodDiscounts, areaStats } from '@/lib/reporting'
+import { COUNTED_ORDER, COUNTED_LINE, periodDiscounts, areaStats, methodTakings } from '@/lib/reporting'
 import { startOfDay, endOfDay } from 'date-fns'
 import { isWalkIn } from '@/lib/counter'
 import { now as clockNow } from '@/lib/clock'
@@ -228,15 +228,23 @@ export async function GET(request: Request) {
             entry.orders += 1
         }
 
+        // Refunds (ຄືນເງິນ) come off: methodTakings nets them out the way the
+        // Z-report drawer does, so the voidedAt window is fetched too.
         const sessionPayments = await prisma.payment.findMany({
-            where: { createdAt: { gte: startDate, lte: endDate } },
-            select: { method: true, amount: true, paymentStatus: true }
+            where: {
+                OR: [
+                    { createdAt: { gte: startDate, lte: endDate } },
+                    { voidedAt: { gte: startDate, lte: endDate } },
+                ]
+            },
+            select: { method: true, amount: true, paymentStatus: true, createdAt: true, voidedAt: true }
         })
-        sessionPayments.forEach(p => {
-            // A scanned-but-unconfirmed QR is not money; same rule as everywhere.
-            if (p.method === 'ONEPAY' && p.paymentStatus !== 'PAID') return
-            add(p.method, p.amount)
-        })
+        for (const row of methodTakings(sessionPayments, startDate, endDate)) {
+            if (!payMap.has(row.method)) payMap.set(row.method, { paymentMethod: row.method, revenue: 0, orders: 0 })
+            const entry = payMap.get(row.method)
+            entry.revenue += row.amount
+            entry.orders += row.count
+        }
 
         const walkInOrdersPaid = await prisma.order.findMany({
             where: {

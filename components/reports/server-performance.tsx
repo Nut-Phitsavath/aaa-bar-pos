@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useTranslation } from "@/hooks/use-translation"
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card"
 import { Trophy, AlertTriangle } from "lucide-react"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 
 type ServerRow = {
     id: string; name: string
@@ -137,7 +137,7 @@ export function ServerPerformance({ startDate, endDate }: { startDate: string; e
                             {top.name}
                         </p>
                         <p className="text-sm text-slate-600 mt-1 tabular-nums">
-                            {formatKip(top.revenue)} · {top.share}% {t.of_takings} · {top.tables} {t.tables}
+                            {formatMoney(top.revenue)} · {top.share}% {t.of_takings} · {top.tables} {t.tables}
                         </p>
                     </div>
                 </CardContent>
@@ -157,7 +157,7 @@ export function ServerPerformance({ startDate, endDate }: { startDate: string; e
                                 </span>
                                 <span className="font-bold text-slate-900 truncate">{r.name}</span>
                                 <span className="ms-auto font-black text-slate-900 tabular-nums shrink-0">
-                                    {formatKip(r.revenue)}
+                                    {formatMoney(r.revenue)}
                                 </span>
                                 <span className="w-12 text-right text-xs text-slate-400 tabular-nums shrink-0">
                                     {r.share}%
@@ -178,16 +178,16 @@ export function ServerPerformance({ startDate, endDate }: { startDate: string; e
                                 <span>{r.tables} {t.tables}</span>
                                 <span>{r.orders} {t.orders}</span>
                                 <span>{r.items} {t.item}</span>
-                                <span>{t.avg_order_value}: {formatKip(r.avgOrder)}</span>
+                                <span>{t.avg_order_value}: {formatMoney(r.avgOrder)}</span>
                                 {r.discounts > 0 && (
                                     <span className="text-rose-600">
-                                        {t.apply_discount}: {formatKip(r.discounts)}
+                                        {t.apply_discount}: {formatMoney(r.discounts)}
                                     </span>
                                 )}
                                 {r.voids > 0 && (
                                     <span className="text-orange-700 font-semibold inline-flex items-center gap-1">
                                         <AlertTriangle className="w-3 h-3" />
-                                        {r.voids} {t.state_void} ({formatKip(r.voidValue)})
+                                        {r.voids} {t.state_void} ({formatMoney(r.voidValue)})
                                     </span>
                                 )}
                             </div>
@@ -196,7 +196,7 @@ export function ServerPerformance({ startDate, endDate }: { startDate: string; e
 
                     <div className="flex justify-between pt-4 border-t font-bold text-slate-900">
                         <span>{t.total_caps}</span>
-                        <span className="tabular-nums">{formatKip(total)}</span>
+                        <span className="tabular-nums">{formatMoney(total)}</span>
                     </div>
                 </CardContent>
             </Card>

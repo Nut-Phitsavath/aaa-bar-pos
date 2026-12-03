@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { GripVertical, Check, ChevronUp, ChevronDown } from "lucide-react"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { toast } from "sonner"
 import { moveInList } from "@/lib/floor-order"
 import { lightDrag } from "@/hooks/light-drag"
@@ -190,7 +190,7 @@ export function ReorderPanel({
                                             {item.localName && <p className="text-xs text-slate-500 truncate">{item.name}</p>}
                                         </div>
                                         {item.price !== undefined && (
-                                            <span className="tabular-nums font-bold text-slate-700 shrink-0">{formatKip(item.price)}</span>
+                                            <span className="tabular-nums font-bold text-slate-700 shrink-0">{formatMoney(item.price)}</span>
                                         )}
                                         {/* One-step moves for a finger on the till. */}
                                         {on && (

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ArrowLeft, Calendar, ChevronRight, LogOut, Printer } from "lucide-react"
 import Link from "next/link"
 import { format24Hour, formatDateTime24 } from "@/lib/utils"
-import { formatKip } from "@/lib/currency"
+import { formatMoney } from "@/lib/currency"
 import { Header } from "@/components/header"
 import { useTranslation } from "@/hooks/use-translation"
 import { ShiftDialog } from "@/components/shift-dialog"
@@ -56,7 +56,7 @@ export default function ShiftsPage() {
     }
 
     // Baht is the till currency now; the shared formatter owns the symbol.
-    const formatCurrency = (amount: number) => formatKip(amount)
+    const formatCurrency = (amount: number) => formatMoney(amount)
 
     const getShiftDuration = (start: string, end: string | null) => {
         if (!end) return t.ongoing

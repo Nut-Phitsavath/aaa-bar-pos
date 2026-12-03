@@ -11,9 +11,9 @@ import {
     canVoid, allVoided, voidNeedsManager,
 } from './voids.ts'
 
-test('voids need a manager PIN unless the shop switched it off', () => {
-    assert.equal(voidNeedsManager(undefined), true)
-    assert.equal(voidNeedsManager(null), true)
+test('voids need no manager PIN unless the shop switches it on', () => {
+    assert.equal(voidNeedsManager(undefined), false)
+    assert.equal(voidNeedsManager(null), false)
     assert.equal(voidNeedsManager('true'), true)
     assert.equal(voidNeedsManager('false'), false)
 })

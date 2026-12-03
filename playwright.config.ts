@@ -23,7 +23,9 @@ export default defineConfig({
     },
     webServer: {
         command: 'npx cross-env DATABASE_URL=file:./e2e.db SITUATIONS_CLOCK=1 SESSION_SECRET=situations-only-secret-0123456789abcdef next dev -p 3100',
-        url: 'http://localhost:3100/pin-login',
+        // A static file, not a page: every page's layout reads Settings (the
+        // shop currency), which would open e2e.db before globalSetup deletes it.
+        url: 'http://localhost:3100/icon.svg',
         reuseExistingServer: false,
         timeout: 300_000, // first compile on this laptop's D: drive is slow
         stdout: 'pipe',
