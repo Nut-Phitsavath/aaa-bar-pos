@@ -137,7 +137,7 @@ export default function PinLoginPage() {
                 <div>
                 <div className="text-center mb-8">
                     <div className="flex justify-center mb-4">
-                        <BrandMark brand={brand} className="w-[90px] h-[90px] text-[25px]" />
+                        <BrandMark brand={brand} size={90} maxWidth={260} className="w-[90px] h-[90px] text-[25px]" />
                     </div>
                     {brand.custom && brand.title !== VENDOR.name ? (
                         <h1 className="font-brand text-3xl font-bold tracking-[0.06em] text-stone-900 mb-2">

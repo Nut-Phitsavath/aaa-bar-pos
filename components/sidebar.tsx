@@ -32,7 +32,7 @@ import { useShift } from "@/components/shift-provider"
 import { canOpen } from "@/lib/roles"
 import { ShiftDialog } from "@/components/shift-dialog"
 import { CloseShiftDialog } from "@/components/close-shift-dialog"
-import { useBrand, BrandMark, BrandName, PoweredBy } from "@/components/brand"
+import { useBrand, useLogoRatio, WIDE_LOGO, BrandMark, BrandName, PoweredBy } from "@/components/brand"
 import { formatMoney } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { useSidebar } from "@/components/sidebar-provider"
@@ -69,6 +69,8 @@ export function Sidebar() {
     const { status, startCash, cashPayments } = useShift()
     const { isCollapsed, toggleSidebar } = useSidebar()
     const brand = useBrand()
+    const logoRatio = useLogoRatio(brand.logo)
+    const wideLogo = !!brand.logo && logoRatio > WIDE_LOGO
     const [user, setUser] = useState<any>(null)
     const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false)
     const [isEndShiftOpen, setIsEndShiftOpen] = useState(false)
@@ -181,8 +183,10 @@ export function Sidebar() {
                     <div className="flex items-center gap-2 overflow-hidden">
                         {/* The shop's own name and logo once set in Settings;
                             CaniSoftware's until then (lib/brand.ts). */}
-                        <BrandMark brand={brand} className="w-14 h-14 text-[17px]" />
-                        {!isCollapsed && <BrandName brand={brand} />}
+                        {/* A wide logo already carries the name: it takes the name's
+                            room (up to 136px, beside the two buttons) and the text goes. */}
+                        <BrandMark brand={brand} size={56} maxWidth={isCollapsed ? 48 : wideLogo ? 136 : 88} className="w-14 h-14 text-[17px]" />
+                        {!isCollapsed && !wideLogo && <BrandName brand={brand} />}
                     </div>
 
                     {!isCollapsed && (
