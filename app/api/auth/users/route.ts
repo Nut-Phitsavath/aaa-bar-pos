@@ -14,6 +14,9 @@ export async function GET() {
         const users = await prisma.user.findMany({
             // Waiters are named on rounds, never signed in: not on the PIN screen.
             where: { isActive: true, role: { in: [...TILL_ROLES] } },
+            // Role sorts ADMIN, MANAGER, STAFF by plain A-Z, so before anyone
+            // reorders, the Owner is on top.
+            orderBy: [{ displayOrder: 'asc' }, { role: 'asc' }, { name: 'asc' }],
             select: {
                 username: true,
                 name: true,

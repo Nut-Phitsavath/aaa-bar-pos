@@ -7,12 +7,13 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Plus, Search, Pencil, ShieldCheck, KeyRound, Users } from "lucide-react"
+import { Plus, Search, Pencil, ShieldCheck, KeyRound, Users, GripVertical } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
 import { canManageUser, isTillRole, ROLES } from "@/lib/roles"
 import { useDiscardGuard } from "@/components/confirm-provider"
+import { StaffReorder } from "@/components/users/staff-reorder"
 
 type Staff = {
     id: string
@@ -35,6 +36,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
     const [staffList, setStaffList] = useState<Staff[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [loaded, setLoaded] = useState(false)
+    const [reordering, setReordering] = useState(false)
 
     const [formData, setFormData] = useState({
         name: "",
@@ -225,6 +227,12 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
         )
     }
 
+    if (reordering) {
+        // Only who the PIN screen lists: active people who sign in.
+        const onPinScreen = staffList.filter((s) => s.isActive && isTillRole(s.role))
+        return <StaffReorder people={onPinScreen} onDone={() => { setReordering(false); fetchStaff() }} />
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex gap-3">
@@ -237,6 +245,10 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                         className="pl-10 h-11"
                     />
                 </div>
+                <Button variant="outline" className="h-11 font-bold" onClick={() => setReordering(true)}>
+                    <GripVertical className="w-4 h-4 mr-2" />
+                    {t.reorder}
+                </Button>
                 <Dialog open={isDialogOpen} onOpenChange={requestClose}>
                     <DialogTrigger asChild>
                         <Button className="h-11 bg-amber-600 hover:bg-amber-700 font-bold" onClick={() => openNew("STAFF")}>

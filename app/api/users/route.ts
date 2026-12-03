@@ -17,7 +17,7 @@ export async function GET() {
 
     try {
         const users = await prisma.user.findMany({
-            orderBy: { name: 'asc' },
+            orderBy: [{ displayOrder: 'asc' }, { role: 'asc' }, { name: 'asc' }],
             select: {
                 id: true,
                 name: true,
@@ -92,7 +92,9 @@ export async function POST(request: Request) {
                 username,
                 role,
                 pin: await bcrypt.hash(pin, 10),
-                isActive: isActive ?? true
+                isActive: isActive ?? true,
+                // A new person joins the end of a list someone already ordered.
+                displayOrder: ((await prisma.user.aggregate({ _max: { displayOrder: true } }))._max.displayOrder ?? -1) + 1,
             },
             select: {
                 id: true,
