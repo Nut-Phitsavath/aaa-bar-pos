@@ -1,0 +1,1 @@
+module.exports=[...require('./spec1.js'),...require('./spec2.js'),...require('./spec3.js')];

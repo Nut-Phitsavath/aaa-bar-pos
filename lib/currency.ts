@@ -10,7 +10,9 @@
  * and a converted kip line; it re-typed its prices in kip by hand.)
  *
  * A baht till still charges OnePay in kip - BCEL only takes kip - converted at
- * the rate_lak setting (onepayKip), and its bills show the kip figure too.
+ * the rate_lak setting (onepayKip). Every bill also shows its total in the
+ * other currency at that rate (otherCurrencyLine): baht under a kip total, kip
+ * under a baht total, because guests at the bar pay in either.
  *
  * The root layout reads the setting and calls setShopCurrency before anything
  * renders, so formatMoney and calculateChange need no argument at call sites.
@@ -84,6 +86,32 @@ export function thbToLak(thb: number, rateLak: number): number {
     const rate = safe(rateLak)
     if (rate <= 0) return 0
     return Math.round(safe(thb) * rate)
+}
+
+/** Convert a kip figure to baht at the given rate (1 THB = rateLak LAK). Whole baht. */
+export function lakToThb(lak: number, rateLak: number): number {
+    const rate = safe(rateLak)
+    if (rate <= 0) return 0
+    return Math.round(safe(lak) / rate)
+}
+
+/**
+ * The line under a bill's total in the other currency: a kip till shows the
+ * baht figure, a baht till the kip figure, both at the rate_lak setting
+ * (1 THB = rateLak LAK). Null when there is no usable rate - a closed bill
+ * from before rates were stamped prints no conversion rather than a guess.
+ */
+export function otherCurrencyLine(
+    amount: number,
+    rateLak: number | null | undefined,
+    currency: ShopCurrency = current
+): { rate: string; amount: string } | null {
+    const rate = safe(rateLak ?? 0)
+    if (rate <= 0) return null
+    return {
+        rate: `1 ฿ = ${rate.toLocaleString('en-US')} ₭`,
+        amount: currency === 'THB' ? formatLAK(thbToLak(amount, rate)) : formatTHB(lakToThb(amount, rate)),
+    }
 }
 
 /** Lao notes in the drawer. */

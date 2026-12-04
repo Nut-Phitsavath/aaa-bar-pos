@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sessionTotal, canCloseSession, sessionBillTotal } from '@/lib/sessions'
+import { sessionTotal, canCloseSession, sessionBillTotal, isEmptyBill } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { closeSessionIfSettled } from '@/lib/settle'
 
@@ -22,6 +22,11 @@ export const dynamic = 'force-dynamic'
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
+        // ifEmpty: the order screen freeing a table left with nothing on it
+        // (lib/empty-bill). Only a bill with no live round and no money in -
+        // nothing sent, or every round voided - may close this way.
+        const body = await request.json().catch(() => ({}))
+        const ifEmpty = body?.ifEmpty === true
 
         const session = await prisma.tableSession.findUnique({
             where: { id },
@@ -33,6 +38,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
         if (!session) {
             return NextResponse.json({ error: 'Session not found' }, { status: 404 })
+        }
+
+        if (ifEmpty && !isEmptyBill(session.orders, session.payments)) {
+            return NextResponse.json({ error: 'NOT_EMPTY' }, { status: 409 })
         }
 
         const check = canCloseSession(session, session.orders)

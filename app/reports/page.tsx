@@ -17,13 +17,14 @@ import {
 import {
   Calendar as CalendarIcon, Download, TrendingUp, DollarSign, ShoppingBag,
   CreditCard, TrendingDown, Clock, Tag, Package, AlertTriangle, Search, Filter, Target, ArrowRightLeft, ShoppingCart, History, ChevronRight,
-  RotateCcw,
+  RotateCcw, Banknote, QrCode, Wallet,
   SlidersHorizontal,
   PackageMinus,
   Receipt
 } from "lucide-react"
 import Link from "next/link"
 import { formatMoney } from "@/lib/currency"
+import { paymentSummary } from "@/lib/payment-summary"
 import { formatStockOf } from "@/lib/units"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -301,89 +302,81 @@ export default function ReportsPage() {
             </Badge>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.revenue || "Revenue"}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.totalRevenue || 0)}</CardTitle>
-                {/* Net of the per-table discount, so this is the same figure
-                    the Z-report calls `net`. It used to be the gross, which is
-                    why the two documents disagreed on the same night. */}
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.billed_tax_incl}</p>
-              </CardHeader>
-            </Card>
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.net_sales}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.netSales || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.revenue_before_tax}</p>
-              </CardHeader>
-            </Card>
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.orders}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{data?.summary.totalOrders || 0}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.total_completed_transactions}</p>
-              </CardHeader>
-            </Card>
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.aov}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.aov || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.average_order_value}</p>
-              </CardHeader>
-            </Card>
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.cogs}</CardDescription>
-                <CardTitle className="text-2xl font-bold">{formatMoney(data?.summary.totalCOGS || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.cost_of_goods_sold}</p>
-              </CardHeader>
-            </Card>
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.gross_profit}</CardDescription>
-                {/* Colour that says something: green while the bar makes money on what it
-                    sells, red if it does not. It was indigo either way. */}
-                <CardTitle className={`text-2xl font-bold ${(data?.summary.grossProfit || 0) < 0 ? "text-rose-600" : "text-emerald-700"}`}>{formatMoney(data?.summary.grossProfit || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.revenue_minus_cogs}</p>
-              </CardHeader>
-            </Card>
-            {/* What the bar gave away at the table (req #15). It was computed
-                and returned and then rendered nowhere, so a manager could not
-                see the number even when it was right - and it was reading the
-                cafe's per-order column, which this bar never writes, so it was
-                ฿0 on every night a table was discounted. */}
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.discounts_given}</CardDescription>
-                <CardTitle className="text-2xl font-bold text-orange-700">{formatMoney(data?.summary.totalDiscounts || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.table_discounts_desc}</p>
-              </CardHeader>
-            </Card>
-            {/* Debt: bills closed onto a customer's tab, same rule as the Z. */}
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.debt_period}</CardDescription>
-                <CardTitle className="text-2xl font-bold text-rose-700">{formatMoney(data?.owed?.total || 0)}</CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 font-semibold">{data?.owed?.tabs?.length || 0} {t.tabs}</p>
-              </CardHeader>
-            </Card>
-            {/* The number a bar is actually run on, and the one this page made
-                you derive from two other cards. Coloured against the same
-                bands the recipe editor uses. */}
-            <Card className="shadow-none bg-slate-50/50">
-              <CardHeader className="p-4">
-                <CardDescription>{t.pour_cost}</CardDescription>
-                <CardTitle className="text-2xl font-bold tabular-nums">
-                  {typeof data?.summary.pourCostPct === "number"
-                    ? `${data.summary.pourCostPct.toFixed(1)}%`
-                    : "—"}
-                </CardTitle>
-                <p className="text-[14px] text-muted-foreground mt-1 uppercase tracking-wider font-semibold">{t.pour_cost_desc}</p>
-              </CardHeader>
-            </Card>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {(() => {
+              const s = data?.summary
+              const pay = paymentSummary(data?.paymentMethods)
+              const revenue = s?.totalRevenue || 0
+              const profit = s?.grossProfit || 0
+              const cogs = s?.totalCOGS || 0
+              const margin = revenue > 0 ? (profit / revenue) * 100 : 0
+              const pour = typeof s?.pourCostPct === "number" ? s.pourCostPct : null
+              const share = (n: number) => (pay.total.amount > 0 ? `${Math.round((n / pay.total.amount) * 100)}% ${t.of_total}` : "—")
+              const count = (n: number) => `${n} ${t.payments_count}`
+              return (
+                <>
+                  {/* Sales: what was billed, with how it was paid as a bar. */}
+                  <KpiCard icon={DollarSign} tone="amber" label={t.revenue || "Revenue"} value={formatMoney(revenue)}
+                    sub={`${t.discounts_given} ${formatMoney(s?.totalDiscounts || 0)}`}>
+                    <MixBar parts={[
+                      { label: t.pay_cash, value: pay.cash.amount, className: "bg-emerald-500" },
+                      { label: t.pay_bcel_one, value: pay.bcelOne.amount, className: "bg-blue-500" },
+                      { label: t.pay_transfer, value: pay.transfer.amount, className: "bg-sky-300" },
+                    ]} />
+                  </KpiCard>
+                  <KpiCard icon={TrendingUp} tone="emerald" label={t.gross_profit} value={formatMoney(profit)}
+                    valueClass={profit < 0 ? "text-rose-600" : "text-emerald-700"}
+                    sub={`${t.cogs} ${formatMoney(cogs)} · ${t.gross_margin} ${margin.toFixed(0)}%`}>
+                    <MixBar parts={[
+                      { label: t.gross_profit, value: Math.max(0, profit), className: "bg-emerald-500" },
+                      { label: t.cogs, value: cogs, className: "bg-slate-300" },
+                    ]} />
+                  </KpiCard>
+                  <KpiCard icon={ShoppingBag} tone="sky" label={t.orders} value={String(s?.totalOrders || 0)}
+                    sub={`${t.aov} ${formatMoney(s?.aov || 0)}`}>
+                    <HourBars hours={data?.hourlySales ?? []} />
+                  </KpiCard>
+                  <KpiCard icon={Target} tone="violet" label={t.pour_cost} value={pour === null ? "—" : `${pour.toFixed(1)}%`}
+                    valueClass={pour === null ? "" : pour <= 35 ? "text-emerald-700" : "text-rose-600"}
+                    sub={t.pour_target}>
+                    <PourGauge pct={pour} />
+                  </KpiCard>
 
+                  {/* How the money came in. Same rows as the payment pie. */}
+                  <KpiCard icon={Banknote} tone="emerald" label={t.pay_cash} value={formatMoney(pay.cash.amount)}
+                    valueClass="text-emerald-700" sub={`${count(pay.cash.count)} · ${share(pay.cash.amount)}`}>
+                    <MixBar parts={[
+                      { label: t.pay_cash, value: pay.cash.amount, className: "bg-emerald-500" },
+                      { label: "", value: pay.total.amount - pay.cash.amount, className: "bg-transparent" },
+                    ]} />
+                  </KpiCard>
+                  <KpiCard icon={QrCode} tone="blue" label={t.transfer_and_bcel} value={formatMoney(pay.allTransfers.amount)}
+                    valueClass="text-blue-700" sub={`${count(pay.allTransfers.count)} · ${share(pay.allTransfers.amount)}`}>
+                    <div className="space-y-1 text-[13px] font-semibold">
+                      <div className="flex justify-between gap-3">
+                        <span className="flex items-center gap-1.5 text-slate-700"><span className="w-2 h-2 rounded-full bg-blue-500" />{t.pay_bcel_one}</span>
+                        <span className="tabular-nums">{formatMoney(pay.bcelOne.amount)} <span className="text-muted-foreground font-normal">· {pay.bcelOne.count}</span></span>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <span className="flex items-center gap-1.5 text-slate-700"><span className="w-2 h-2 rounded-full bg-sky-300" />{t.pay_transfer}</span>
+                        <span className="tabular-nums">{formatMoney(pay.transfer.amount)} <span className="text-muted-foreground font-normal">· {pay.transfer.count}</span></span>
+                      </div>
+                    </div>
+                  </KpiCard>
+                  <KpiCard icon={Wallet} tone="slate" dark label={t.total_received} value={formatMoney(pay.total.amount)}
+                    sub={`${t.total_received_desc} · ${count(pay.total.count)}`}>
+                    <MixBar dark parts={[
+                      { label: t.pay_cash, value: pay.cash.amount, className: "bg-emerald-400" },
+                      { label: t.pay_bcel_one, value: pay.bcelOne.amount, className: "bg-blue-400" },
+                      { label: t.pay_transfer, value: pay.transfer.amount, className: "bg-sky-300" },
+                    ]} />
+                  </KpiCard>
+                  {/* Debt: bills closed onto a customer's tab, same rule as the Z. */}
+                  <KpiCard icon={Receipt} tone="rose" label={t.debt_period} value={formatMoney(data?.owed?.total || 0)}
+                    valueClass="text-rose-700" sub={`${data?.owed?.tabs?.length || 0} ${t.tabs}`} />
+                </>
+              )
+            })()}
           </div>
         </div>
 
@@ -1508,6 +1501,86 @@ export default function ReportsPage() {
           </div>
         </Tabs>
       </div>
+    </div>
+  )
+}
+
+
+// --- Top-of-report cards ------------------------------------------------------
+
+const KPI_TONES: Record<string, string> = {
+  amber: "bg-amber-100 text-amber-800",
+  emerald: "bg-emerald-100 text-emerald-700",
+  sky: "bg-sky-100 text-sky-700",
+  blue: "bg-blue-100 text-blue-700",
+  violet: "bg-violet-100 text-violet-700",
+  rose: "bg-rose-100 text-rose-700",
+  slate: "bg-slate-100 text-slate-700",
+}
+
+/** A figure with an icon, an optional small picture of it, and one line of context. */
+function KpiCard({ icon: Icon, tone, label, value, valueClass = "", sub, dark = false, children }: {
+  icon: React.ComponentType<{ className?: string }>
+  tone: keyof typeof KPI_TONES
+  label: string
+  value: string
+  valueClass?: string
+  sub?: string
+  dark?: boolean
+  children?: React.ReactNode
+}) {
+  return (
+    <Card className={`shadow-none ${dark ? "bg-slate-900 border-slate-900 text-white" : "bg-white"}`}>
+      <CardContent className="p-4 flex flex-col gap-3 h-full">
+        <div className="flex items-center justify-between gap-2">
+          <span className={`text-sm font-semibold ${dark ? "text-slate-300" : "text-muted-foreground"}`}>{label}</span>
+          <span className={`grid place-items-center w-9 h-9 rounded-lg shrink-0 ${dark ? "bg-white/10 text-white" : KPI_TONES[tone]}`}>
+            <Icon className="w-5 h-5" />
+          </span>
+        </div>
+        <div className={`text-2xl font-black tabular-nums leading-none ${valueClass}`}>{value}</div>
+        {children}
+        {sub && <p className={`text-[13px] font-semibold mt-auto ${dark ? "text-slate-300" : "text-muted-foreground"}`}>{sub}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** One bar split into parts by value: how a figure is made up. */
+function MixBar({ parts, dark = false }: { parts: { label: string; value: number; className: string }[]; dark?: boolean }) {
+  const total = parts.reduce((sum, p) => sum + Math.max(0, p.value), 0)
+  return (
+    <div className={`flex h-2 w-full overflow-hidden rounded-full ${dark ? "bg-white/10" : "bg-slate-100"}`}>
+      {total > 0 && parts.map((p, i) => p.value > 0 && (
+        <div key={i} className={p.className} style={{ width: `${(p.value / total) * 100}%` }} title={p.label ? `${p.label} ${formatMoney(p.value)}` : undefined} />
+      ))}
+    </div>
+  )
+}
+
+/** Sales by trading hour, as small bars: when the money came in. */
+function HourBars({ hours }: { hours: { hour: number; revenue: number }[] }) {
+  const max = Math.max(1, ...hours.map((h) => h.revenue))
+  return (
+    <div className="flex items-end gap-[2px] h-8" aria-hidden>
+      {hours.map((h) => (
+        <div key={h.hour} className={`flex-1 rounded-sm ${h.revenue > 0 ? "bg-sky-400" : "bg-slate-100"}`}
+          style={{ height: `${Math.max(8, (h.revenue / max) * 100)}%` }} title={`${h.hour}:00 ${formatMoney(h.revenue)}`} />
+      ))}
+    </div>
+  )
+}
+
+/** Pour cost on a 0-60% scale, with the 20-35% target shaded. */
+function PourGauge({ pct }: { pct: number | null }) {
+  const scale = 60
+  const pos = pct === null ? null : Math.min(100, Math.max(0, (pct / scale) * 100))
+  return (
+    <div className="relative h-2 rounded-full bg-slate-100 my-1" aria-hidden>
+      <div className="absolute inset-y-0 rounded-full bg-emerald-200" style={{ left: `${(20 / scale) * 100}%`, width: `${(15 / scale) * 100}%` }} />
+      {pos !== null && (
+        <div className={`absolute -top-1 h-4 w-1.5 rounded-full ${pct! <= 35 ? "bg-emerald-600" : "bg-rose-600"}`} style={{ left: `calc(${pos}% - 3px)` }} />
+      )}
     </div>
   )
 }

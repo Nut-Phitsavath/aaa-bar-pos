@@ -69,7 +69,7 @@ export async function GET(request: Request) {
                 customer: { select: { name: true } },
                 orders: {
                     where: COUNTED_ORDER,
-                    select: { status: true, total: true, tax: true, waiter: { select: { name: true } } },
+                    select: { status: true, total: true, waiter: { select: { name: true } } },
                 },
                 payments: { select: { method: true, amount: true, paymentStatus: true, voidedAt: true } },
             },
@@ -94,7 +94,6 @@ export async function GET(request: Request) {
                 Gross: gross,
                 Discount: gross - total,
                 Total: total,
-                VAT: s.orders.reduce((n, o) => n + (o.tax ?? 0), 0),
                 // Split tender has no single method, so say so rather than
                 // picking whichever leg happened to close the bill.
                 Paid_By: Array.from(new Set(s.payments.filter(isConfirmed).map((p) => p.method))).join(' + '),
@@ -105,14 +104,14 @@ export async function GET(request: Request) {
         // Counter sales never touch a session and would otherwise be missing.
         const walkIns = await prisma.order.findMany({
             where: { ...period, ...COUNTED_ORDER, sessionId: null },
-            select: { orderNumber: true, createdAt: true, total: true, tax: true, paymentMethod: true },
+            select: { orderNumber: true, createdAt: true, total: true, paymentMethod: true },
             orderBy: { createdAt: 'asc' },
         })
         for (const o of walkIns) {
             bills.push({
                 Table: 'Counter', Area: '', Opened: o.createdAt, Closed: o.createdAt,
                 Minutes: 0, Rounds: 1, Servers: '', Customer: '',
-                Gross: o.total, Discount: 0, Total: o.total, VAT: o.tax ?? 0,
+                Gross: o.total, Discount: 0, Total: o.total,
                 Paid_By: o.paymentMethod, Owner_VIP: '',
             })
         }
@@ -154,7 +153,7 @@ export async function GET(request: Request) {
         // the screen it came from without adding anything up by hand.
         const countedOrders = await prisma.order.aggregate({
             where: { ...period, ...COUNTED_ORDER },
-            _sum: { total: true, tax: true },
+            _sum: { total: true },
             _count: true,
         })
         const discountedSessions = await prisma.tableSession.findMany({
@@ -178,7 +177,6 @@ export async function GET(request: Request) {
             { Figure: 'Gross', Value: gross },
             { Figure: 'Table discounts', Value: discounts },
             { Figure: 'Net (billed)', Value: gross - discounts },
-            { Figure: 'VAT', Value: countedOrders._sum.tax ?? 0 },
             { Figure: 'Exported by', Value: user.name ?? user.id },
             { Figure: 'Exported at', Value: clockNow() },
         ]

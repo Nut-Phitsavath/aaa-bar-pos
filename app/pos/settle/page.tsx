@@ -13,7 +13,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban, Users } from "lucide-react"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
-import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency } from "@/lib/currency"
+import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency, otherCurrencyLine } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount, splitShares } from "@/lib/payments"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
@@ -548,6 +548,17 @@ function SettleScreen() {
                         <span className="text-base font-black text-rose-600">{t.balance_due}</span>
                         <span className="text-2xl font-black text-rose-600 tabular-nums">{formatMoney(bill.balance)}</span>
                     </div>
+                    {/* The same balance in the other currency (baht on a kip
+                        till, kip on a baht till) at the bill's rate. */}
+                    {(() => {
+                        const other = otherCurrencyLine(bill.balance, bill.fxRateLAK)
+                        return other ? (
+                            <div className="flex justify-between text-sm text-slate-500 tabular-nums">
+                                <span>{other.rate}</span>
+                                <span className="font-bold">{other.amount}</span>
+                            </div>
+                        ) : null
+                    })()}
                 </div>
             </aside>
 
