@@ -15,6 +15,13 @@
 /** Fired on window when a bill was closed from outside the floor screen. */
 export const TABLES_CHANGED_EVENT = 'tables:changed'
 
+/**
+ * Bills this till is closing as empty right now. The floor draws them free at
+ * once instead of showing the table occupied until the close comes back.
+ * Cleared when the close answers, and TABLES_CHANGED_EVENT re-reads the floor.
+ */
+export const freeingBills = new Set<string>()
+
 type BillLike = { status: string; orders: { status: string }[]; total: number; balance: number }
 
 /** `unsentCart` is the raw localStorage value of this bill's cart (lib/cart-storage). */

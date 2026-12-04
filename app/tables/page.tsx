@@ -25,7 +25,7 @@ import { useConfirm } from "@/components/confirm-provider"
 import { isCounter } from "@/lib/counter"
 import { nextSlots, nudge } from "@/lib/reserve-time"
 import { billLabel, orderBills } from "@/lib/table-ops"
-import { TABLES_CHANGED_EVENT } from "@/lib/empty-bill"
+import { TABLES_CHANGED_EVENT, freeingBills } from "@/lib/empty-bill"
 
 type TableBill = {
   id: string
@@ -131,7 +131,12 @@ export default function TablesPage() {
     try {
       const res = await fetch("/api/tables")
       if (!res.ok) return
-      setTables(await res.json())
+      // A bill this till is closing as empty already counts as gone.
+      const floor: typeof tables = await res.json()
+      setTables(floor.map((x) => {
+        const sessions = x.sessions.filter((s) => !freeingBills.has(s.id))
+        return { ...x, sessions, session: x.session && freeingBills.has(x.session.id) ? (sessions[0] ?? null) : x.session }
+      }))
     } catch {
       // A tablet that dropped off the wifi keeps showing the last known floor
       // rather than blanking mid-service.

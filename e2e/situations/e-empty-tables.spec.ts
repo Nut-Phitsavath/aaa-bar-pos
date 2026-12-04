@@ -175,3 +175,21 @@ test('E10 split table on the till: open bill B, void it on the till, then back',
     await expect.poll(async () => (await tableRow(api, tableId)).sessions.map((s: any) => s.id)).toEqual([a])
     await till.screenshot({ path: test.info().outputPath('e10-floor.png') })
 })
+
+test('E11 an empty table shows free on the floor at once, not after the close comes back', async ({ api, till }) => {
+    await newNight(api, till, '2027-02-11')
+    const { tableId } = await makeTable(api, 'E11')
+    const { sessionId } = await openTab(api, tableId)
+    // Hold the close so the floor cannot learn the table is free from the server.
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    await till.route('**/api/table-sessions/*/close', async (r) => { await gate; await r.continue() })
+
+    await ticketShowing(till, sessionId)
+    await backToFloor(till)
+    await expect(till.getByRole('button', { name: /^S-E11, Free$/ })).toBeVisible({ timeout: 3000 })
+
+    release()
+    await expect.poll(async () => (await bill(api, sessionId)).status).toBe('CLOSED')
+    expect(await openSessions(api, tableId)).toHaveLength(0)
+})

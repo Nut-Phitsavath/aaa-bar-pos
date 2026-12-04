@@ -7,7 +7,7 @@ import { TicketPanel, type TicketBill } from "@/components/pos/ticket-panel"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { cartKey, COUNTER_CART_KEY } from "@/lib/cart-storage"
-import { isLeftEmpty, TABLES_CHANGED_EVENT } from "@/lib/empty-bill"
+import { isLeftEmpty, TABLES_CHANGED_EVENT, freeingBills } from "@/lib/empty-bill"
 import { SessionBanner, type Waiter } from "@/components/session-banner"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,6 @@ import { Badge } from "@/components/ui/badge"
 import { formatMoney, calculateChange } from "@/lib/currency"
 import { counterTenders } from "@/lib/bills"
 import { promoBlocker, promoDiscountFor, type PromoBlocker } from "@/lib/promotions"
-import { recentDuplicates, type DuplicateWarning } from "@/lib/duplicates"
 import { PaymentQR } from "@/components/payment-qr"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { MenuItemCard } from "@/components/menu-item-card"
@@ -99,15 +98,27 @@ const MenuCard = memo(function MenuCard({ item, index, onClick }: {
 // Dev StrictMode unmounts and remounts every effect once; freeing an empty
 // table waits a beat so that remount can call it off rather than closing the
 // bill under the screen that is still showing it.
+const SEND_AFTER_IDLE_MS = 30_000
+
+/** The cart minus what was just sent, by quantity per line. */
+function takeSent<L extends { id: string; quantity: number }>(cart: L[], sent: L[]): L[] {
+  const gone = new Map(sent.map((l) => [l.id, l.quantity]))
+  return cart.flatMap((l) => {
+    const left = l.quantity - (gone.get(l.id) ?? 0)
+    return left > 0 ? [left === l.quantity ? l : { ...l, quantity: left }] : []
+  })
+}
+
 const pendingEmptyClose = new Map<string, ReturnType<typeof setTimeout>>()
 
 function cancelEmptyClose(sessionId: string) {
   const timer = pendingEmptyClose.get(sessionId)
-  if (timer) { clearTimeout(timer); pendingEmptyClose.delete(sessionId) }
+  if (timer) { clearTimeout(timer); pendingEmptyClose.delete(sessionId); freeingBills.delete(sessionId) }
 }
 
 function scheduleEmptyClose(sessionId: string) {
   cancelEmptyClose(sessionId)
+  freeingBills.add(sessionId)
   pendingEmptyClose.set(sessionId, setTimeout(() => {
     pendingEmptyClose.delete(sessionId)
     fetch(`/api/table-sessions/${sessionId}/close`, {
@@ -116,8 +127,13 @@ function scheduleEmptyClose(sessionId: string) {
       body: JSON.stringify({ ifEmpty: true }),
       keepalive: true,
     })
-      .then((res) => { if (res.ok) window.dispatchEvent(new Event(TABLES_CHANGED_EVENT)) })
       .catch(() => { /* the floor's own close-empty button is still there */ })
+      // Either way the floor re-reads: free if it closed, back to occupied if
+      // the server refused (a round from another device) or the call failed.
+      .finally(() => {
+        freeingBills.delete(sessionId)
+        window.dispatchEvent(new Event(TABLES_CHANGED_EVENT))
+      })
   }, 300))
 }
 
@@ -195,7 +211,6 @@ function POSPageInner() {
   }, [sessionIdParam, router])
   const [session, setSession] = useState<TicketBill | null>(null)
   /** Lines this table was already served minutes ago, pending a yes or no. */
-  const [duplicateWarnings, setDuplicateWarnings] = useState<DuplicateWarning[]>([])
   const [receiptSrc, setReceiptSrc] = useState<string | null>(null)
   const [waiters, setWaiters] = useState<Waiter[]>([])
   const [waiterId, setWaiterId] = useState("")
@@ -538,20 +553,41 @@ function POSPageInner() {
    * its stock is deducted server-side because the drink has left the shelf, and
    * the money is only booked when the bill is settled.
    */
-  const performSend = useCallback(async () => {
-    if (!session || cart.length === 0) return
-    if (!waiterId) { toast.error(t.waiter_required); return }
+  // Read through refs, not the closure: the leave-the-table send runs in an
+  // effect cleanup after the screen has already moved to the next bill.
+  const waiterRef = useRef(waiterId)
+  useEffect(() => { waiterRef.current = waiterId }, [waiterId])
+  const onScreenRef = useRef(sessionIdParam)
+  // Cleared on the way out, so a send finishing after Floor (unmounted) or a
+  // bill switch updates storage rather than a screen that is gone.
+  useEffect(() => {
+    onScreenRef.current = sessionIdParam
+    return () => { onScreenRef.current = null }
+  }, [sessionIdParam])
+  const sendingRef = useRef(false)
 
+  /** Send these lines to that bill as one round. True when saved or nothing to send. */
+  const sendLines = useCallback(async (sessionId: string, lines: CartItem[]): Promise<boolean> => {
+    if (lines.length === 0) return true
+    // A second trigger (double tap, the idle timer firing during Print) must
+    // not post the same lines twice.
+    if (sendingRef.current) return false
+    const waiter = waiterRef.current
+    if (!waiter) { toast.error(t.waiter_required); return false }
+
+    // The server reprices every line; a table round carries no promo or loyalty.
+    const subtotal = Math.round(lines.reduce((sum, i) => sum + i.price * i.quantity, 0))
+    sendingRef.current = true
     setIsProcessing(true)
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId: session.id,
-          waiterId,
+          sessionId,
+          waiterId: waiter,
           status: "SENT",
-          items: cart.map((i) => ({
+          items: lines.map((i) => ({
             menuId: i.menuId,
             name: i.localName ? `${i.localName} (${i.name})` : i.name,
             price: i.price,
@@ -561,16 +597,32 @@ function POSPageInner() {
             isTakeaway: i.isTakeaway,
             note: i.note
           })),
-          total,
+          total: subtotal,
           subtotal,
-          tax,
+          tax: 0,
           discount: 0
         })
       })
 
       if (res.ok) {
-        setCart([])
-        await loadSession()
+        // Only the lines that went: anything tapped while this was in flight
+        // stays NEW. Both the screen and the stored cart, because the bill
+        // these came from may no longer be the one on screen.
+        // By quantity, not by line: a line id is drink + options, so a second
+        // Tiger tapped mid-flight is the same line at x2 and one of them is unsent.
+        // The screen only if this bill is still on it: after a bill switch the
+        // screen holds the other bill, whose lines can share these ids.
+        if (sessionId === onScreenRef.current) {
+          setCart((prev) => takeSent(prev, lines))
+          await loadSession()
+        } else {
+          const stored = localStorage.getItem(cartKey(sessionId))
+          const rest = stored ? takeSent(JSON.parse(stored) as CartItem[], lines) : []
+          if (rest.length) localStorage.setItem(cartKey(sessionId), JSON.stringify(rest))
+          else localStorage.removeItem(cartKey(sessionId))
+          // The floor read this table before the round landed; have it re-read now.
+          window.dispatchEvent(new Event(TABLES_CHANGED_EVENT))
+        }
         toast.success(t.order_sent)
 
         // A docket that never printed is food nobody is making. The round is
@@ -580,35 +632,50 @@ function POSPageInner() {
         for (const docket of failed) {
           toast.error(`${docket.station}: ${t.printer_unreachable}`)
         }
-      } else {
-        const err = await res.json().catch(() => ({}))
-        toast.error(err.error || "Failed to send order")
+        return true
       }
+      const err = await res.json().catch(() => ({}))
+      toast.error(err.error || "Failed to send order")
+      return false
     } catch {
       toast.error("Failed to send order")
+      return false
     } finally {
+      sendingRef.current = false
       setIsProcessing(false)
     }
-  }, [session, cart, waiterId, total, subtotal, tax, loadSession, t])
+  }, [loadSession, t])
 
-  /**
-   * The duplicate case req #5 names: a guest asks two servers, both key it.
-   *
-   * A warning rather than a block - only the person at the table can tell a
-   * duplicate from a second round - and it asks before the drink is poured
-   * instead of leaving it to be voided after it arrives.
-   */
-  const sendToTable = useCallback(() => {
-    if (!session || cart.length === 0) return
-    if (!waiterId) { toast.error(t.waiter_required); return }
+  /** Send the new lines on the bill on screen; Print, Settle and Table call this first. */
+  const flush = useCallback(
+    () => (sessionIdParam ? sendLines(sessionIdParam, cart) : Promise.resolve(true)),
+    [sessionIdParam, cart, sendLines]
+  )
 
-    const duplicates = recentDuplicates(cart, session.orders)
-    if (duplicates.length > 0) {
-      setDuplicateWarnings(duplicates)
-      return
+  // Samba-style: leaving the bill sends what was tapped on it. Declared after
+  // the empty-close effect on purpose - cleanups run in order, so that check
+  // still sees these lines in storage and does not free the table.
+  // Refs, because this cleanup runs after the screen has moved on: cartRef
+  // still holds the outgoing bill's lines, sendLinesRef the latest function.
+  const cartRef = useRef(cart)
+  useEffect(() => { cartRef.current = cart }, [cart])
+  const sendLinesRef = useRef(sendLines)
+  useEffect(() => { sendLinesRef.current = sendLines }, [sendLines])
+  useEffect(() => {
+    if (!sessionIdParam) return
+    return () => {
+      if (cartRef.current.length) void sendLinesRef.current(sessionIdParam, cartRef.current)
     }
-    void performSend()
-  }, [session, cart, waiterId, performSend, t])
+  }, [sessionIdParam])
+
+  // A round must not sit unsent when staff walk away: 30 s after the last tap.
+  // Keyed on the cart alone - the 5 s bill poll re-renders, and restarting the
+  // wait on every render would mean it never runs out.
+  useEffect(() => {
+    if (!sessionIdParam || cart.length === 0) return
+    const id = setTimeout(() => { void sendLinesRef.current(sessionIdParam, cartRef.current) }, SEND_AFTER_IDLE_MS)
+    return () => clearTimeout(id)
+  }, [sessionIdParam, cart])
 
   const handleCheckout = useCallback(async () => {
     if (!beeperNumber) {
@@ -1541,7 +1608,7 @@ function POSPageInner() {
             )
           }
           onRemove={(lineId) => setCart((prev) => prev.filter((i) => i.id !== lineId))}
-          onSend={sendToTable}
+          flush={flush}
           onPrint={() => printBill()}
           onVoided={loadSession}
           busy={isProcessing}
@@ -1713,38 +1780,6 @@ function POSPageInner() {
             <span className="text-amber-800">{formatMoney(total)}</span>
           </div>
         </div>
-
-        {/* Already sent to this table minutes ago - two servers, one guest. */}
-        <AlertDialog
-          open={duplicateWarnings.length > 0}
-          onOpenChange={(open) => { if (!open) setDuplicateWarnings([]) }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t.duplicate_order_title}</AlertDialogTitle>
-              <AlertDialogDescription>{t.duplicate_order_desc}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <ul className="space-y-1 text-sm">
-              {duplicateWarnings.map((d, i) => (
-                <li key={i} className="flex justify-between gap-4 rounded-lg bg-amber-50 px-3 py-2">
-                  <span className="font-semibold">{d.quantity}× {d.name}</span>
-                  <span className="text-muted-foreground">
-                    {d.waiter ? `${d.waiter} · ` : ""}{d.minutesAgo === 0 ? t.just_now : `${d.minutesAgo} ${t.minutes_ago}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setDuplicateWarnings([])}>{t.cancel}</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-amber-600 hover:bg-amber-700"
-                onClick={() => { setDuplicateWarnings([]); void performSend() }}
-              >
-                {t.send_anyway}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
 
         {/* Resume Warning Dialog */}
         <AlertDialog open={isResumeWarningOpen} onOpenChange={setIsResumeWarningOpen}>
@@ -1988,7 +2023,7 @@ function POSPageInner() {
             className="w-full h-14 text-lg bg-amber-600 hover:bg-amber-700 text-amber-950"
             size="lg"
             disabled={cart.length === 0 || isProcessing}
-            onClick={sendToTable}
+            onClick={() => void flush()}
           >
             {isProcessing ? `${t.send_order}…` : `${t.send_order} → ${session.table.name}`}
           </Button>

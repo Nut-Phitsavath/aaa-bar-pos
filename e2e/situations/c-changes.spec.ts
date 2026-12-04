@@ -96,22 +96,179 @@ test('C3 two tills on one table: both rounds show, numbered, each under its wait
     }
 })
 
-test('C4 an impatient double tap on Send: exactly one round goes out', async ({ api, till }) => {
-    // TC-ORD-005. 1 Tiger keyed on the till, Send tapped twice in a row.
-    await newNight(api, till, '2026-12-30')
-    const { tableId } = await makeTable(api, 'C4')
+/** A table with Mai picked and the till on it: the start of every tap-to-order test. */
+async function onTable(api: any, till: any, id: string, date: string, waiter: string | null = 'Mai') {
+    await newNight(api, till, date)
+    const { tableId } = await makeTable(api, id)
     const { sessionId } = await openTab(api, tableId)
-    await pickWaiter(till, api, 'Mai')
+    if (waiter) await pickWaiter(till, api, waiter)
     await till.goto(`/pos?session=${sessionId}`)
+    return sessionId as string
+}
+const liveRounds = async (api: any, sessionId: string) =>
+    (await bill(api, sessionId)).orders.filter((o: any) => o.status !== 'CANCELLED')
+
+test('C4 Print Bill with new lines sends them first: no Send button, one round of 1 Tiger', async ({ api, till }) => {
+    // Samba-style: a tap is the order; there is nothing to confirm.
+    const sessionId = await onTable(api, till, 'C4', '2026-12-30')
     await till.getByText('Tiger', { exact: true }).first().tap()
-    const send = till.getByRole('button', { name: /^Send$/ }).first()
-    await Promise.all([send.tap(), send.tap({ force: true })])
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
+    await expect(till.getByRole('button', { name: /^Send$/ })).toHaveCount(0)
+    await till.getByRole('button', { name: 'Print Bill' }).tap()
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(55)
+})
+
+test('C4s Settle Bill with new lines sends them first, then opens the pay screen', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4s', '2026-12-30')
+    await till.getByText('Tiger', { exact: true }).first().tap()
+    await till.getByRole('button', { name: 'Settle Bill' }).tap()
+    await expect(till).toHaveURL(/\/pos\/settle/)
+    expect((await bill(api, sessionId)).total).toBe(55)
+})
+
+test('C4b Print Bill tapped twice fast: exactly one round goes out', async ({ api, till }) => {
+    // TC-ORD-005, on Print now that Send is gone.
+    const sessionId = await onTable(api, till, 'C4b', '2026-12-30')
+    await till.getByText('Tiger', { exact: true }).first().tap()
+    const print = till.getByRole('button', { name: 'Print Bill' })
+    await expect(print).toBeEnabled()
+    // Both forced: the second lands while the first send has the button busy.
+    await Promise.all([print.tap({ force: true }), print.tap({ force: true })])
     await till.waitForTimeout(3000)
-    const rounds = (await bill(api, sessionId)).orders.filter((o: any) => o.status !== 'CANCELLED')
-    await soft(till, `C4 one round of 1 Tiger, not two (got ${rounds.length})`, async () => {
+    const rounds = await liveRounds(api, sessionId)
+    await soft(till, `C4b one round of 1 Tiger, not two (got ${rounds.length})`, async () => {
         expect(rounds.length).toBe(1)
         expect((await bill(api, sessionId)).total).toBe(55)
     })
+})
+
+const tapItem = async (till: any, name: string) => {
+    await till.getByText(name, { exact: true }).first().tap()
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
+}
+const leave = (till: any) => till.getByRole('button', { name: 'Floor' }).tap()
+
+test('C4c leaving with Floor sends the round, and the table stays open', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4c', '2026-12-30')
+    await tapItem(till, 'Tiger')
+    await tapItem(till, 'Tiger')
+    await leave(till)
+    await expect(till).toHaveURL(/\/tables/)
+    // The floor shows the round as soon as it lands, not at its next 5 s poll.
+    await expect(till.getByRole('button', { name: /^S-C4c, .*110/ })).toBeVisible({ timeout: 2500 })
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(110)
+    expect((await liveRounds(api, sessionId)).length).toBe(1)
+    expect((await bill(api, sessionId)).status).not.toBe('CLOSED')
+    // Back on the table: the sent lines are not still waiting to go a second time.
+    await till.getByRole('button', { name: /^S-C4c,/ }).tap()
+    await expect(till.getByRole('button', { name: 'Floor' })).toBeVisible()
+    await till.waitForTimeout(1500)
+    await expect(till.getByText('NEW', { exact: true })).toHaveCount(0)
+})
+
+test('C4d no waiter picked: nothing is sent and the lines are still there on return', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4d', '2026-12-30', null)
+    await tapItem(till, 'Tiger')
+    await leave(till)
+    await expect(till).toHaveURL(/\/tables/)
+    await till.goto(`/pos?session=${sessionId}`)
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
+    expect((await bill(api, sessionId)).total).toBe(0)
+})
+
+test('C4e the send fails on leaving: the lines are still there on return', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4e', '2026-12-30')
+    await tapItem(till, 'Tiger')
+    await till.route('**/api/orders', (r: any) => r.request().method() === 'POST' ? r.abort() : r.continue())
+    await leave(till)
+    await expect(till).toHaveURL(/\/tables/)
+    await till.unroute('**/api/orders')
+    await till.goto(`/pos?session=${sessionId}`)
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
+    expect((await bill(api, sessionId)).total).toBe(0)
+})
+
+test('C4f a tap made while a send is in flight stays NEW', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4f', '2026-12-30')
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    let posted = 0
+    await till.route('**/api/orders', async (r: any) => {
+        if (r.request().method() === 'POST') { posted++; await gate }
+        await r.continue()
+    })
+    await tapItem(till, 'Tiger')
+    await till.clock.runFor(30_000) // the idle send starts and is held at the gate
+    await expect.poll(() => posted).toBe(1)
+    await till.getByText('Heineken', { exact: true }).first().tap()
+    release()
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(55)
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
+    await expect(till.getByText('Heineken').first()).toBeVisible()
+})
+
+test('C4g lines tapped on one bill go to that bill when switching to the other bill of a split table', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4g', '2026-12-30')
+    await sendRound(api, sessionId, 'Mai', [{ item: 'Beer Lao', qty: 2 }])
+    const bl = (await lines(api, sessionId)).find((l: any) => l.name.includes('Beer Lao'))
+    const split = await expectStatus(await api.post(`/api/table-sessions/${sessionId}/split`, { data: { items: [{ itemId: bl.id, quantity: 1 }] } }), 200)
+    await till.goto(`/pos?session=${sessionId}`)
+    await tapItem(till, 'Tiger')
+    await till.getByRole('button', { name: /bills/ }).tap()
+    await till.getByRole('dialog').locator('button.h-16:not([disabled])').first().tap()
+    await expect(till).not.toHaveURL(new RegExp(sessionId))
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(45 + 55)
+    const other = split.sessionId ?? split.newSessionId ?? split.id
+    if (other) expect((await bill(api, other)).total).toBe(45)
+})
+
+
+/** Hold every POST /api/orders until release() is called. */
+async function holdSends(till: any) {
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const state = { posted: 0, release: () => release() }
+    await till.route('**/api/orders', async (r: any) => {
+        if (r.request().method() === 'POST') { state.posted++; await gate }
+        await r.continue()
+    })
+    return state
+}
+
+test('C4h the same drink tapped again during a send: the extra one stays NEW and is billed', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4h', '2026-12-30')
+    const hold = await holdSends(till)
+    await tapItem(till, 'Tiger')
+    await till.clock.runFor(30_000)
+    await expect.poll(() => hold.posted).toBe(1)
+    await till.getByText('Tiger', { exact: true }).first().tap() // the line goes to x2 mid-flight
+    hold.release()
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(55)
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
+    await till.clock.runFor(30_000)
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(110)
+})
+
+test('C4i switching bills mid-send: the same drink tapped on the new bill stays, and the old bill does not come back on screen', async ({ api, till }) => {
+    // Banner bill switch: the screen does not remount, so the old bill's send finishes inside it.
+    const a = await onTable(api, till, 'C4i', '2026-12-30')
+    await sendRound(api, a, 'Mai', [{ item: 'Beer Lao', qty: 2 }])
+    const bl = (await lines(api, a)).find((l: any) => l.name.includes('Beer Lao'))
+    await expectStatus(await api.post(`/api/table-sessions/${a}/split`, { data: { items: [{ itemId: bl.id, quantity: 1 }] } }), 200)
+    await till.goto(`/pos?session=${a}`)
+    const hold = await holdSends(till)
+    await tapItem(till, 'Tiger')
+    await till.getByRole('button', { name: /bills/ }).tap()
+    await till.getByRole('dialog').locator('button.h-16:not([disabled])').first().tap()
+    await expect(till).not.toHaveURL(new RegExp(a))
+    await expect.poll(() => hold.posted).toBe(1) // A's send, held
+    await expect(till.getByText('S-C4i-b', { exact: true }).first()).toBeVisible()
+    await tapItem(till, 'Tiger') // same drink, same line id, on bill B
+    hold.release()
+    await expect.poll(async () => (await bill(api, a)).total).toBe(100)
+    await till.waitForTimeout(1500) // inside the 5 s poll
+    await expect(till.getByText('S-C4i-a', { exact: true })).toHaveCount(0)
+    await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
 })
 
 test('C5 the till is reloaded in the middle of taking cash', async ({ api, till }) => {
@@ -171,24 +328,17 @@ test('C7 a table is split, then a new round is sent to the same table', async ({
     await soft(till, 'C7 the original bill is 2 Heineken + 1 Tiger = 175', async () => { expect((await bill(api, sessionId)).total).toBe(175) })
 })
 
-test('C8 the same drinks are sent twice to one table within a few minutes', async ({ api, till }) => {
-    // TC-ORD-004. Nok sends 2 Heineken; a minute later Mai keys 2 Heineken on the till.
-    await newNight(api, till, '2027-01-03')
-    const { tableId } = await makeTable(api, 'C8')
-    const { sessionId } = await openTab(api, tableId)
-    await sendRound(api, sessionId, 'Nok', [{ item: 'Heineken', qty: 2 }])
-    await pickWaiter(till, api, 'Mai')
-    await till.goto(`/pos?session=${sessionId}`)
+test('C8 a tap left alone is sent after 30 seconds, and each tap restarts the wait', async ({ api, till }) => {
+    // Samba-style: nobody presses Send, so a round must not sit unsent when staff walk away.
+    const sessionId = await onTable(api, till, 'C8', '2027-01-03')
+    await tapItem(till, 'Heineken')
+    await till.clock.runFor(20_000)
     await till.getByText('Heineken', { exact: true }).first().tap()
-    await till.getByText('Heineken', { exact: true }).first().tap()
-    await till.getByRole('button', { name: /^Send$/ }).first().tap()
-    await soft(till, 'C8 the till warns "This table was already served this"', async () => {
-        await expect(till.getByText(/already served this/i).first()).toBeVisible({ timeout: 5000 })
-    })
-    const anyway = till.getByRole('button', { name: /send anyway/i }).first()
-    if (await anyway.waitFor({ timeout: 2000 }).then(() => true, () => false)) await anyway.tap()
-    await till.waitForTimeout(2000)
-    await soft(till, 'C8 "Send anyway" still sends it (4 Heineken, 240)', async () => { expect((await bill(api, sessionId)).total).toBe(240) })
+    await till.clock.runFor(20_000)
+    expect((await bill(api, sessionId)).total).toBe(0) // 20 s since the last tap: not yet
+    await till.clock.runFor(10_000)
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(120)
+    expect((await liveRounds(api, sessionId)).length).toBe(1)
 })
 
 test('C9 a table moves to another table mid-night', async ({ api, till }) => {
@@ -264,4 +414,24 @@ test('C12 on the till, the only round on a table is voided: the till goes back t
     await soft(till, 'C12 the table has no open bill, so the floor plan shows it free', async () => { expect(t.sessions).toHaveLength(0) })
     // A round was served, so its glass is still on the table.
     await soft(till, 'C12 the table is marked for clearing (a drink was served)', async () => { expect(t.needsClearing).toBe(true) })
+})
+
+test('C11 Table > Send and Merge name each half of a split table (S-C11a-a, S-C11a-b), not the table twice', async ({ api, till }) => {
+    await newNight(api, till, '2027-01-08')
+    const a = await makeTable(api, 'C11a')
+    const b = await makeTable(api, 'C11b')
+    const { sessionId: aId } = await openTab(api, a.tableId)
+    await sendRound(api, aId, 'Mai', [{ item: 'Beer Lao', qty: 2 }])
+    const bl = (await lines(api, aId)).find((l: any) => l.name.includes('Beer Lao'))
+    await expectStatus(await api.post(`/api/table-sessions/${aId}/split`, { data: { items: [{ itemId: bl.id, quantity: 1 }] } }), 200)
+    const { sessionId: bId } = await openTab(api, b.tableId)
+    await sendRound(api, bId, 'Mai', [{ item: 'Tiger', qty: 1 }])
+
+    await till.goto(`/pos?session=${bId}`)
+    await till.getByRole('button', { name: 'Table', exact: true }).tap()
+    for (const tab of ['Send', 'Merge']) {
+        await till.getByRole('dialog').getByRole('button', { name: tab, exact: true }).tap()
+        await expect(till.getByRole('dialog').getByText('S-C11a-a', { exact: true })).toBeVisible()
+        await expect(till.getByRole('dialog').getByText('S-C11a-b', { exact: true })).toBeVisible()
+    }
 })
