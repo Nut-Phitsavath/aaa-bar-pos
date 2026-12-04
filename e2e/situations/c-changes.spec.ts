@@ -154,6 +154,8 @@ test('C4c leaving with Floor sends the round, and the table stays open', async (
     await tapItem(till, 'Tiger')
     await leave(till)
     await expect(till).toHaveURL(/\/tables/)
+    // The floor shows the round as soon as it lands, not at its next 5 s poll.
+    await expect(till.getByRole('button', { name: /^S-C4c, .*110/ })).toBeVisible({ timeout: 2500 })
     await expect.poll(async () => (await bill(api, sessionId)).total).toBe(110)
     expect((await liveRounds(api, sessionId)).length).toBe(1)
     expect((await bill(api, sessionId)).status).not.toBe('CLOSED')

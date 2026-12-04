@@ -620,6 +620,8 @@ function POSPageInner() {
           const rest = stored ? takeSent(JSON.parse(stored) as CartItem[], lines) : []
           if (rest.length) localStorage.setItem(cartKey(sessionId), JSON.stringify(rest))
           else localStorage.removeItem(cartKey(sessionId))
+          // The floor read this table before the round landed; have it re-read now.
+          window.dispatchEvent(new Event(TABLES_CHANGED_EVENT))
         }
         toast.success(t.order_sent)
 
