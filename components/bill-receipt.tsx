@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatMoney, formatLAK, thbToLak, shopCurrency } from "@/lib/currency"
+import { formatMoney, formatLAK, thbToLak, shopCurrency, otherCurrencyLine } from "@/lib/currency"
 import { billQrFor, billQrMode, decodeQrImage } from "@/lib/bank-qr"
 import { APP_NAME } from "@/lib/shop"
 import { QRCodeSVG } from "qrcode.react"
@@ -265,15 +265,19 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     <span className="whitespace-nowrap">{formatMoney(data.total)}</span>
                 </div>
 
-                {/* A baht till: the total in kip, and the rate it was struck at
-                    (req #17). A settled bill reads the rate stored on it, so a
-                    reprint next month says the same. A kip till has no line. */}
-                {shopCurrency() === "THB" && data.fxRateLAK ? (
-                    <div className="flex justify-between gap-4 opacity-70 text-[11px]">
-                        <span>1 ฿ = {data.fxRateLAK.toLocaleString("en-US")} ₭</span>
-                        <span>{formatLAK(thbToLak(data.total, data.fxRateLAK))}</span>
-                    </div>
-                ) : null}
+                {/* The total in the other currency, and the rate it was struck
+                    at (req #17): baht under a kip total, kip under a baht one.
+                    A settled bill reads the rate stored on it, so a reprint
+                    next month says the same. */}
+                {(() => {
+                    const other = otherCurrencyLine(data.total, data.fxRateLAK)
+                    return other ? (
+                        <div className="flex justify-between gap-4 opacity-70 text-[11px]">
+                            <span>{other.rate}</span>
+                            <span>{other.amount}</span>
+                        </div>
+                    ) : null
+                })()}
 
                 {/* How it was paid: one line per method, so a split bill says
                     what came in each way and a comp reads as a comp rather

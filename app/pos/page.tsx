@@ -7,6 +7,7 @@ import { TicketPanel, type TicketBill } from "@/components/pos/ticket-panel"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { cartKey, COUNTER_CART_KEY } from "@/lib/cart-storage"
+import { isLeftEmpty, TABLES_CHANGED_EVENT } from "@/lib/empty-bill"
 import { SessionBanner, type Waiter } from "@/components/session-banner"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -94,6 +95,31 @@ const MenuCard = memo(function MenuCard({ item, index, onClick }: {
     />
   )
 })
+
+// Dev StrictMode unmounts and remounts every effect once; freeing an empty
+// table waits a beat so that remount can call it off rather than closing the
+// bill under the screen that is still showing it.
+const pendingEmptyClose = new Map<string, ReturnType<typeof setTimeout>>()
+
+function cancelEmptyClose(sessionId: string) {
+  const timer = pendingEmptyClose.get(sessionId)
+  if (timer) { clearTimeout(timer); pendingEmptyClose.delete(sessionId) }
+}
+
+function scheduleEmptyClose(sessionId: string) {
+  cancelEmptyClose(sessionId)
+  pendingEmptyClose.set(sessionId, setTimeout(() => {
+    pendingEmptyClose.delete(sessionId)
+    fetch(`/api/table-sessions/${sessionId}/close`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ifEmpty: true }),
+      keepalive: true,
+    })
+      .then((res) => { if (res.ok) window.dispatchEvent(new Event(TABLES_CHANGED_EVENT)) })
+      .catch(() => { /* the floor's own close-empty button is still there */ })
+  }, 300))
+}
 
 function POSPageInner() {
   const [activeCategory, setActiveCategory] = useState("All")
@@ -191,6 +217,21 @@ function POSPageInner() {
   }, [sessionIdParam, router])
 
   useEffect(() => { loadSession() }, [loadSession])
+
+  // Walking back to the floor from a table with nothing rung up frees it
+  // (lib/empty-bill): no rounds, nothing paid, no unsent lines in its cart.
+  const sessionRef = useRef<TicketBill | null>(null)
+  useEffect(() => { sessionRef.current = session }, [session])
+  useEffect(() => {
+    if (!sessionIdParam) return
+    cancelEmptyClose(sessionIdParam)
+    return () => {
+      const bill = sessionRef.current
+      if (!bill || bill.id !== sessionIdParam) return
+      if (!isLeftEmpty(bill, localStorage.getItem(cartKey(sessionIdParam)))) return
+      scheduleEmptyClose(sessionIdParam)
+    }
+  }, [sessionIdParam])
 
   // The floor plan has polled every 5s since it shipped; this screen never did,
   // so a round rung up on a second device stayed invisible here until someone

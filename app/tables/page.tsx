@@ -25,6 +25,7 @@ import { useConfirm } from "@/components/confirm-provider"
 import { isCounter } from "@/lib/counter"
 import { nextSlots, nudge } from "@/lib/reserve-time"
 import { billLabel, orderBills } from "@/lib/table-ops"
+import { TABLES_CHANGED_EVENT } from "@/lib/empty-bill"
 
 type TableBill = {
   id: string
@@ -142,7 +143,13 @@ export default function TablesPage() {
   useEffect(() => {
     reload()
     const poll = setInterval(reload, POLL_MS)
-    return () => clearInterval(poll)
+    // The order screen just freed a table left empty: show it now, not at
+    // the next poll.
+    window.addEventListener(TABLES_CHANGED_EVENT, reload)
+    return () => {
+      clearInterval(poll)
+      window.removeEventListener(TABLES_CHANGED_EVENT, reload)
+    }
   }, [reload])
 
   useEffect(() => {
@@ -205,14 +212,21 @@ export default function TablesPage() {
     return value
   }, [t])
 
-  /** A bill with nothing on it and nothing paid: opened by mistake, or every
-   *  round voided. Settling it is meaningless, so it gets closed instead. */
-  const closeEmptyBill = async (sessionId: string) => {
-    setClosingEmpty(sessionId)
+  /** Bills with nothing on them and nothing paid: opened by mistake, every
+   *  round voided, or a split bill whose drinks all went to the other half.
+   *  Settling them is meaningless, so they get closed instead. ifEmpty makes
+   *  the server refuse any bill that picked up a round in the meantime. */
+  const closeEmptyBills = async (key: string, sessionIds: string[]) => {
+    setClosingEmpty(key)
     try {
-      const res = await fetch(`/api/table-sessions/${sessionId}/close`, { method: "POST" })
-      if (!res.ok) { notify.error(t.save_failed); return }
-      notify.success(t.table_freed)
+      const results = await Promise.all(sessionIds.map((id) =>
+        fetch(`/api/table-sessions/${id}/close`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ifEmpty: true }),
+        })))
+      if (results.some((res) => !res.ok)) notify.error(t.save_failed)
+      else notify.success(t.table_freed)
       await reload()
     } catch {
       notify.error(t.save_failed)
@@ -620,6 +634,13 @@ export default function TablesPage() {
               // what the table owes in total rather than half of it.
               const splitCount = table.sessions.length
               const tableTotal = table.sessions.reduce((sum, x) => sum + x.total, 0)
+              // Judged bill by bill, not on the first bill or the table's
+              // total: on a split table one half can be empty while the other
+              // still owes, and the empty half must not hold the table or be
+              // the bill "Settle" opens.
+              const isEmptyBill = (b: typeof table.sessions[number]) => b.orderCount === 0 && b.total === 0 && b.paid === 0
+              const emptyBills = table.sessions.filter(isEmptyBill)
+              const liveBills = table.sessions.filter((b) => !isEmptyBill(b))
               const isOpening = opening === table.id
               // The one answer, from the one resolver. Everything the card
               // colours or says reads off this.
@@ -792,20 +813,33 @@ export default function TablesPage() {
                             ticket to order, this goes straight to taking money.
                             There is no third "view the bill" screen - the ticket
                             already shows every round. */}
-                        {session.orderCount === 0 && tableTotal === 0 && session.paid === 0 ? (
+                        {liveBills.length > 0 && emptyBills.length > 0 && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); closeEmptyBills(`empty-${table.id}`, emptyBills.map((b) => b.id)) }}
+                            disabled={closingEmpty === `empty-${table.id}`}
+                            className="mt-3 w-full h-9 rounded-md text-xs font-bold border border-dashed border-slate-300 text-slate-600 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 transition-colors duration-150 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden />
+                            {t.close_empty_bill} {emptyBills.map((b) => billLabel(table.name, table.sessions, b.id)).join(", ")}
+                          </button>
+                        )}
+                        {liveBills.length === 0 ? (
                         <button
-                          onClick={(e) => { e.stopPropagation(); closeEmptyBill(session.id) }}
-                          disabled={closingEmpty === session.id}
+                          onClick={(e) => { e.stopPropagation(); closeEmptyBills(table.id, table.sessions.map((b) => b.id)) }}
+                          disabled={closingEmpty === table.id}
                           className="mt-3 w-full h-11 rounded-md text-sm font-bold border-2 border-slate-300 text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 transition-colors duration-150 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
                         >
                           <X className="w-3.5 h-3.5" aria-hidden />
-                          {closingEmpty === session.id ? `${t.close_empty_table}…` : t.close_empty_table}
+                          {closingEmpty === table.id ? `${t.close_empty_table}…` : t.close_empty_table}
                         </button>
                         ) : (
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
-                            router.push(`/pos/settle?session=${session.id}`)
+                            // One bill still owing: straight to it. Two or more
+                            // (a split table): ask which, among those that owe.
+                            if (liveBills.length > 1) setPickingBill({ ...table, sessions: liveBills })
+                            else router.push(`/pos/settle?session=${(liveBills[0] ?? session).id}`)
                           }}
                           /* Dark on the amber card, the same pairing the settle
                              screen's minimum-spend strip uses: on a surface that

@@ -399,10 +399,11 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* A baht till still charges OnePay in kip, so it needs the rate.
-              A kip till has nothing to convert and does not show it. Changing
-              it never touches a settled bill - each stores the rate it closed at. */}
-          {shopCurrency() === "THB" && (
+          {/* Both tills need the rate: every bill shows its total in the other
+              currency (baht on a kip till, kip on a baht till), and a baht
+              till charges OnePay in kip. Changing it never touches a settled
+              bill - each stores the rate it closed at. */}
+          {(
             <div className="mt-6 pt-5 border-t">
               <h3 className="font-semibold text-slate-900">{t.exchange_rates}</h3>
               <p className="text-sm text-muted-foreground mt-0.5">{t.exchange_rates_desc}</p>
