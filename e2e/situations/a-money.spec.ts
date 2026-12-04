@@ -337,6 +337,40 @@ test('A9 closing the night: the Z matches every sale, void, comp and payment of 
     await finding('fine', 'A9 Reports page after close', 'screenshot for a look', till)
 })
 
+test('A9b closing is refused for an open table; once it is settled, End Shift no longer lists it', async ({ api, till }) => {
+    // Found by the owner's tester (4 Dec 2026): the refusal's list stayed on
+    // screen after the table was settled, until the page was reloaded.
+    await newNight(api, till, '2027-02-11')
+    const { sessionId } = await openTab(api, (await makeTable(api, 'A9b')).tableId)
+    await sendRound(api, sessionId, 'Nok', [{ item: 'Tiger', qty: 1 }])
+    const openEndShift = async () => {
+        await till.getByRole('button', { name: /End Shift|\(End\)/ }).first().tap()
+        await expect(till.getByRole('button', { name: 'Confirm & Close Shift' })).toBeVisible()
+    }
+    const stillOpenNote = till.getByText(/These tables are still open/)
+
+    await till.goto('/tables')
+    await openEndShift()
+    await till.getByRole('dialog').first().getByRole('button', { name: '1', exact: true }).first().tap()
+    await tap(till, 'Confirm & Close Shift')
+    await till.getByRole('combobox').last().tap()
+    await till.getByRole('option', { name: /manager/i }).first().tap()
+    await keypad(till.getByRole('dialog').last() as any, MGR.managerPin)
+    await tap(till, 'Approve')
+    await soft(till, 'A9b closing with a table open is refused and names it', async () => {
+        await expect(stillOpenNote).toBeVisible()
+        await expect(till.getByText('S-A9b').first()).toBeVisible()
+    })
+
+    await pay(api, sessionId, [{ method: 'CASH', amount: 55 }])
+    await till.keyboard.press('Escape')
+    await openEndShift()
+    await soft(till, 'A9b reopened after the table is settled: the old list is gone', async () => {
+        await expect(stillOpenNote).toHaveCount(0)
+    })
+    await till.keyboard.press('Escape')
+})
+
 test('A10 a VIP table with a minimum spend comes in under it', async ({ api, till }) => {
     // TC-MIN-001. Minimum 1000; they drink 1 Heineken Bucket (5) = 280; the top-up is 720.
     await newNight(api, till, '2026-12-15')
