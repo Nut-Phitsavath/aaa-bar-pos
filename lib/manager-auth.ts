@@ -2,7 +2,11 @@ import { prisma } from './prisma'
 import bcrypt from 'bcryptjs'
 import { now as clockNow } from './clock'
 
-export const MANAGER_ROLES = ['ADMIN', 'MANAGER']
+/** Who may sign off a void, comp or discount: the owner, or a role with the approve tick. */
+export const APPROVER_WHERE = {
+    isActive: true,
+    OR: [{ role: 'ADMIN' }, { role: 'STAFF', accessRole: { canApprove: true } }],
+}
 
 /**
  * Failed-attempt throttle for manager approvals.
@@ -60,11 +64,11 @@ export async function verifyManager(username: string, pin: string): Promise<Appr
         return { ok: false, reason: 'TOO_MANY_ATTEMPTS', retryInMs: throttle.retryInMs }
     }
 
-    const user = await prisma.user.findUnique({ where: { username } })
+    const user = await prisma.user.findFirst({ where: { username, ...APPROVER_WHERE } })
 
     // One generic failure for "no such user", "not a manager" and "wrong PIN".
     // Distinguishing them would let anyone enumerate who can authorise a comp.
-    if (!user || !user.isActive || !MANAGER_ROLES.includes(user.role)) {
+    if (!user) {
         recordFailure(username)
         return { ok: false, reason: 'INVALID_APPROVAL' }
     }

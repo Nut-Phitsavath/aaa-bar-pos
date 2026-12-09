@@ -1,3 +1,4 @@
+import { canOpen } from '@/lib/access'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
@@ -757,7 +758,8 @@ export async function GET(request: Request) {
 
         // Accounting reads the money, never the warehouse (feedback 5): the
         // stock tab is hidden for them, so its data is not sent either.
-        const isStaff = (await getSessionUser())?.role === 'STAFF'
+        const viewer = await getSessionUser()
+        const isStaff = !viewer || !canOpen(viewer.access, '/inventory')
 
         return NextResponse.json({
             owed,

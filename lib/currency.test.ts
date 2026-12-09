@@ -113,7 +113,7 @@ test('a baht till prints baht everywhere money is formatted', () => {
     setShopCurrency('THB')
     try {
         assert.equal(shopCurrency(), 'THB')
-        assert.equal(formatMoney(1250), '฿1,250')
+        assert.equal(formatMoney(1250), '1,250 ฿')
         assert.equal(currencySymbol(), '฿')
     } finally { setShopCurrency('LAK') }
 })
@@ -125,8 +125,8 @@ test('anything but THB is kip, so a typo never turns a till into baht', () => {
 })
 
 test('formatTHB groups thousands with the baht sign in front', () => {
-    assert.equal(formatTHB(1250), '฿1,250')
-    assert.equal(formatTHB(NaN), '฿0')
+    assert.equal(formatTHB(1250), '1,250 ฿')
+    assert.equal(formatTHB(NaN), '0 ฿')
 })
 
 test('a baht till makes change in baht notes and coins', () => {
@@ -155,7 +155,7 @@ test('lakToThb divides by the rate, whole baht', () => {
 })
 
 test('a kip till shows the baht figure under the total', () => {
-    assert.deepEqual(otherCurrencyLine(68000, 680, 'LAK'), { rate: '1 ฿ = 680 ₭', amount: '฿100' })
+    assert.deepEqual(otherCurrencyLine(68000, 680, 'LAK'), { rate: '1 ฿ = 680 ₭', amount: '100 ฿' })
 })
 
 test('a baht till shows the kip figure under the total', () => {

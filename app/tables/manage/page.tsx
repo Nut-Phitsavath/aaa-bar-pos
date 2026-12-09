@@ -9,7 +9,7 @@ import { ArrowLeft, GripVertical, Minus, Plus, Trash2, Users, X } from "lucide-r
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
 import { useConfirm } from "@/components/confirm-provider"
-import { canManageTables } from "@/lib/roles"
+import { canEditFloorPlan } from "@/lib/access"
 import { formatMoney } from "@/lib/currency"
 // Reordering inside one area without moving the areas themselves.
 import { moveInArea } from "@/lib/floor-order"
@@ -74,7 +74,7 @@ export default function ManageTablesPage() {
     useEffect(() => {
         fetch("/api/auth/me")
             .then((r) => r.json())
-            .then((d) => setAllowed(canManageTables(d?.user?.role)))
+            .then((d) => setAllowed(!!d?.user?.access && canEditFloorPlan(d.user.access)))
             .catch(() => setAllowed(false))
         load()
     }, [load])

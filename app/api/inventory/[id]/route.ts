@@ -32,7 +32,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
             const hasMovements = (await prisma.stockTransaction.count({
                 where: { ingredientId: id },
             })) > 0
-            const check = canEditUnits({ hasMovements, role: user.role })
+            const check = canEditUnits({ hasMovements, access: user.access })
             if (!check.ok) return NextResponse.json({ error: check.reason }, { status: 409 })
         }
 

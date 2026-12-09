@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireManager } from '@/lib/auth'
+import { requireStaffManager } from "@/lib/auth"
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
  * the order on the screen.
  */
 export async function PUT(request: Request) {
-    const gate = await requireManager()
+    const gate = await requireStaffManager()
     if (gate instanceof Response) return gate
 
     try {

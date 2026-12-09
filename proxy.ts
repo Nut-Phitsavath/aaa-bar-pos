@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { SESSION_COOKIE, isPublicApi, readSession, sessionSecret } from '@/lib/session'
-import { canOpen } from '@/lib/roles'
+import { canOpen } from '@/lib/access'
+import { accessForUser } from '@/lib/access-user'
 
 /**
  * The quick check in front of every page and API route (Next.js 16 calls this
@@ -18,7 +19,7 @@ import { canOpen } from '@/lib/roles'
  * This is the optimistic layer. Routes still resolve the user from the
  * database (lib/auth) before trusting who they are.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     const path = request.nextUrl.pathname
     const host = request.headers.get('host') || ''
     const raw = request.cookies.get(SESSION_COOKIE)?.value
@@ -39,9 +40,12 @@ export function proxy(request: NextRequest) {
         if (isPublicApi(request.method, path)) return NextResponse.next()
         // Signed in is not enough: Accounting is kept out of the warehouse
         // APIs, not just its pages, and a waiter session opens nothing.
-        if (session && !canOpen(session.role, path, request.method)) {
+        const apiAccess = session ? await accessForUser(session.id, session.role).catch(() => undefined) : null
+        // The database could not say who this is (busy, locked): refuse, retryable.
+        if (apiAccess === undefined) return NextResponse.json({ error: 'Try again' }, { status: 503 })
+        if (apiAccess && !canOpen(apiAccess, path, request.method)) {
             const res = NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-            if (session.role === 'WAITER') res.cookies.delete(SESSION_COOKIE)
+            if (!apiAccess.signedIn) res.cookies.delete(SESSION_COOKIE)
             return res
         }
         if (session) return NextResponse.next()
@@ -76,16 +80,21 @@ export function proxy(request: NextRequest) {
             return clearBadCookie(NextResponse.redirect(url))
         }
 
-        // Role-based access, from the signed role.
+        // Role-based access: the person's role ticks, read from the database
+        // (cached briefly), so a tick the owner changes applies without a re-login.
         const role = session.role
 
-        if (!canOpen(role, path)) {
+        const access = await accessForUser(session.id, role).catch(() => undefined)
+        if (!access) return new NextResponse('Busy, please try again', { status: 503 })
+        if (!canOpen(access, path)) {
             // Accounting goes back to the floor plan, where they land at login.
-            // A waiter session is no session at all: back to the PIN screen.
+            // A waiter session, or one naming someone deactivated, is no
+            // session at all: back to the PIN screen (never /tables, which
+            // would refuse them again and loop).
             const url = request.nextUrl.clone()
-            url.pathname = role === 'WAITER' ? '/pin-login' : '/tables'
+            url.pathname = access.signedIn ? '/tables' : '/pin-login'
             const res = NextResponse.redirect(url)
-            if (role === 'WAITER') res.cookies.delete(SESSION_COOKIE)
+            if (!access.signedIn) res.cookies.delete(SESSION_COOKIE)
             return res
         }
 

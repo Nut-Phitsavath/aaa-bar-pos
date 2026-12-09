@@ -20,10 +20,19 @@ export async function GET() {
             select: {
                 username: true,
                 name: true,
-                role: true
+                role: true,
+                accessRole: { select: { name: true } },
             }
         })
-        return NextResponse.json({ users })
+        // `role` is what the screen shows next to the name: the owner's role
+        // name for a till user ("Manager", "Senior staff"), else ADMIN.
+        return NextResponse.json({
+            users: users.map((u) => ({
+                username: u.username,
+                name: u.name,
+                role: u.role === 'STAFF' ? (u.accessRole?.name ?? 'Staff') : u.role,
+            })),
+        })
     } catch (error) {
         return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 })
     }
