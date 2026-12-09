@@ -88,19 +88,19 @@ test('A2 four friends split one tab: by item works, and asking for an even split
     await tap(till, 'Split evenly')
     await till.getByRole('button', { name: /^4 .*each/ }).tap()
     await soft(till, 'A2 split 4 ways asks 75 from person 1', async () => {
-        await expect(till.getByText('Person 1 of 4 pays ฿75')).toBeVisible()
+        await expect(till.getByText('Person 1 of 4 pays 75 ฿')).toBeVisible()
     })
     await till.getByRole('button', { name: 'Cash', exact: true }).tap()
     // Person 2 pays 100 instead: the 125 left is spread over the other two.
-    await expect(till.getByText('Person 2 of 4 pays ฿75')).toBeVisible()
+    await expect(till.getByText('Person 2 of 4 pays 75 ฿')).toBeVisible()
     await tap(till, 'CLR')
     await keypad(till, '100')
     await till.getByRole('button', { name: 'Cash', exact: true }).tap()
     await soft(till, 'A2 after an overpay the next share is 63 (125 over 2)', async () => {
-        await expect(till.getByText('Person 3 of 4 pays ฿63')).toBeVisible()
+        await expect(till.getByText('Person 3 of 4 pays 63 ฿')).toBeVisible()
     })
     await till.getByRole('button', { name: 'Cash', exact: true }).tap()
-    await expect(till.getByText('Person 4 of 4 pays ฿62')).toBeVisible()
+    await expect(till.getByText('Person 4 of 4 pays 62 ฿')).toBeVisible()
     await till.getByRole('button', { name: 'Cash', exact: true }).tap()
     await soft(till, 'A2 the bill closes once all four have paid, 75+100+63+62', async () => {
         await expect.poll(async () => (await bill(api, sessionId)).status, { timeout: 10_000 }).toBe('CLOSED')

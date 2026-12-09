@@ -65,7 +65,7 @@ export function formatMoney(amount: number, currency: ShopCurrency = current): s
 }
 
 export function formatTHB(amount: number): string {
-    return `฿${group(Math.round(safe(amount)))}`
+    return `${group(Math.round(safe(amount)))} ฿`
 }
 
 /** What to ask BCEL OnePay for: always kip, whatever the till prices in. */
