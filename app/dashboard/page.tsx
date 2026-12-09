@@ -30,7 +30,7 @@ import { formatLongDate } from "@/lib/date"
 export default function DashboardPage() {
   const { t, lang } = useTranslation()
   const router = useRouter()
-  const { status: shiftStatus, startCash, cashPayments, onePayPayments, onePayCount, transferPayments, transferCount, activeShiftId, checkShiftStatus } = useShift()
+  const { status: shiftStatus, startCash, cashPayments, onePayPayments, onePayCount, transferPayments, activeShiftId, checkShiftStatus } = useShift()
 
   const [data, setData] = useState<any>(null)
   const [analytics, setAnalytics] = useState<any>(null)
@@ -299,30 +299,21 @@ export default function DashboardPage() {
             </div>
             <div className="relative z-10">
               <p className="text-amber-200/80 font-bold text-xs uppercase tracking-widest mb-2">{t.cash_in_drawer || "Current Cash in Drawer"}</p>
-              <h3 className="text-4xl font-black mb-4">{formatMoney(currentCash)}</h3>
-              <div className="flex items-center gap-4 text-sm font-medium">
-                <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                  <span className="text-amber-200/60 mr-1.5">{t.start_label}</span>
-                  <span className="font-bold">{formatMoney(startCash || 0)}</span>
-                </div>
-                <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                  <span className="text-amber-200/60 mr-1.5">{t.sales_label}</span>
-                  <span className="font-bold">{formatMoney(cashPayments || 0)}</span>
-                </div>
-              </div>
-              {/* Non-cash takings this shift: transfer always, BCEL One only once it has been used. */}
-              <div className="mt-4 pt-4 border-t border-white/10 space-y-1.5 text-sm font-medium">
-                <div className="flex justify-between gap-3">
-                  <span className="text-amber-200/80">{t.transfer_total} ({transferCount || 0})</span>
-                  <span className="font-bold">{formatMoney(transferPayments || 0)}</span>
-                </div>
-                {(onePayCount || 0) > 0 && (
-                  <div className="flex justify-between gap-3">
-                    <span className="text-amber-200/80">{t.onepay_total} ({onePayCount})</span>
-                    <span className="font-bold">{formatMoney(onePayPayments || 0)}</span>
+              <h3 className="text-4xl font-black">{formatMoney(currentCash)}</h3>
+              <p className="text-sm text-amber-200/80 mt-1">{t.start_label} {formatMoney(startCash || 0)}</p>
+              {/* Takings this shift, one line per way of paying. BCEL One only once it has been used. */}
+              <dl className="mt-4 pt-4 border-t border-white/15 space-y-2 text-base leading-[1.7]">
+                {[
+                  { label: t.cash, amount: cashPayments },
+                  { label: t.pay_transfer, amount: transferPayments },
+                  ...((onePayCount || 0) > 0 ? [{ label: t.pay_bcel_one, amount: onePayPayments }] : []),
+                ].map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-between gap-3">
+                    <dt className="min-w-0 truncate text-amber-100">{row.label}</dt>
+                    <dd className="shrink-0 whitespace-nowrap font-bold tabular-nums">{formatMoney(row.amount || 0)}</dd>
                   </div>
-                )}
-              </div>
+                ))}
+              </dl>
             </div>
           </Card>
 
