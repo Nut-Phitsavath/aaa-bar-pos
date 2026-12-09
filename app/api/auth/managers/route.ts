@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
-import { MANAGER_ROLES } from '@/lib/manager-auth'
+import { APPROVER_WHERE } from '@/lib/manager-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +19,7 @@ export async function GET() {
 
     try {
         const managers = await prisma.user.findMany({
-            where: { role: { in: MANAGER_ROLES }, isActive: true },
+            where: APPROVER_WHERE,
             orderBy: { name: 'asc' },
             select: { id: true, name: true, username: true }
         })

@@ -24,6 +24,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { formatMoney } from "@/lib/currency"
+import { canOpen } from "@/lib/access"
 import { paymentSummary } from "@/lib/payment-summary"
 import { formatStockOf } from "@/lib/units"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -61,7 +62,7 @@ export default function ReportsPage() {
         const res = await fetch('/api/auth/me')
         if (res.ok) {
           const d = await res.json()
-          setIsStaff(d.user.role === 'STAFF')
+          setIsStaff(!d.user.access || !canOpen(d.user.access, '/inventory'))
         }
       } catch (e) { }
     }
@@ -396,7 +397,7 @@ export default function ReportsPage() {
             <TabsList className="bg-muted p-1 rounded-lg flex flex-wrap h-auto justify-start gap-1">
             <TabsTrigger value="overview">{t.overview}</TabsTrigger>
             <TabsTrigger value="products">{t.product_performance}</TabsTrigger>
-            {/* Accounting: no warehouse or stock reports (lib/roles canOpen). */}
+            {/* Accounting: no warehouse or stock reports (lib/access canOpen). */}
             {!isStaff && <TabsTrigger value="inventory">{t.inventory}</TabsTrigger>}
             <TabsTrigger value="advanced" onClick={fetchRefunds}>{t.advanced_and_refunds}</TabsTrigger>
             <TabsTrigger value="operations">{t.operations_payments}</TabsTrigger>

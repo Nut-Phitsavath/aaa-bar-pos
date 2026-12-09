@@ -19,7 +19,7 @@ import { BillPickerDialog } from "@/components/pos/bill-picker-dialog"
 // all read it. See lib/table-state.
 import { resolveTableState, isSeatable, type TableState } from "@/lib/table-state"
 import { formatDuration, openedClock } from "@/lib/sessions"
-import { canManageTables } from "@/lib/roles"
+import { canEditFloorPlan } from "@/lib/access"
 import { notify } from "@/components/ui/sonner"
 import { useConfirm } from "@/components/confirm-provider"
 import { isCounter } from "@/lib/counter"
@@ -98,7 +98,7 @@ export default function TablesPage() {
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((d) => setCanManage(canManageTables(d?.user?.role)))
+      .then((d) => setCanManage(!!d?.user?.access && canEditFloorPlan(d.user.access)))
       .catch(() => setCanManage(false))
   }, [])
 

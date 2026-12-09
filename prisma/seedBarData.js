@@ -173,11 +173,11 @@ async function main() {
         data: { name: "Owner", username: "admin", role: "ADMIN", pin: await bcrypt.hash("1675", 10) },
     })
     await prisma.user.create({
-        data: { name: "Manager", username: "manager", role: "MANAGER", pin: await bcrypt.hash("2468", 10) },
+        data: { name: "Manager", username: "manager", role: "STAFF", accessRoleId: "role-manager", pin: await bcrypt.hash("2468", 10) },
     })
     for (const [name, username, pin] of [["Kee", "staff1", "3978"], ["Johnny", "staff2", "2267"]]) {
         await prisma.user.create({
-            data: { name, username, role: "STAFF", pin: await bcrypt.hash(pin, 10) },
+            data: { name, username, role: "STAFF", accessRoleId: "role-staff", pin: await bcrypt.hash(pin, 10) },
         })
     }
     // Waiters are picked from a list on the order panel and never log in, so

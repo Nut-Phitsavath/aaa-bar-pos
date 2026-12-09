@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useTranslation } from "@/hooks/use-translation"
 import { useShift } from "@/components/shift-provider"
-import { canOpen } from "@/lib/roles"
+import { accessFor, canOpen } from "@/lib/access"
 import { ShiftDialog } from "@/components/shift-dialog"
 import { CloseShiftDialog } from "@/components/close-shift-dialog"
 import { useBrand, useLogoRatio, WIDE_LOGO, BrandMark, BrandName, PoweredBy } from "@/components/brand"
@@ -130,33 +130,18 @@ export function Sidebar() {
         { name: t.promotions, href: "/promotions", icon: Tag },
         { name: t.tabs, href: "/tabs", icon: Clock3 },
         { name: t.kept_bottles, href: "/kept-bottles", icon: Wine },
-        { name: t.reports, href: "/reports", icon: ChartLine, managerAllowed: true },
+        { name: t.reports, href: "/reports", icon: ChartLine },
     ]
 
     const systemActions = [
-        { name: t.settings, href: "/settings", icon: Settings, managerAllowed: true },
+        { name: t.settings, href: "/settings", icon: Settings },
     ]
 
-    // Filter items based on user role
-    const isSpecialRole = user?.role === 'ADMIN' || user?.role === 'MANAGER'
-    const isStaff = user?.role === 'STAFF'
-
-    const filteredNavItems = mainNavItems.filter(item => {
-        // Staff restrictions
-        // Accounting: the same rule the proxy enforces (lib/roles canOpen).
-        if (isStaff) return canOpen('STAFF', item.href)
-
-        if ((item as any).adminOnly) return user?.role === 'ADMIN'
-        if ((item as any).managerAllowed) return isSpecialRole
-        return true
-    })
-
-    const filteredSystemItems = systemActions.filter(item => {
-        if (isStaff) return false // Hide settings for staff
-        if ((item as any).adminOnly) return user?.role === 'ADMIN'
-        if ((item as any).managerAllowed) return isSpecialRole
-        return true
-    })
+    // The same rule the proxy enforces (lib/access canOpen), from the person's
+    // role ticks. Until /api/auth/me answers, show what the default role opens.
+    const access = user?.access ?? accessFor('STAFF', null)
+    const filteredNavItems = mainNavItems.filter(item => canOpen(access, item.href))
+    const filteredSystemItems = systemActions.filter(item => canOpen(access, item.href))
 
     // Sidebar is hidden on certain pages
     const excludedPaths = ['/role-select', '/pin-login', '/receipt', '/customer-view', '/kitchen']
@@ -308,11 +293,11 @@ export function Sidebar() {
                     {user && !isCollapsed && (
                         <div className="px-4 py-2.5 mb-2 bg-stone-700 rounded-xl border border-stone-600 flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full bg-stone-800 flex items-center justify-center text-amber-300 border border-stone-600 shrink-0">
-                                {user.role === 'ADMIN' || user.role === 'MANAGER' ? <ShieldCheck className="w-5 h-5" /> : <UserCircle className="w-5 h-5" />}
+                                {user.access?.owner || user.access?.canManageStaff ? <ShieldCheck className="w-5 h-5" /> : <UserCircle className="w-5 h-5" />}
                             </div>
                             <div className="min-w-0">
                                 <p className="text-sm font-bold text-stone-100 leading-none truncate">{user.name}</p>
-                                <p className="text-[10px] font-bold text-stone-400 uppercase mt-1 tracking-wider leading-none">{user.role}</p>
+                                <p className="text-[10px] font-bold text-stone-400 uppercase mt-1 tracking-wider leading-none">{user.roleName ?? user.role}</p>
                             </div>
                         </div>
                     )}

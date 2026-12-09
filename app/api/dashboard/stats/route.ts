@@ -1,3 +1,4 @@
+import { canOpen } from '@/lib/access'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
@@ -9,7 +10,8 @@ export async function GET() {
     try {
         const now = clockNow()
         // Accounting reads the money, never the warehouse (feedback 5).
-        const isStaff = (await getSessionUser())?.role === 'STAFF'
+        const user = await getSessionUser()
+        const isStaff = !user || !canOpen(user.access, '/inventory')
 
         // Use local dates for Today and Yesterday to match user's physical day
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())

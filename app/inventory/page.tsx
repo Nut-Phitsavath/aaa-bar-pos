@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Plus, Edit, Trash2, Package, ShoppingCart, Minus, Settings, Search, ArrowUpDown, Store, Warehouse, Printer, Pencil, ClipboardCheck, History } from "lucide-react"
 import { formatMoney, currencySymbol } from "@/lib/currency"
+import type { Access } from "@/lib/access"
 import { formatStock } from "@/lib/stock"
 import { formatStockOf, toBase, fromBase } from "@/lib/units"
 import { UnitFields } from "@/components/inventory/unit-fields"
@@ -111,7 +112,7 @@ export default function InventoryPage() {
   // Whether this user may still change the conversion on the item being
   // edited. Uses the same function the route enforces with - re-implementing
   // the role list here is how a form and its endpoint start disagreeing.
-  const [role, setRole] = useState("")
+  const [access, setAccess] = useState<Access | null>(null)
   const [unitsLocked, setUnitsLocked] = useState(false)
 
   useEffect(() => {
@@ -119,8 +120,8 @@ export default function InventoryPage() {
     fetchCategories()
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setRole(d?.user?.role ?? d?.role ?? ""))
-      .catch(() => setRole(""))
+      .then((d) => setAccess(d?.user?.access ?? null))
+      .catch(() => setAccess(null))
   }, [])
 
   useEffect(() => {
@@ -131,10 +132,10 @@ export default function InventoryPage() {
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
         const hasMovements = Array.isArray(rows) ? rows.length > 0 : (rows?.transactions?.length ?? 0) > 0
-        setUnitsLocked(!canEditUnits({ hasMovements, role }).ok)
+        setUnitsLocked(!canEditUnits({ hasMovements, access }).ok)
       })
       .catch(() => setUnitsLocked(false))
-  }, [editingItem, role])
+  }, [editingItem, access])
 
   const fetchCategories = async () => {
     try {

@@ -17,6 +17,10 @@ model User {
   /// Place in the PIN screen's list, set by dragging on the staff screen. Ties
   /// (everyone starts at 0) fall back to role, then name.
   displayOrder         Int                 @default(0)
+  /// What a signed-in non-owner may open (lib/access). Null means the default
+  /// "Staff" role. ADMIN and WAITER ignore it.
+  accessRoleId         String?
+  accessRole           AccessRole?         @relation(fields: [accessRoleId], references: [id])
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
   orders               Order[]
@@ -41,6 +45,23 @@ model User {
   packageSwaps         PackageSwap[]
   packageSwapsReversed PackageSwap[]       @relation("PackageSwapReversedBy")
   tableEvents          TableSessionEvent[]
+
+  @@index([accessRoleId])
+}
+
+/// A role the owner makes: which screens it opens and which manager powers it
+/// has. "Manager" and "Staff" are created by the migration from the old fixed
+/// roles; "Staff" is the default and cannot be deleted.
+model AccessRole {
+  id             String   @id @default(uuid())
+  name           String   @unique
+  /// JSON list of lib/access PageKey, read with parsePages.
+  pages          String   @default("[]")
+  canApprove     Boolean  @default(false)
+  canManageStaff Boolean  @default(false)
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  users          User[]
 }
 
 model Category {

@@ -159,8 +159,8 @@ test('B5 two waiters on one table: the servers report credits each only with the
 })
 
 test('B6 a staff member types the address of an owner page and lands on the floor plan', async ({ till }) => {
-    // TC-RGT-003. Owner's call (23 Nov): Users, Reports, Dashboard and Settings are owner and manager only.
-    for (const path of ['/settings', '/users', '/reports', '/dashboard']) {
+    // TC-RGT-003. Owner's call (23 Nov): Users, Reports and Settings are owner and manager only; staff got the dashboard on 9 Dec.
+    for (const path of ['/settings', '/users', '/reports']) {
         await till.goto(path)
         await soft(till, `B6 staff typing ${path} is sent to the floor plan`, async () => {
             await expect(till).toHaveURL(/\/tables/)

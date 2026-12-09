@@ -8,6 +8,7 @@ import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
 import { useRouter } from "next/navigation"
 import { formatMoney } from "@/lib/currency"
+import { canOpen } from "@/lib/access"
 import { useShift } from "@/components/shift-provider"
 import { ShiftDialog } from "@/components/shift-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -29,12 +30,14 @@ import { formatLongDate } from "@/lib/date"
 export default function DashboardPage() {
   const { t, lang } = useTranslation()
   const router = useRouter()
-  const { status: shiftStatus, startCash, cashPayments, activeShiftId, checkShiftStatus } = useShift()
+  const { status: shiftStatus, startCash, cashPayments, onePayPayments, onePayCount, transferPayments, transferCount, activeShiftId, checkShiftStatus } = useShift()
 
   const [data, setData] = useState<any>(null)
   const [analytics, setAnalytics] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [user, setUser] = useState<any>(null)
+  // Stock figures follow the Warehouse tick, as the stats API does.
+  const canSeeStock = !!user?.access && canOpen(user.access, '/inventory')
 
   // Shift Management States
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false)
@@ -186,7 +189,7 @@ export default function DashboardPage() {
       {/* Fits four tiles or five: Accounting has no low-stock tile. */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-6">
         {/* Accounting does not see the warehouse, low stock included. */}
-        {data?.summary.filter((stat: any) => !(user?.role === 'STAFF' && stat.title === "Low Stock Items")).map((stat: any) => {
+        {data?.summary.filter((stat: any) => !(!canSeeStock && stat.title === "Low Stock Items")).map((stat: any) => {
           const Icon = statIcons[stat.title] || DollarSign
           return (
             <Card key={stat.title} className="p-6 border-none shadow-sm hover:shadow-md transition-shadow bg-white">
@@ -307,6 +310,19 @@ export default function DashboardPage() {
                   <span className="font-bold">{formatMoney(cashPayments || 0)}</span>
                 </div>
               </div>
+              {/* Non-cash takings this shift: transfer always, BCEL One only once it has been used. */}
+              <div className="mt-4 pt-4 border-t border-white/10 space-y-1.5 text-sm font-medium">
+                <div className="flex justify-between gap-3">
+                  <span className="text-amber-200/80">{t.transfer_total} ({transferCount || 0})</span>
+                  <span className="font-bold">{formatMoney(transferPayments || 0)}</span>
+                </div>
+                {(onePayCount || 0) > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-amber-200/80">{t.onepay_total} ({onePayCount})</span>
+                    <span className="font-bold">{formatMoney(onePayPayments || 0)}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </Card>
 
@@ -334,7 +350,7 @@ export default function DashboardPage() {
           </Card>
 
           {/* Low Stock Highlight */}
-          {user?.role !== 'STAFF' && data?.lowStockAlerts.length > 0 && (
+          {canSeeStock && data?.lowStockAlerts.length > 0 && (
             <Card className="p-6 shadow-sm bg-orange-50 border border-orange-200">
               <div className="flex items-center gap-2 mb-3">
                 <AlertTriangle className="w-5 h-5 text-orange-600" />
