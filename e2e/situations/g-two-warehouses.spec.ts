@@ -1,7 +1,7 @@
 // G. Two warehouses (baht till): deliveries into Big, the manager moves stock to
 // Small, sales come off Small, and Big never goes below zero.
 // Spec: docs/superpowers/specs/2026-12-12-two-warehouses-design.md
-import { test, expect, newNight, makeTable, openTab, sendRound, stock, ingredient, expectStatus } from './kit.ts'
+import { test, expect, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, expectStatus, newDevice, signIn, MANAGER, STAFF, MGR } from './kit.ts'
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 const setMode = (api: any, mode: string) => api.post('/api/settings', { data: { stock_mode: mode } })
@@ -77,5 +77,174 @@ test('G1 a day on a two-warehouse till: deliver, move, sell, deduct, count', asy
     } finally {
         await api.post('/api/inventory/shop-adjust', { data: { ingredientId: rb.id, actualStock: 0, store: 'MAIN', reason: 'OTHER' } })
         await expectStatus(await setMode(api, 'single'), 200)
+    }
+})
+
+// Sets one store's figure directly (the adjust dialog's call), in base units.
+const setStore = (api: any, id: string, store: 'MAIN' | 'SUB', actualStock: number) =>
+    api.post('/api/inventory/shop-adjust', { data: { ingredientId: id, actualStock, store, reason: 'OTHER' } })
+// The edit form writes every field, so send the whole item back with the new target.
+const setTarget = (api: any, item: any, maxStockSub: number) =>
+    api.put(`/api/inventory/${item.id}`, { data: { ...item, maxStockSub } })
+// Leave Big empty and the till on one figure, whatever the test did.
+const backToSingle = async (api: any, ids: string[]) => {
+    for (const id of ids) await setStore(api, id, 'MAIN', 0)
+    await expectStatus(await setMode(api, 'single'), 200)
+}
+
+test('G2 the manager refills Small from the suggested amounts, changing one', async ({ api, browser }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const tonic = await ingredient(api, 'Tonic water (bottle)')
+    const rbPer = rb.purchaseMultiplier || 1
+    const tPer = tonic.purchaseMultiplier || 1
+    await expectStatus(await setMode(api, 'two'), 200)
+    const office = await newDevice(browser, MANAGER)
+    try {
+        // Red Bull: target 10, Small 2, Big 5 -> suggest 5 (all Big holds).
+        // Tonic: target 6, Small 1, Big 20 -> suggest 5; the manager sends 3.
+        await expectStatus(await setTarget(api, rb, 10), 200)
+        await expectStatus(await setTarget(api, tonic, 6), 200)
+        await expectStatus(await setStore(api, rb.id, 'SUB', 2 * rbPer), 200)
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 5 * rbPer), 200)
+        await expectStatus(await setStore(api, tonic.id, 'SUB', 1 * tPer), 200)
+        await expectStatus(await setStore(api, tonic.id, 'MAIN', 20 * tPer), 200)
+
+        await office.goto('/inventory')
+        await office.getByRole('button', { name: /Refill Small warehouse|ເຕີມສາງນ້ອຍ/ }).click()
+        const dialog = office.getByRole('dialog')
+        // Only items below target with stock in Big are listed.
+        await expect(dialog.locator('input')).toHaveCount(2)
+        await expect(dialog.getByLabel('Red Bull (can)')).toHaveValue('5')
+        await expect(dialog.getByLabel('Tonic water (bottle)')).toHaveValue('5')
+        await dialog.getByLabel('Tonic water (bottle)').fill('3')
+        await dialog.getByRole('button', { name: /\(2\)/ }).click()
+        await expect(dialog).toBeHidden()
+
+        expect(round3(await stock(api, 'Red Bull (can)'))).toBe(7 * rbPer)
+        expect(round3(await stock(api, 'Red Bull (can)', 'main'))).toBe(0)
+        expect(round3(await stock(api, 'Tonic water (bottle)'))).toBe(4 * tPer)
+        expect(round3(await stock(api, 'Tonic water (bottle)', 'main'))).toBe(17 * tPer)
+    } finally {
+        await office.context().close()
+        await setTarget(api, rb, rb.maxStockSub)
+        await setTarget(api, tonic, tonic.maxStockSub)
+        await backToSingle(api, [rb.id, tonic.id])
+    }
+})
+
+test('G3 a voided round goes back to Small, not Big', async ({ api, till }) => {
+    await newNight(api, till, '2027-02-02')
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const per = rb.purchaseMultiplier || 1
+    await expectStatus(await setMode(api, 'two'), 200)
+    try {
+        await expectStatus(await setStore(api, rb.id, 'SUB', 5 * per), 200)
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 3 * per), 200)
+        const { sessionId } = await openTab(api, (await makeTable(api, 'G3')).tableId)
+        const r = await sendRound(api, sessionId, 'Nok', [{ item: 'Red Bull', qty: 2 }])
+        expect(round3(await stock(api, 'Red Bull (can)'))).toBe(3 * per)
+        const line = (await bill(api, sessionId)).orders[0].items[0]
+        await expectStatus(await api.post(`/api/orders/${r.orderId}/void`, { data: { itemIds: [line.id], reason: 'CUSTOMER_CHANGED', note: 'G3', ...MGR } }), 200)
+        expect(round3(await stock(api, 'Red Bull (can)'))).toBe(5 * per)
+        expect(round3(await stock(api, 'Red Bull (can)', 'main'))).toBe(3 * per)
+    } finally {
+        await backToSingle(api, [rb.id])
+    }
+})
+
+test('G4 counting Big changes Big only, and Variance says it was Big', async ({ api }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const per = rb.purchaseMultiplier || 1
+    // One figure has no Big to count.
+    const single = await api.post('/api/inventory/stock-count', { data: { store: 'MAIN', counts: [{ ingredientId: rb.id, actualStock: 0 }] } })
+    expect((await expectStatus(single, 400)).error).toBe('BAD_STORE')
+
+    await expectStatus(await setMode(api, 'two'), 200)
+    try {
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 6 * per), 200)
+        await expectStatus(await setStore(api, rb.id, 'SUB', 2 * per), 200)
+        await expectStatus(await api.post('/api/inventory/stock-count', {
+            data: { store: 'MAIN', counts: [{ ingredientId: rb.id, actualStock: 4 * per, reason: 'BROKEN' }] },
+        }), 200)
+        expect(round3(await stock(api, 'Red Bull (can)', 'main'))).toBe(4 * per)
+        expect(round3(await stock(api, 'Red Bull (can)'))).toBe(2 * per)
+
+        const { rows } = await expectStatus(await api.get('/api/reports/variance?startDate=2000-01-01T00:00:00.000Z&endDate=2100-01-01T00:00:00.000Z'), 200)
+        // Rows sort by the faked clock (G1 counted in 2027), so find this count rather than take the newest.
+        const mine = rows.filter((x: any) => x.ingredient === 'Red Bull (can)' && round3(x.difference) === -2 * per)
+        expect(mine.map((x: any) => x.store)).toContain('MAIN')
+    } finally {
+        await backToSingle(api, [rb.id])
+    }
+})
+
+test('G5 a role without the inventory tick cannot move, deduct or read Stock out', async () => {
+    const staff = await signIn(STAFF.username, STAFF.pin)
+    try {
+        const rb = { ingredientId: 'any', quantity: 1 }
+        await expectStatus(await staff.post('/api/inventory/move', { data: { ...rb, direction: 'TO_SMALL' } }), 403)
+        await expectStatus(await staff.post('/api/inventory/deduct', { data: { ...rb, reason: 'PERSONAL_USE' } }), 403)
+        await expectStatus(await staff.get('/api/reports/stock-out'), 403)
+    } finally {
+        await staff.dispose()
+    }
+})
+
+test('G6 the dashboard splits low stock into Reorder (Big) and To move (Small)', async ({ api }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const per = rb.purchaseMultiplier || 1
+    const tiles = async () => (await expectStatus(await api.get('/api/dashboard/stats'), 200)).summary as any[]
+    const tile = (list: any[], title: string) => list.find((x) => x.title === title)
+    await expectStatus(await setMode(api, 'two'), 200)
+    try {
+        // Red Bull: Small 1 under a target of 3, so it needs moving.
+        await expectStatus(await setTarget(api, rb, 3 * per), 200)
+        await expectStatus(await setStore(api, rb.id, 'SUB', 1 * per), 200)
+        const items = await expectStatus(await api.get('/api/inventory'), 200) as any[]
+        const two = await tiles()
+        expect(tile(two, 'Reorder (Big)')?.value).toBe(items.filter((i) => i.mainStock <= i.minStock).length)
+        expect(tile(two, 'To move (Small)')?.value).toBe(items.filter((i) => i.maxStockSub > 0 && i.subStock < i.maxStockSub).length)
+        expect(tile(two, 'To move (Small)').value).toBeGreaterThan(0)
+        expect(tile(two, 'Low Stock Items')).toBeUndefined()
+
+        await expectStatus(await setMode(api, 'single'), 200)
+        const one = await tiles()
+        expect(tile(one, 'Low Stock Items')?.value).toBe(items.filter((i) => i.subStock <= i.minStock).length)
+        expect(tile(one, 'Reorder (Big)')).toBeUndefined()
+        expect(tile(one, 'To move (Small)')).toBeUndefined()
+    } finally {
+        await setTarget(api, rb, rb.maxStockSub)
+        await backToSingle(api, [rb.id])
+    }
+})
+
+test('G7 with Big empty the till switches back to one figure', async ({ api, browser }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const per = rb.purchaseMultiplier || 1
+    await expectStatus(await setMode(api, 'two'), 200)
+    try {
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 2 * per), 200)
+        expect((await expectStatus(await setMode(api, 'single'), 400)).error).toBe('BIG_NOT_EMPTY')
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 0), 200)
+        await expectStatus(await setMode(api, 'single'), 200)
+
+        // A delivery goes straight onto the one figure again.
+        const small = await stock(api, 'Red Bull (can)')
+        await expectStatus(await api.post('/api/inventory/deposit', { data: { ingredientId: rb.id, quantity: per } }), 200)
+        expect(round3(await stock(api, 'Red Bull (can)'))).toBe(round3(small + per))
+        expect(await stock(api, 'Red Bull (can)', 'main')).toBe(0)
+
+        // The screen has no Big/Small tabs.
+        const office = await newDevice(browser, MANAGER)
+        try {
+            await office.goto('/inventory')
+            await expect(office.getByText('Red Bull (can)').first()).toBeVisible()
+            await expect(office.getByRole('tab', { name: /Big warehouse|ສາງໃຫຍ່/ })).toHaveCount(0)
+            await expect(office.getByRole('button', { name: /Refill Small warehouse|ເຕີມສາງນ້ອຍ/ })).toHaveCount(0)
+        } finally {
+            await office.context().close()
+        }
+    } finally {
+        await backToSingle(api, [rb.id])
     }
 })
