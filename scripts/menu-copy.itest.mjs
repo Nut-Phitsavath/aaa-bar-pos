@@ -89,3 +89,100 @@ test('export writes the menu and leaves the kip database untouched', () => {
         fs.rmSync(PHOTO, { force: true })
     }
 })
+
+// --- import, each on a fresh, empty "baht till" ----------------------------
+
+const { toBahtPrice } = require('../prisma/menuCopy.js')
+const BACKUPS = path.join(ROOT, 'backups')
+const ourBackups = new Set() // removed in after(), so the repo's backups/ is left as it was
+
+function backupsNow() {
+    return fs.existsSync(BACKUPS) ? fs.readdirSync(BACKUPS).filter((f) => f.startsWith('before-menu-import-')) : []
+}
+
+let bahtN = 0
+function freshBaht() {
+    const url = `file:${path.join(tmp, `baht${++bahtN}.db`).replace(/\\/g, '/')}`
+    migrate(url)
+    return url
+}
+
+function importInto(url, args, folder = OUT) {
+    const had = new Set(backupsNow())
+    const r = run(url, ['prisma/menuImport.js', folder, ...args])
+    const made = backupsNow().filter((f) => !had.has(f))
+    for (const f of made) ourBackups.add(f)
+    return { ...r, backups: made.filter((f) => f.endsWith('.db')) }
+}
+
+const counts = (url) => withDb(url, async (prisma) => ({
+    menus: await prisma.menu.count(),
+    ingredients: await prisma.ingredient.count(),
+    recipes: await prisma.recipe.count(),
+}))
+
+after(() => {
+    for (const f of ourBackups) fs.rmSync(path.join(BACKUPS, f), { force: true })
+})
+
+let loaded // the baht till the first import filled
+
+test('import loads everything with baht prices', async () => {
+    loaded = freshBaht()
+    const r = importInto(loaded, ['--rate', '690', '--yes'])
+    assert.equal(r.code, 0, r.out)
+    assert.deepEqual(await counts(loaded), { menus: kip.menus, ingredients: kip.ingredients, recipes: kip.recipes })
+    await withDb(loaded, async (prisma) => {
+        const hong = await prisma.menu.findFirst({ where: { name: kip.hongthong.name } })
+        assert.equal(hong.price, toBahtPrice(kip.hongthong.price, 690))
+        const recipe = await prisma.recipe.findFirst({ include: { menu: true, ingredient: true } })
+        const exp = JSON.parse(fs.readFileSync(path.join(OUT, 'menu.json'), 'utf8'))
+        assert.ok(exp.recipes.some((x) => x.menu === recipe.menu.name && x.ingredient === recipe.ingredient.name && x.quantity === recipe.quantity))
+        for (const i of await prisma.ingredient.findMany()) {
+            assert.deepEqual([i.mainStock, i.subStock, i.maxStockSub], [0, 0, 0], i.name)
+        }
+    })
+    assert.ok(fs.existsSync(PHOTO))
+    assert.ok(fs.existsSync(path.join(OUT, 'price-check.csv')))
+    assert.equal(r.backups.length, 1)
+})
+
+test('a second import is refused and changes nothing', async () => {
+    const r = importInto(loaded, ['--rate', '690', '--yes'])
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /menu/i)
+    assert.deepEqual(await counts(loaded), { menus: kip.menus, ingredients: kip.ingredients, recipes: kip.recipes })
+    assert.equal(r.backups.length, 0)
+})
+
+test('a till with orders is refused', async () => {
+    const url = freshBaht()
+    await withDb(url, (prisma) => prisma.order.create({ data: { orderNumber: 'ITEST-1', total: 0, subtotal: 0, tax: 0 } }))
+    const r = importInto(url, ['--rate', '690', '--yes'])
+    assert.equal(r.code, 1, r.out)
+    assert.equal((await counts(url)).menus, 0)
+})
+
+test('a bad rate is refused before anything is written', async () => {
+    const url = freshBaht()
+    for (const rate of ['0', '-5', 'abc']) {
+        const r = importInto(url, ['--rate', rate, '--yes'])
+        assert.equal(r.code, 1, r.out)
+        assert.equal(r.backups.length, 0)
+    }
+    assert.equal((await counts(url)).menus, 0)
+})
+
+test('duplicate names stop the import and are listed', async () => {
+    const url = freshBaht()
+    const dup = path.join(tmp, 'dup')
+    fs.cpSync(OUT, dup, { recursive: true })
+    const exp = JSON.parse(fs.readFileSync(path.join(dup, 'menu.json'), 'utf8'))
+    exp.menu.push({ ...exp.menu[0], name: 'coke ' }, { ...exp.menu[0], name: 'Coke' })
+    fs.writeFileSync(path.join(dup, 'menu.json'), JSON.stringify(exp))
+    const r = importInto(url, ['--rate', '690', '--yes'], dup)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /Coke/)
+    assert.equal((await counts(url)).menus, 0)
+    assert.equal(r.backups.length, 0)
+})
