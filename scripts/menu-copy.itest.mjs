@@ -24,10 +24,10 @@ const OUT = path.join(tmp, 'out')
 const KIP_URL = `file:${path.join(tmp, 'kip.db').replace(/\\/g, '/')}`
 
 /** Runs a script in the repo with this database; POS_TILL left out so the seed may run. */
-function run(url, args) {
+function run(url, args, input = '') {
     const env = { ...process.env, DATABASE_URL: url }
     delete env.POS_TILL
-    const r = spawnSync(process.execPath, args, { cwd: ROOT, env, encoding: 'utf8' })
+    const r = spawnSync(process.execPath, args, { cwd: ROOT, env, encoding: 'utf8', input })
     return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') }
 }
 
@@ -109,9 +109,9 @@ async function freshBaht(currency = 'THB') {
     return url
 }
 
-function importInto(url, args, folder = OUT) {
+function importInto(url, args, folder = OUT, input = '') {
     const had = new Set(backupsNow())
-    const r = run(url, ['prisma/menuImport.js', folder, ...args])
+    const r = run(url, ['prisma/menuImport.js', folder, ...args], input)
     const made = backupsNow().filter((f) => !had.has(f))
     for (const f of made) ourBackups.add(f)
     return { ...r, backups: made.filter((f) => f.endsWith('.db')) }
@@ -199,6 +199,21 @@ test('a folder the price list cannot be written to still imports, and the list g
     assert.equal(csv.length, 1, r.out)
     assert.match(r.out, new RegExp(csv[0]))
     assert.ok(fs.readFileSync(path.join(BACKUPS, csv[0]), 'utf8').startsWith('﻿Item,'))
+})
+
+test('typed answers (what IMPORT-MENU.bat asks): rate, then y', async () => {
+    const url = await freshBaht()
+    const r = importInto(url, [], OUT, '690\ny\n')
+    assert.equal(r.code, 0, r.out)
+    assert.equal((await counts(url)).menus, kip.menus)
+})
+
+test('answering n at OK? changes nothing', async () => {
+    const url = await freshBaht()
+    const r = importInto(url, [], OUT, '690\nn\n')
+    assert.equal(r.code, 1, r.out)
+    assert.equal((await counts(url)).menus, 0)
+    assert.equal(r.backups.length, 0)
 })
 
 test('a bad rate is refused before anything is written', async () => {

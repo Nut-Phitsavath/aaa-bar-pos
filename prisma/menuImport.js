@@ -23,13 +23,18 @@ const ROOT = path.join(__dirname, '..')
 /** A refusal: printed as is, exit 1, nothing written. */
 class Refused extends Error {}
 
-function ask(question) {
-    return new Promise((resolve, reject) => {
-        const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-        let answered = false
-        rl.on('close', () => { if (!answered) reject(new Refused('No answer was entered - nothing was changed.')) })
-        rl.question(question, (answer) => { answered = true; rl.close(); resolve(answer.trim()) })
-    })
+// One reader for every question: its line iterator queues answers, so typed or
+// piped answers each reach their own question (a reader per question lost the second).
+let rl, lines
+async function ask(question) {
+    if (!lines) {
+        rl = readline.createInterface({ input: process.stdin })
+        lines = rl[Symbol.asyncIterator]()
+    }
+    process.stdout.write(question)
+    const { value, done } = await lines.next()
+    if (done) throw new Refused('No answer was entered - nothing was changed.')
+    return value.trim()
 }
 
 function option(name) {
@@ -175,6 +180,7 @@ async function main() {
         for (const f of photoFailures) console.log(`  Warning: photo ${f} could not be copied; add it again on the Menu screen.`)
         console.log(`Check the baht prices: ${csvFile} - fix any on the Menu screen.`)
     } finally {
+        rl?.close()
         await prisma.$disconnect()
     }
 }
