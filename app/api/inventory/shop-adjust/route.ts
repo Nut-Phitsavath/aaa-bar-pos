@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { getStockMode } from '@/lib/stock-mode-server'
-import { isStockReason } from '@/lib/stock-mode'
+import { isAdjustReason } from '@/lib/stock-mode'
 
 export async function POST(request: Request) {
     try {
@@ -23,8 +23,12 @@ export async function POST(request: Request) {
         if (store !== 'SUB' && !(store === 'MAIN' && mode === 'two')) {
             return NextResponse.json({ error: 'BAD_STORE' }, { status: 400 })
         }
-        if (mode === 'two' && !isStockReason(reason)) {
+        if (mode === 'two' && !isAdjustReason(reason)) {
             return NextResponse.json({ error: 'BAD_REASON' }, { status: 400 })
+        }
+        // Big never goes below zero (Small may, from sales), and a negative Big would hide stock from the switch-off check.
+        if (store === 'MAIN' && !(Number(actualStock) >= 0)) {
+            return NextResponse.json({ error: 'BAD_QTY' }, { status: 400 })
         }
         const field = store === 'MAIN' ? 'mainStock' : 'subStock'
 

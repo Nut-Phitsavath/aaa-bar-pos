@@ -24,7 +24,7 @@ import { DepositDialog } from "@/components/inventory/deposit-dialog"
 import { ShopAdjustDialog } from "@/components/inventory/shop-adjust-dialog"
 import { MoveDialog } from "@/components/inventory/move-dialog"
 import { DeductDialog } from "@/components/inventory/deduct-dialog"
-import { parseStockMode, type StockMode } from "@/lib/stock-mode"
+import { parseStockMode, suggestMove, type StockMode } from "@/lib/stock-mode"
 import {
   Table,
   TableBody,
@@ -375,11 +375,15 @@ export default function InventoryPage() {
     })
   }
 
+  // Same rule as Refill and the dashboard: below target with something in Big to send.
+  const needsMove = (i: Ingredient) => suggestMove(i.maxStockSub, i.subStock, i.mainStock) > 0
+
   const getStockStatus = (item: Ingredient) => {
-    // Small (two warehouses): below its target means the day's move is short.
+    // Small (two warehouses): below target is a move if Big holds some, else a reorder.
     if (two && view === "SUB") {
+      if (needsMove(item)) return { label: t.to_move_small, color: "bg-orange-100 text-orange-800" }
       return item.subStock < item.maxStockSub
-        ? { label: t.to_move_small, color: "bg-orange-100 text-orange-800" }
+        ? { label: t.low_stock, color: "bg-red-100 text-red-800" }
         : { label: t.normal, color: "bg-green-100 text-green-800" }
     }
     const stock = stockOf(item)
@@ -422,7 +426,7 @@ export default function InventoryPage() {
         if (sortConfig.key === 'status') {
           // Helper to get priority (1: Low, 2: Over, 3: Normal)
           const getP = (i: Ingredient) => {
-            if (two && view === "SUB") return i.subStock < i.maxStockSub ? 1 : 3
+            if (two && view === "SUB") return needsMove(i) ? 1 : 3
             const stock = stockOf(i)
             const min = i.minStock
             const max = i.maxStock
@@ -752,7 +756,7 @@ export default function InventoryPage() {
               <p className="text-sm text-muted-foreground mb-1">{two && view === "SUB" ? t.to_move_small : t.low_stock}</p>
               <p className="text-3xl font-bold text-red-600">
                 {/* Follows the tab: Small counts what is below its target, Big what is below its reorder level. */}
-                {ingredients.filter(i => two && view === "SUB" ? i.subStock < i.maxStockSub : stockOf(i) <= i.minStock).length}
+                {ingredients.filter(i => two && view === "SUB" ? needsMove(i) : stockOf(i) <= i.minStock).length}
               </p>
             </Card>
             <Card className="p-6">

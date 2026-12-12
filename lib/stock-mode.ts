@@ -32,6 +32,13 @@ export function isStockReason(value: unknown): value is StockReason {
     return typeof value === 'string' && (STOCK_REASONS as readonly string[]).includes(value)
 }
 
+/** Why a counted or adjusted warehouse disagrees. Personal use is a Deduct from Big, never an adjust. */
+export const ADJUST_REASONS: StockReason[] = ['COUNT_DIFFERENCE', 'BROKEN', 'ACCIDENT', 'OTHER']
+
+export function isAdjustReason(value: unknown): value is StockReason {
+    return typeof value === 'string' && (ADJUST_REASONS as string[]).includes(value)
+}
+
 const round = (n: number) => {
     const r = Math.round(n * 10 ** STOCK_DP) / 10 ** STOCK_DP
     return r === 0 ? 0 : r // no -0
@@ -60,7 +67,10 @@ export function checkDeduct(qty: number, big: number): 'BAD_QTY' | 'NOT_ENOUGH_B
     return qty > big ? 'NOT_ENOUGH_BIG' : null
 }
 
-/** Switching back to one figure would drop whatever Big still holds. */
-export function canSwitchOff(totalBig: number): boolean {
-    return totalBig <= 0
+/**
+ * Switching back to one figure would drop whatever Big still holds: every item's Big must be empty, not the total.
+ * A till already on one figure has nothing to drop, so it is never blocked (the kip till may hold pre-Nov Big figures).
+ */
+export function canSwitchOff(current: StockMode, bigs: number[]): boolean {
+    return current !== 'two' || bigs.every((b) => round(b) <= 0)
 }

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { canSwitchOff } from '@/lib/stock-mode'
+import { getStockMode } from '@/lib/stock-mode-server'
 
 export async function GET() {
     try {
@@ -37,8 +38,8 @@ export async function POST(request: Request) {
                 return NextResponse.json({ error: 'BAD_STOCK_MODE' }, { status: 400 })
             }
             if (mode === 'single') {
-                const big = await prisma.ingredient.aggregate({ _sum: { mainStock: true } })
-                if (!canSwitchOff(big._sum.mainStock ?? 0)) {
+                const big = await prisma.ingredient.findMany({ select: { mainStock: true } })
+                if (!canSwitchOff(await getStockMode(), big.map((i) => i.mainStock))) {
                     return NextResponse.json({ error: 'BIG_NOT_EMPTY' }, { status: 400 })
                 }
             }

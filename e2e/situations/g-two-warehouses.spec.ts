@@ -2,6 +2,7 @@
 // Small, sales come off Small, and Big never goes below zero.
 // Spec: docs/superpowers/specs/2026-12-12-two-warehouses-design.md
 import { test, expect, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, expectStatus, newDevice, signIn, MANAGER, STAFF, MGR } from './kit.ts'
+import { suggestMove } from '../../lib/stock-mode.ts'
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 const setMode = (api: any, mode: string) => api.post('/api/settings', { data: { stock_mode: mode } })
@@ -200,13 +201,19 @@ test('G6 the dashboard splits low stock into Reorder (Big) and To move (Small)',
         // Red Bull: Small 1 under a target of 3, so it needs moving.
         await expectStatus(await setTarget(api, rb, 3 * per), 200)
         await expectStatus(await setStore(api, rb.id, 'SUB', 1 * per), 200)
+        // With Big empty there is nothing to move (Reorder (Big) says buy); with Big stocked it counts.
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 0), 200)
+        const empty = tile(await tiles(), 'To move (Small)')?.value
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 5 * per), 200)
         const items = await expectStatus(await api.get('/api/inventory'), 200) as any[]
         const two = await tiles()
         expect(tile(two, 'Reorder (Big)')?.value).toBe(items.filter((i) => i.mainStock <= i.minStock).length)
-        expect(tile(two, 'To move (Small)')?.value).toBe(items.filter((i) => i.maxStockSub > 0 && i.subStock < i.maxStockSub).length)
-        expect(tile(two, 'To move (Small)').value).toBeGreaterThan(0)
+        // Same rule as the Refill list: something Big can actually send.
+        expect(tile(two, 'To move (Small)')?.value).toBe(items.filter((i) => suggestMove(i.maxStockSub, i.subStock, i.mainStock) > 0).length)
+        expect(tile(two, 'To move (Small)').value).toBe(empty + 1)
         expect(tile(two, 'Low Stock Items')).toBeUndefined()
 
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 0), 200) // switch-off needs Big empty
         await expectStatus(await setMode(api, 'single'), 200)
         const one = await tiles()
         expect(tile(one, 'Low Stock Items')?.value).toBe(items.filter((i) => i.subStock <= i.minStock).length)
@@ -245,6 +252,87 @@ test('G7 with Big empty the till switches back to one figure', async ({ api, bro
             await office.context().close()
         }
     } finally {
+        await backToSingle(api, [rb.id])
+    }
+})
+
+test('G8 refilling a part bottle moves exactly what Big holds, no ml left behind', async ({ api, browser }) => {
+    // Review finding: 300 ml showed as 0.429 bottle and went back as 300.3 ml, more than Big.
+    // The seed counts everything in whole units, so make a 700 ml bottle: target 1 bottle, Big 300 ml.
+    await expectStatus(await setMode(api, 'two'), 200)
+    const ch = await expectStatus(await api.post('/api/inventory', { data: {
+        name: 'G8 Rum (bottle)', unit: 'bottle', measureType: 'VOLUME', purchaseUnit: 'bottle', purchaseMultiplier: 700,
+        mainStock: 0, minStock: 0, maxStock: 0, minStockSub: 0, maxStockSub: 700, cost: 700,
+    } }), 201)
+    const office = await newDevice(browser, MANAGER)
+    try {
+        await expectStatus(await setStore(api, ch.id, 'MAIN', 300), 200)
+
+        await office.goto('/inventory')
+        await office.getByRole('button', { name: /Refill Small warehouse|ເຕີມສາງນ້ອຍ/ }).click()
+        const dialog = office.getByRole('dialog')
+        await expect(dialog.getByLabel('G8 Rum (bottle)')).toHaveValue('0.429')
+        await dialog.getByRole('button', { name: /\(\d+\)/ }).click({ timeout: 5_000 })
+        await expect(dialog).toBeHidden()
+
+        expect(await stock(api, 'G8 Rum (bottle)', 'main')).toBe(0)
+        expect(round3(await stock(api, 'G8 Rum (bottle)'))).toBe(300)
+    } finally {
+        await office.context().close()
+        await backToSingle(api, [ch.id])
+    }
+})
+
+test('G9 an adjust cannot set a warehouse below zero', async ({ api }) => {
+    // Review finding: a negative Big could cancel another item's Big in the switch-off sum.
+    const rb = await ingredient(api, 'Red Bull (can)')
+    await expectStatus(await setMode(api, 'two'), 200)
+    try {
+        await expectStatus(await setStore(api, rb.id, 'MAIN', -1), 400)
+    } finally {
+        await backToSingle(api, [rb.id])
+    }
+})
+
+test('G10 personal use is a Deduct from Big only, not an adjust or a count', async ({ api }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    await expectStatus(await setMode(api, 'two'), 200)
+    try {
+        for (const store of ['SUB', 'MAIN']) {
+            const res = await api.post('/api/inventory/shop-adjust', { data: { ingredientId: rb.id, actualStock: 0, store, reason: 'PERSONAL_USE' } })
+            expect((await expectStatus(res, 400)).error).toBe('BAD_REASON')
+        }
+        // The count sheet books an unknown reason as a count difference. Small 5 counted at
+        // 1.234 leaves a row of 3.766 nobody else writes (rows sort by the faked clock, so find it).
+        await expectStatus(await setStore(api, rb.id, 'SUB', 5), 200)
+        await expectStatus(await api.post('/api/inventory/stock-count', {
+            data: { store: 'SUB', counts: [{ ingredientId: rb.id, actualStock: 1.234, reason: 'PERSONAL_USE' }] },
+        }), 200)
+        const history = await expectStatus(await api.get(`/api/stock-transactions?ingredientId=${rb.id}`), 200)
+        const rows = (Array.isArray(history) ? history : history.transactions ?? history.rows) as any[]
+        const mine = rows.find((t: any) => t.type === 'SHOP_ADJUST' && round3(Math.abs(t.quantity)) === 3.766)
+        expect(mine?.reason).toBe('COUNT_DIFFERENCE')
+    } finally {
+        await backToSingle(api, [rb.id])
+    }
+})
+
+test('G11 a refused switch-off leaves the switch showing on', async ({ api, browser }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    await expectStatus(await setMode(api, 'two'), 200)
+    const office = await newDevice(browser, { username: 'admin', pin: '1675' })
+    try {
+        await expectStatus(await setStore(api, rb.id, 'MAIN', 2), 200)
+        await office.goto('/settings')
+        const sw = office.getByRole('switch', { name: /Big and Small warehouse|ສາງໃຫຍ່ ແລະ ສາງນ້ອຍ/ })
+        await expect(sw).toBeChecked()
+        await sw.click()
+        await expect(sw).not.toBeChecked()
+        await office.getByRole('button', { name: /Save Global Settings|ບັນທຶກການຕັ້ງຄ່າ/ }).click()
+        // Big still holds 2 cans, so the till stays on two warehouses and the screen says so.
+        await expect(sw).toBeChecked()
+    } finally {
+        await office.context().close()
         await backToSingle(api, [rb.id])
     }
 })

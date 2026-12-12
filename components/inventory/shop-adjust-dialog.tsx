@@ -12,7 +12,7 @@ import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
 import { formatStockOf, toBase, type UnitBearing } from "@/lib/units"
 import { ReasonChips } from "@/components/inventory/reason-chips"
-import { STOCK_REASONS, type StockMode, type StockReason } from "@/lib/stock-mode"
+import { ADJUST_REASONS, type StockMode, type StockReason } from "@/lib/stock-mode"
 
 interface ShopAdjustDialogProps {
     open: boolean
@@ -154,7 +154,7 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess, st
                     <div className="space-y-2">
                         <Label>{t.reason_for_discrepancy} *</Label>
                         {two ? (
-                            <ReasonChips reasons={STOCK_REASONS} value={reason as StockReason | ""} onChange={setReason} />
+                            <ReasonChips reasons={ADJUST_REASONS} value={reason as StockReason | ""} onChange={setReason} />
                         ) : (
                         <Select value={reason} onValueChange={setReason}>
                             <SelectTrigger>

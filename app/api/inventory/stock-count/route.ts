@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { now as clockNow } from '@/lib/clock'
 import { getStockMode } from '@/lib/stock-mode-server'
-import { isStockReason } from '@/lib/stock-mode'
+import { isAdjustReason } from '@/lib/stock-mode'
 
 export async function GET(request: Request) {
     try {
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
                 ingredientId: c.ingredientId,
                 actualStock: qty,
                 notes: typeof c.notes === 'string' && c.notes.trim() ? c.notes.trim() : null,
-                reason: mode === 'two' ? (isStockReason(c.reason) ? c.reason : 'COUNT_DIFFERENCE') : 'COUNTING_ERROR',
+                reason: mode === 'two' ? (isAdjustReason(c.reason) ? c.reason : 'COUNT_DIFFERENCE') : 'COUNTING_ERROR',
             })
         }
 

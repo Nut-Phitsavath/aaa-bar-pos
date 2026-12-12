@@ -94,6 +94,8 @@ export default function SettingsPage() {
       } else {
         const body = await res.json().catch(() => ({}))
         notify.error(body.error === 'BIG_NOT_EMPTY' ? t.big_not_empty : t.settings_save_failed)
+        // Big still holds stock, so the till is still on two warehouses: show the switch as it really is.
+        if (body.error === 'BIG_NOT_EMPTY') setSettings({ ...settings, stock_mode: 'two' })
       }
     } catch (e) {
       notify.error(t.settings_save_failed)

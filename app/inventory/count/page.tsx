@@ -17,10 +17,7 @@ import { APP_NAME } from "@/lib/shop"
 import { formatMoney } from "@/lib/currency"
 import { formatStockOf, toBase, type MeasureType } from "@/lib/units"
 import { ReasonChips } from "@/components/inventory/reason-chips"
-import { parseStockMode, type StockMode, type StockReason } from "@/lib/stock-mode"
-
-/** Why a counted warehouse disagrees. Personal use is a deduction, not a count. */
-const COUNT_REASONS: StockReason[] = ['COUNT_DIFFERENCE', 'BROKEN', 'ACCIDENT', 'OTHER']
+import { parseStockMode, ADJUST_REASONS, type StockMode, type StockReason } from "@/lib/stock-mode"
 
 /**
  * Entering the count sheet (requirement #22, the half that was missing).
@@ -422,7 +419,7 @@ function CountRow({ row, raw, note, line, system, reason, onReason, onChange, on
                 shows up the moment a shelf disagrees gets filled in. */}
             {counted && diff !== 0 && reason !== null && (
                 <div className="mt-2">
-                    <ReasonChips reasons={COUNT_REASONS} value={reason} onChange={onReason} />
+                    <ReasonChips reasons={ADJUST_REASONS} value={reason} onChange={onReason} />
                 </div>
             )}
             {counted && diff !== 0 && (

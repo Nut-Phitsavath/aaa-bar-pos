@@ -7,7 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    parseStockMode, isStockReason, suggestMove, checkMove, checkDeduct, canSwitchOff,
+    parseStockMode, isStockReason, isAdjustReason, suggestMove, checkMove, checkDeduct, canSwitchOff,
 } from './stock-mode.ts'
 
 test('only the exact value "two" turns two warehouses on', () => {
@@ -57,6 +57,19 @@ test('a deduction comes out of Big and may not take it below zero', () => {
 })
 
 test('two warehouses switch off only with Big empty', () => {
-    assert.equal(canSwitchOff(0), true)
-    assert.equal(canSwitchOff(0.001), false)
+    assert.equal(canSwitchOff('two', []), true)
+    assert.equal(canSwitchOff('two', [0, 0]), true)
+    assert.equal(canSwitchOff('two', [0, 0.001]), false)
+    // One item's +5 must not hide behind another's -5.
+    assert.equal(canSwitchOff('two', [5, -5]), false)
+    // Below the 3 dp stock shows, a float crumb is not stock.
+    assert.equal(canSwitchOff('two', [0.0004]), true)
+    // A one-figure till (kip) saving "single" again is never blocked, even by old Big figures from before Nov 2026.
+    assert.equal(canSwitchOff('single', [5]), true)
+})
+
+test('personal use leaves only through Deduct, never an adjust or a count', () => {
+    assert.equal(isAdjustReason('PERSONAL_USE'), false)
+    for (const r of ['COUNT_DIFFERENCE', 'BROKEN', 'ACCIDENT', 'OTHER']) assert.equal(isAdjustReason(r), true)
+    assert.equal(isAdjustReason('free text'), false)
 })

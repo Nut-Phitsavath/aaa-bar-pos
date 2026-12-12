@@ -43,13 +43,17 @@ export function MoveDialog({ open, onOpenChange, items, focus, onDone }: MoveDia
         if (!open) return
         setDirection("TO_SMALL")
         setQty(Object.fromEntries(rows.map((i) => {
-            const s = suggestMove(i.maxStockSub, i.subStock, i.mainStock)
-            return [i.id, focus ? "" : String(Math.round(fromBase(s, i.purchaseMultiplier) * 1000) / 1000)]
+            return [i.id, focus ? "" : shown(i)]
         })))
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open])
 
-    const base = (i: Item) => toBase(parseFloat(qty[i.id] ?? "") || 0, i.purchaseMultiplier)
+    // An untouched suggestion goes as the exact base amount: 300 ml shows as 0.429
+    // bottle, and 0.429 bottle back is 300.3 ml, more than Big holds.
+    const shown = (i: Item) => String(Math.round(fromBase(suggestMove(i.maxStockSub, i.subStock, i.mainStock), i.purchaseMultiplier) * 1000) / 1000)
+    const base = (i: Item) => !focus && qty[i.id] === shown(i)
+        ? suggestMove(i.maxStockSub, i.subStock, i.mainStock)
+        : toBase(parseFloat(qty[i.id] ?? "") || 0, i.purchaseMultiplier)
     const tooMuch = (i: Item) => direction === "TO_SMALL" ? base(i) > i.mainStock : base(i) > i.subStock
     const toSend = rows.filter((i) => base(i) > 0)
 
