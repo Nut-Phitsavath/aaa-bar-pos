@@ -700,13 +700,13 @@ export default function InventoryPage() {
                       />
                       {!editingItem && (
                         <div className="space-y-2">
-                          <Label>{t.opening_stock}</Label>
+                          <Label>{two ? t.opening_stock_big : t.opening_stock}</Label>
                           {stockField("mainStock", "12")}
                         </div>
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2 p-3 bg-slate-50 rounded-lg">
-                          <Label className="text-amber-800 font-bold">{t.stock_limits}</Label>
+                          <Label className="text-amber-800 font-bold">{two ? t.big_warehouse : t.stock_limits}</Label>
                           <div className="space-y-2 mt-2">
                             <Label>{two ? t.reorder_at_big : t.min_stock}</Label>
                             {stockField("minStock", "6")}
@@ -718,7 +718,8 @@ export default function InventoryPage() {
                         </div>
                         {two && (
                           <div className="space-y-2 p-3 bg-slate-50 rounded-lg">
-                            <Label className="text-amber-800 font-bold">{t.small_target}</Label>
+                            <Label className="text-amber-800 font-bold">{t.small_warehouse}</Label>
+                            <Label>{t.small_target}</Label>
                             {stockField("maxStockSub", "12")}
                             <p className="text-xs text-muted-foreground leading-[1.7]">{t.small_target_hint}</p>
                           </div>
@@ -777,7 +778,7 @@ export default function InventoryPage() {
                     <TableHead>{t.category || "Category"}</TableHead>
                     <TableHead className="cursor-pointer" onClick={() => handleSort(view === "MAIN" ? 'mainStock' : 'subStock')}>
                       <div className="flex items-center gap-1">
-                        {two ? (view === "MAIN" ? t.big_warehouse : t.small_warehouse) : "Stock"}
+                        {two ? (view === "MAIN" ? t.big_warehouse : t.small_warehouse) : t.stock_col}
                         <ArrowUpDown className="h-3 w-3" />
                       </div>
                     </TableHead>
@@ -845,7 +846,7 @@ export default function InventoryPage() {
                                 onClick={() => { setDepositItem(item); setIsDepositOpen(true); }}
                               >
                                 <ShoppingCart className="w-3 h-3 mr-1" />
-                                In
+                                {t.btn_in}
                               </Button>
                               )}
                               <Button
@@ -855,7 +856,7 @@ export default function InventoryPage() {
                                 onClick={() => { setShopAdjustItem(item); setIsShopAdjustOpen(true); }}
                               >
                                 <Settings className="w-4 h-4 mr-1" />
-                                Adjust
+                                {t.btn_adjust}
                               </Button>
                               {two && (
                                 <>
