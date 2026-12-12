@@ -2,7 +2,8 @@
  * `npm run menu:import <folder> [--rate N] [--yes]`, on a new baht till: loads
  * the menu that `npm run menu:export` wrote on the kip till.
  *
- * Once, at setup; not a sync. It refuses (and changes nothing) unless this till
+ * Once, at setup; not a sync. It refuses (and changes nothing) unless this is a
+ * baht till (currency THB, set by npm run setup) and
  * has no orders, no menu items and no stock items. It asks for the rate (kip
  * per 1 baht; rate_lak is the default if set), shows three sample prices and
  * asks to go on; --rate and --yes answer both. Then it backs the database up
@@ -84,6 +85,11 @@ async function main() {
         if (orders + menus + ingredients > 0) {
             throw new Refused(`This till is not empty (${orders} orders, ${menus} menu items, ${ingredients} stock items). `
                 + 'The menu is only copied onto a new till - nothing was changed.')
+        }
+        // Prices are divided into baht: on a kip till that would leave Beer at 15 kip.
+        const currency = (await prisma.setting.findUnique({ where: { key: 'currency' } }))?.value
+        if (currency !== 'THB') {
+            throw new Refused('This till is not set up as a baht till (run npm run setup and pick Thai baht first) - nothing was changed.')
         }
 
         const rate = await chooseRate(prisma)

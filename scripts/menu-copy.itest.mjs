@@ -101,9 +101,11 @@ function backupsNow() {
 }
 
 let bahtN = 0
-function freshBaht() {
+async function freshBaht(currency = 'THB') {
     const url = `file:${path.join(tmp, `baht${++bahtN}.db`).replace(/\\/g, '/')}`
     migrate(url)
+    // What npm run setup writes; null leaves the till without a currency.
+    if (currency) await withDb(url, (prisma) => prisma.setting.create({ data: { key: 'currency', value: currency } }))
     return url
 }
 
@@ -128,7 +130,7 @@ after(() => {
 let loaded // the baht till the first import filled
 
 test('import loads everything with baht prices', async () => {
-    loaded = freshBaht()
+    loaded = await freshBaht()
     const r = importInto(loaded, ['--rate', '690', '--yes'])
     assert.equal(r.code, 0, r.out)
     assert.deepEqual(await counts(loaded), { menus: kip.menus, ingredients: kip.ingredients, recipes: kip.recipes })
@@ -156,7 +158,7 @@ test('a second import is refused and changes nothing', async () => {
 })
 
 test('a till with orders is refused', async () => {
-    const url = freshBaht()
+    const url = await freshBaht()
     await withDb(url, (prisma) => prisma.order.create({ data: { orderNumber: 'ITEST-1', total: 0, subtotal: 0, tax: 0 } }))
     const r = importInto(url, ['--rate', '690', '--yes'])
     assert.equal(r.code, 1, r.out)
@@ -164,7 +166,7 @@ test('a till with orders is refused', async () => {
 })
 
 test('a bad rate is refused before anything is written', async () => {
-    const url = freshBaht()
+    const url = await freshBaht()
     for (const rate of ['0', '-5', 'abc']) {
         const r = importInto(url, ['--rate', rate, '--yes'])
         assert.equal(r.code, 1, r.out)
@@ -173,8 +175,19 @@ test('a bad rate is refused before anything is written', async () => {
     assert.equal((await counts(url)).menus, 0)
 })
 
+test('a kip till, or one without a currency, is refused', async () => {
+    for (const currency of ['LAK', null]) {
+        const url = await freshBaht(currency)
+        const r = importInto(url, ['--rate', '690', '--yes'])
+        assert.equal(r.code, 1, r.out)
+        assert.match(r.out, /baht/)
+        assert.equal(r.backups.length, 0)
+        assert.equal((await counts(url)).menus, 0)
+    }
+})
+
 test('duplicate names stop the import and are listed', async () => {
-    const url = freshBaht()
+    const url = await freshBaht()
     const dup = path.join(tmp, 'dup')
     fs.cpSync(OUT, dup, { recursive: true })
     const exp = JSON.parse(fs.readFileSync(path.join(dup, 'menu.json'), 'utf8'))

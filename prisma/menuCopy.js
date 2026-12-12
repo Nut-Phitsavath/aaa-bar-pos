@@ -86,6 +86,7 @@ function buildExport({ categories, menus, ingredientCategories, ingredients, rec
 function convertForImport(exp, rate) {
     const dups = [
         ...findDuplicates(exp.categories.map((c) => c.name)),
+        ...findDuplicates(exp.ingredientCategories.map((c) => c.name)),
         ...findDuplicates(exp.menu.map((m) => m.name)),
         ...findDuplicates(exp.ingredients.map((i) => i.name)),
     ]

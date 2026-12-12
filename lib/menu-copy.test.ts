@@ -91,6 +91,12 @@ test('convertForImport refuses duplicate names instead of guessing', () => {
     assert.throws(() => convertForImport(expWithTwo('Coke', 'coke'), 690), /DUPLICATE_NAMES: .*coke/)
 })
 
+test('stock categories that differ only in case are duplicates too', () => {
+    const exp = buildExport(kipTill())
+    exp.ingredientCategories.push({ name: 'spirits ' })
+    assert.throws(() => convertForImport(exp, 690), /DUPLICATE_NAMES: spirits/)
+})
+
 test('the price list opens in Excel with Lao intact', () => {
     const csv = priceCheckCsv([{ name: 'ເບຍລາວ, large', kip: 25000, baht: 35 }, { name: 'Say "hi"', kip: 0, baht: 0 }])
     assert.ok(csv.startsWith('﻿Item,Kip price,Baht price\r\n'))
