@@ -470,7 +470,7 @@ export default function InventoryPage() {
                 onClick={() => { setMoveFocus(null); setMoveOpen(true) }}
               >
                 <ArrowRightLeft className="w-4 h-4 mr-2" />
-                {t.move_to_small}
+                {t.refill_small}
               </Button>
             </div>
           )}

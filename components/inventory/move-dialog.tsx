@@ -89,7 +89,7 @@ export function MoveDialog({ open, onOpenChange, items, focus, onDone }: MoveDia
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 leading-[1.7]">
                         <ArrowRightLeft className="w-5 h-5 text-slate-700" />
-                        {focus ? `${t.move}: ${focus.name}` : t.move_to_small}
+                        {focus ? `${t.move}: ${focus.name}` : t.refill_small}
                     </DialogTitle>
                 </DialogHeader>
 
@@ -146,7 +146,7 @@ export function MoveDialog({ open, onOpenChange, items, focus, onDone }: MoveDia
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>{t.cancel}</Button>
                     <Button onClick={handleSubmit} disabled={isLoading || toSend.length === 0 || toSend.some(tooMuch)}>
-                        {isLoading ? t.moving : focus ? t.move : `${t.move_to_small} (${toSend.length})`}
+                        {isLoading ? t.moving : focus ? t.move : `${t.refill_small} (${toSend.length})`}
                     </Button>
                 </DialogFooter>
             </DialogContent>
