@@ -73,3 +73,6 @@ prisma/e2e.db*
 test-results/
 playwright-report/
 e2e/situations/findings.json
+
+# npm run menu:export output (one-time copy to a baht till)
+/menu-export/
