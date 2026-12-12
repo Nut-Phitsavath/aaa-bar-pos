@@ -5,6 +5,7 @@ import { owedIn } from '@/lib/z-report'
 import { tradingDayStart } from '@/lib/trading-day'
 import { getSessionUser } from '@/lib/auth'
 import { now as clockNow } from '@/lib/clock'
+import { getStockMode } from '@/lib/stock-mode-server'
 
 export async function GET() {
     try {
@@ -45,8 +46,12 @@ export async function GET() {
 
         // 4. Low Stock items detailed
         const allIngredients = await prisma.ingredient.findMany()
-        const lowStockItemsDetailed = allIngredients.filter(i => i.subStock <= i.minStock)
+        // Two warehouses: Big below its reorder level means buy; Small below its
+        // target means the day's move is short.
+        const two = (await getStockMode()) === 'two'
+        const lowStockItemsDetailed = allIngredients.filter(i => (two ? i.mainStock : i.subStock) <= i.minStock)
         const lowStockCountNum = lowStockItemsDetailed.length
+        const toMoveCount = allIngredients.filter(i => i.maxStockSub > 0 && i.subStock < i.maxStockSub).length
 
         // Debt (ໜີ້) run up today: the Z report's rule (lib/z-report owedIn), so
         // the dashboard, the reports page and the Z agree on the figure. From
@@ -148,7 +153,10 @@ export async function GET() {
                     change: `${owedToday.tabs.length}`,
                     type: "currency"
                 },
-                ...(isStaff ? [] : [{
+                ...(isStaff ? [] : two ? [
+                    { title: "Reorder (Big)", value: lowStockCountNum, change: "Alert", type: "number" },
+                    { title: "To move (Small)", value: toMoveCount, change: "Alert", type: "number" },
+                ] : [{
                     title: "Low Stock Items",
                     value: lowStockCountNum,
                     change: "Alert",
@@ -159,7 +167,7 @@ export async function GET() {
             topItems: formattedTopItems,
             lowStockAlerts: isStaff ? [] : lowStockItemsDetailed.slice(0, 10).map(i => ({
                 name: i.name,
-                current: i.subStock,
+                current: two ? i.mainStock : i.subStock,
                 unit: i.unit,
                 min: i.minStock
             }))

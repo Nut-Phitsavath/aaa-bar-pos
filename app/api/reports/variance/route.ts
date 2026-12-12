@@ -73,6 +73,8 @@ export async function GET(request: Request) {
                 // cost is per purchase unit; difference is in base units.
                 valueAtCost: Math.round(c.difference * (c.ingredient.cost / multiplier) * 100) / 100,
                 notes: c.notes,
+                // Two-warehouse tills: which one was counted. Null = Small (or one figure).
+                store: c.store,
             }
         })
 

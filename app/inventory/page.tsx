@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
-import { Plus, Edit, Trash2, Package, ShoppingCart, Minus, Settings, Search, ArrowUpDown, Store, Warehouse, Printer, Pencil, ClipboardCheck, History } from "lucide-react"
+import { Plus, Edit, Trash2, Package, ShoppingCart, Minus, Settings, Search, ArrowUpDown, Store, Warehouse, Printer, Pencil, ClipboardCheck, History, ArrowRightLeft, MinusCircle } from "lucide-react"
 import { formatMoney, currencySymbol } from "@/lib/currency"
 import type { Access } from "@/lib/access"
 import { formatStock } from "@/lib/stock"
@@ -22,6 +22,9 @@ import { FormattedNumberInput } from "@/components/ui/formatted-number-input"
 import { FormattedTextInput } from "@/components/ui/formatted-text-input"
 import { DepositDialog } from "@/components/inventory/deposit-dialog"
 import { ShopAdjustDialog } from "@/components/inventory/shop-adjust-dialog"
+import { MoveDialog } from "@/components/inventory/move-dialog"
+import { DeductDialog } from "@/components/inventory/deduct-dialog"
+import { parseStockMode, type StockMode } from "@/lib/stock-mode"
 import {
   Table,
   TableBody,
@@ -114,6 +117,17 @@ export default function InventoryPage() {
   // the role list here is how a form and its endpoint start disagreeing.
   const [access, setAccess] = useState<Access | null>(null)
   const [unitsLocked, setUnitsLocked] = useState(false)
+  // Two warehouses (Settings): Big = mainStock, Small = subStock. One figure otherwise.
+  const [stockMode, setStockMode] = useState<StockMode>('single')
+  const two = stockMode === 'two'
+  // Which warehouse the list shows: a tab each on a two-warehouse till, Small otherwise.
+  const view: "SUB" | "MAIN" = two ? activeTab : "SUB"
+  const stockOf = (i: Ingredient) => (view === "MAIN" ? i.mainStock : i.subStock)
+  // cost is per purchase unit (a bottle); stock is in base units (ml), so divide.
+  const valueOf = (i: Ingredient) => stockOf(i) * i.cost / (i.purchaseMultiplier || 1)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [moveFocus, setMoveFocus] = useState<Ingredient | null>(null)
+  const [deductItem, setDeductItem] = useState<Ingredient | null>(null)
 
   useEffect(() => {
     fetchInventory()
@@ -122,6 +136,10 @@ export default function InventoryPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setAccess(d?.user?.access ?? null))
       .catch(() => setAccess(null))
+    fetch('/api/settings')
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((s: { stock_mode?: string }) => setStockMode(parseStockMode(s?.stock_mode)))
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -358,8 +376,13 @@ export default function InventoryPage() {
   }
 
   const getStockStatus = (item: Ingredient) => {
-    // One stock figure since Nov 2026: the warehouse and the shop are one.
-    const stock = item.subStock
+    // Small (two warehouses): below its target means the day's move is short.
+    if (two && view === "SUB") {
+      return item.subStock < item.maxStockSub
+        ? { label: t.to_move_small, color: "bg-orange-100 text-orange-800" }
+        : { label: t.normal, color: "bg-green-100 text-green-800" }
+    }
+    const stock = stockOf(item)
     const min = item.minStock
     const max = item.maxStock
 
@@ -399,7 +422,8 @@ export default function InventoryPage() {
         if (sortConfig.key === 'status') {
           // Helper to get priority (1: Low, 2: Over, 3: Normal)
           const getP = (i: Ingredient) => {
-            const stock = i.subStock
+            if (two && view === "SUB") return i.subStock < i.maxStockSub ? 1 : 3
+            const stock = stockOf(i)
             const min = i.minStock
             const max = i.maxStock
 
@@ -426,7 +450,7 @@ export default function InventoryPage() {
       });
     }
     return sortableItems;
-  }, [ingredients, sortConfig, searchQuery, categoryFilter]);
+  }, [ingredients, sortConfig, searchQuery, categoryFilter, two, view]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -435,6 +459,21 @@ export default function InventoryPage() {
       <div className="p-6 space-y-6">
         {/* Inventory View Tabs */}
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "SUB" | "MAIN")} className="w-full">
+          {two && (
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <TabsList className="h-auto">
+                <TabsTrigger value="SUB" className="font-bold h-11 px-5 leading-[1.7]">{t.small_warehouse}</TabsTrigger>
+                <TabsTrigger value="MAIN" className="font-bold h-11 px-5 leading-[1.7]">{t.big_warehouse}</TabsTrigger>
+              </TabsList>
+              <Button
+                className="h-11 bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => { setMoveFocus(null); setMoveOpen(true) }}
+              >
+                <ArrowRightLeft className="w-4 h-4 mr-2" />
+                {t.move_to_small}
+              </Button>
+            </div>
+          )}
           <div className="flex justify-between items-center mb-6">
 
             {/* Wraps on a 1366 till screen instead of pushing Add past the edge. */}
@@ -669,7 +708,7 @@ export default function InventoryPage() {
                         <div className="space-y-2 p-3 bg-slate-50 rounded-lg">
                           <Label className="text-amber-800 font-bold">{t.stock_limits}</Label>
                           <div className="space-y-2 mt-2">
-                            <Label>{t.min_stock}</Label>
+                            <Label>{two ? t.reorder_at_big : t.min_stock}</Label>
                             {stockField("minStock", "6")}
                           </div>
                           <div className="space-y-2">
@@ -677,6 +716,13 @@ export default function InventoryPage() {
                             {stockField("maxStock", "60")}
                           </div>
                         </div>
+                        {two && (
+                          <div className="space-y-2 p-3 bg-slate-50 rounded-lg">
+                            <Label className="text-amber-800 font-bold">{t.small_target}</Label>
+                            {stockField("maxStockSub", "12")}
+                            <p className="text-xs text-muted-foreground leading-[1.7]">{t.small_target_hint}</p>
+                          </div>
+                        )}
                       </div>
                       <div className="space-y-2">
                         <Label>{t.cost_per_unit} ({currencySymbol()})</Label>
@@ -702,19 +748,16 @@ export default function InventoryPage() {
               <p className="text-3xl font-bold">{ingredients.length}</p>
             </Card>
             <Card className="p-6">
-              <p className="text-sm text-muted-foreground mb-1">{t.low_stock}</p>
+              <p className="text-sm text-muted-foreground mb-1">{two && view === "SUB" ? t.to_move_small : t.low_stock}</p>
               <p className="text-3xl font-bold text-red-600">
-                {ingredients.filter(i => {
-                  const stock = i.subStock
-                  const min = i.minStock
-                  return stock <= min
-                }).length}
+                {/* Follows the tab: Small counts what is below its target, Big what is below its reorder level. */}
+                {ingredients.filter(i => two && view === "SUB" ? i.subStock < i.maxStockSub : stockOf(i) <= i.minStock).length}
               </p>
             </Card>
             <Card className="p-6">
               <p className="text-sm text-muted-foreground mb-1">{t.total_value}</p>
               <p className="text-2xl font-bold text-green-600">
-                {formatMoney(ingredients.reduce((sum, i) => sum + ((i.subStock) * i.cost), 0))}
+                {formatMoney(ingredients.reduce((sum, i) => sum + valueOf(i), 0))}
               </p>
             </Card>
           </div>
@@ -732,16 +775,16 @@ export default function InventoryPage() {
                       </div>
                     </TableHead>
                     <TableHead>{t.category || "Category"}</TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort('subStock')}>
+                    <TableHead className="cursor-pointer" onClick={() => handleSort(view === "MAIN" ? 'mainStock' : 'subStock')}>
                       <div className="flex items-center gap-1">
-                        Stock
+                        {two ? (view === "MAIN" ? t.big_warehouse : t.small_warehouse) : "Stock"}
                         <ArrowUpDown className="h-3 w-3" />
                       </div>
                     </TableHead>
                     <TableHead>{t.unit}</TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort('minStock')}>
+                    <TableHead className="cursor-pointer" onClick={() => handleSort(two && view === "SUB" ? 'maxStockSub' : 'minStock')}>
                       <div className="flex items-center gap-1">
-                        {t.min_stock}
+                        {!two ? t.min_stock : view === "SUB" ? t.small_target : t.reorder_at_big}
                         <ArrowUpDown className="h-3 w-3" />
                       </div>
                     </TableHead>
@@ -780,20 +823,21 @@ export default function InventoryPage() {
                               was ever booked in - so it is shown rather than
                               clamped away, but shown in red because it is a
                               discrepancy to chase, not a stock level. */}
-                          <TableCell className={`font-bold text-lg tabular-nums ${(item.subStock) < 0 ? "text-rose-600" : ""}`}>
+                          <TableCell className={`font-bold text-lg tabular-nums ${stockOf(item) < 0 ? "text-rose-600" : ""}`}>
                             {/* "3 bottles + 250 ml", not "907.2". Staff think
                                 in bottles even when the shelf is counted in ml. */}
-                            {formatStockOf(item.subStock, item)}
+                            {formatStockOf(stockOf(item), item)}
                           </TableCell>
                           <TableCell>{item.unit}</TableCell>
-                          <TableCell className="tabular-nums">{formatStock(item.minStock)}</TableCell>
+                          <TableCell className="tabular-nums">{two && view === "SUB" ? formatStockOf(item.maxStockSub, item) : formatStock(item.minStock)}</TableCell>
                           <TableCell>{formatMoney(item.cost)}</TableCell>
-                          <TableCell>{formatMoney((item.subStock) * item.cost)}</TableCell>
+                          <TableCell>{formatMoney(valueOf(item))}</TableCell>
                           <TableCell>
                             <Badge className={status.color}>{status.label}</Badge>
                           </TableCell>
                           <TableCell className="text-right sticky right-0 bg-white z-[1]">
                             <div className="flex justify-end gap-2">
+                              {(!two || view === "MAIN") && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -803,6 +847,7 @@ export default function InventoryPage() {
                                 <ShoppingCart className="w-3 h-3 mr-1" />
                                 In
                               </Button>
+                              )}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -812,6 +857,30 @@ export default function InventoryPage() {
                                 <Settings className="w-4 h-4 mr-1" />
                                 Adjust
                               </Button>
+                              {two && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-11 border-slate-200"
+                                    onClick={() => { setMoveFocus(item); setMoveOpen(true) }}
+                                  >
+                                    <ArrowRightLeft className="w-4 h-4 mr-1" />
+                                    {t.move}
+                                  </Button>
+                                  {view === "MAIN" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-11 border-orange-200 text-orange-800 bg-orange-50 hover:bg-orange-100"
+                                    onClick={() => setDeductItem(item)}
+                                  >
+                                    <MinusCircle className="w-4 h-4 mr-1" />
+                                    {t.deduct}
+                                  </Button>
+                                  )}
+                                </>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -839,7 +908,7 @@ export default function InventoryPage() {
                     })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-24 text-center">
+                      <TableCell colSpan={9} className="h-24 text-center">
                         {t.no_items_found}
                       </TableCell>
                     </TableRow>
@@ -855,14 +924,34 @@ export default function InventoryPage() {
             open={isDepositOpen}
             onOpenChange={setIsDepositOpen}
             ingredient={depositItem}
+            intoBig={two}
             onSuccess={() => { fetchInventory(); setDepositItem(null); }}
           />
           <ShopAdjustDialog
             open={isShopAdjustOpen}
             onOpenChange={setIsShopAdjustOpen}
             ingredient={shopAdjustItem}
+            stockMode={stockMode}
+            store={view}
             onSuccess={() => { fetchInventory(); setShopAdjustItem(null); }}
           />
+          {two && (
+            <>
+              <MoveDialog
+                open={moveOpen}
+                onOpenChange={setMoveOpen}
+                items={ingredients}
+                focus={moveFocus}
+                onDone={fetchInventory}
+              />
+              <DeductDialog
+                open={deductItem !== null}
+                onOpenChange={(open) => { if (!open) setDeductItem(null) }}
+                ingredient={deductItem}
+                onSuccess={fetchInventory}
+              />
+            </>
+          )}
         </Tabs>
       </div>
     </div>

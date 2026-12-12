@@ -2,6 +2,7 @@ import { canOpen } from '@/lib/access'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
+import { canSwitchOff } from '@/lib/stock-mode'
 
 export async function GET() {
     try {
@@ -29,6 +30,19 @@ export async function POST(request: Request) {
         }
 
         const updates = await request.json()
+
+        if ('stock_mode' in updates) {
+            const mode = updates.stock_mode
+            if (mode !== 'single' && mode !== 'two') {
+                return NextResponse.json({ error: 'BAD_STOCK_MODE' }, { status: 400 })
+            }
+            if (mode === 'single') {
+                const big = await prisma.ingredient.aggregate({ _sum: { mainStock: true } })
+                if (!canSwitchOff(big._sum.mainStock ?? 0)) {
+                    return NextResponse.json({ error: 'BIG_NOT_EMPTY' }, { status: 400 })
+                }
+            }
+        }
 
         // The currency is chosen once at install (prisma/setupFirstInstall.js):
         // prices are plain numbers in it, so switching later would turn every

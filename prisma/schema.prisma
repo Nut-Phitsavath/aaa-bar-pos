@@ -168,6 +168,9 @@ model StockCount {
   actualStock      Float
   difference       Float
   notes            String?
+  /// MAIN (Big warehouse) or SUB (Small) on a two-warehouse till. Null on
+  /// counts from before it, and on one-figure tills: those count Small.
+  store            String?
   userId           String?
   createdAt        DateTime   @default(now())
   user             User?      @relation(fields: [userId], references: [id])

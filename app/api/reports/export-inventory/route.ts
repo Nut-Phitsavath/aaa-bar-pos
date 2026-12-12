@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import * as XLSX from 'xlsx'
+import { getStockMode } from '@/lib/stock-mode-server'
+
+const WAREHOUSE: Record<string, string> = { MAIN: 'Big', SUB: 'Small' }
 
 export async function GET(request: Request) {
     try {
@@ -39,12 +42,16 @@ export async function GET(request: Request) {
             orderBy: { createdAt: 'desc' }
         })
 
+        // Two warehouses: say where each movement came from and went to.
+        const two = (await getStockMode()) === 'two'
+
         // Flat for Excel
         const flatTransactions = transactions.map(tx => ({
             id: tx.id,
             date: tx.createdAt.toISOString().split('T')[0],
             time: tx.createdAt.toISOString().split('T')[1].split('.')[0],
             type: tx.type,
+            ...(two ? { from: WAREHOUSE[tx.fromStore ?? ''] ?? '-', to: WAREHOUSE[tx.toStore ?? ''] ?? '-' } : {}),
             item: tx.ingredient.name,
             quantity: tx.quantity,
             unit: tx.ingredient.unit,

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
+import { getStockMode } from '@/lib/stock-mode-server'
 
 export async function POST(request: Request) {
     try {
@@ -25,11 +26,14 @@ export async function POST(request: Request) {
         const userId = (await getSessionUser())?.id ?? null
 
         // Update ingredient stock and create transaction
+        // A two-warehouse till receives into Big; the manager moves it to Small.
+        const field = (await getStockMode()) === 'two' ? 'mainStock' : 'subStock'
+
         const [updatedIngredient, transaction] = await prisma.$transaction([
             prisma.ingredient.update({
                 where: { id: ingredientId },
                 data: {
-                    subStock: { increment: quantity } // the single stock figure since Nov 2026
+                    [field]: { increment: quantity }
                 }
             }),
             prisma.stockTransaction.create({

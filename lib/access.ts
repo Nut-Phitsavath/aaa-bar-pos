@@ -34,7 +34,7 @@ const PAGE_PATHS: Record<PageKey, string[]> = {
     menu: ['/menu', '/api/menu'],
     warehouse: [
         '/inventory', '/api/inventory', '/api/reports/variance', '/api/reports/export-inventory',
-        '/api/stock-transactions', '/api/recipes',
+        '/api/reports/stock-out', '/api/stock-transactions', '/api/recipes',
     ],
     promotions: ['/promotions', '/api/promotions'],
     settings: ['/settings', '/api/settings'],

@@ -20,6 +20,8 @@ type VarianceRow = {
     difference: number
     valueAtCost: number
     notes: string | null
+    /** MAIN or SUB on a two-warehouse till; null otherwise. */
+    store: string | null
 }
 
 type Payload = {
@@ -53,6 +55,8 @@ export function VarianceReport({ startDate, endDate }: { startDate: string; endD
     useEffect(() => { load() }, [load])
 
     const qty = (row: VarianceRow, value: number) => formatStockOf(value, row)
+    // Only a two-warehouse till records which warehouse was counted.
+    const showStore = !!data?.rows.some((r) => r.store)
 
     if (loading) {
         return <div className="h-40 rounded-2xl bg-slate-100 animate-pulse" aria-hidden />
@@ -92,6 +96,7 @@ export function VarianceReport({ startDate, endDate }: { startDate: string; endD
                     <thead>
                         <tr className="border-y border-slate-200 text-[10px] uppercase tracking-widest text-slate-500">
                             <th className="text-left font-bold py-2.5">{t.item}</th>
+                            {showStore && <th className="text-left font-bold py-2.5">{t.warehouse_col}</th>}
                             <th className="text-right font-bold py-2.5">{t.system_qty}</th>
                             <th className="text-right font-bold py-2.5">{t.counted_qty}</th>
                             <th className="text-right font-bold py-2.5">{t.difference_label}</th>
@@ -103,6 +108,9 @@ export function VarianceReport({ startDate, endDate }: { startDate: string; endD
                         {data.rows.map((row) => (
                             <tr key={row.id} className="border-b border-slate-100">
                                 <td className="py-2.5 font-semibold text-slate-900">{row.ingredient}</td>
+                                {showStore && (
+                                    <td className="py-2.5 text-slate-600">{row.store === 'MAIN' ? t.big_warehouse : t.small_warehouse}</td>
+                                )}
                                 <td className="py-2.5 text-right tabular-nums text-slate-500">{qty(row, row.theoretical)}</td>
                                 <td className="py-2.5 text-right tabular-nums text-slate-900">{qty(row, row.actual)}</td>
                                 <td className={`py-2.5 text-right tabular-nums font-bold ${

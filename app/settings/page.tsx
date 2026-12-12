@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { Store, Receipt, DollarSign, Languages, AlertTriangle, Trash2, Bold, Banknote, QrCode, ShieldCheck } from "lucide-react"
+import { Store, Receipt, DollarSign, Languages, AlertTriangle, Trash2, Bold, Banknote, QrCode, ShieldCheck, Warehouse } from "lucide-react"
+import { parseStockMode } from "@/lib/stock-mode"
 import { voidNeedsManager } from "@/lib/voids"
 import { shopCurrency, currencySymbol } from "@/lib/currency"
 import { BILL_QR_MODES, billQrMode } from "@/lib/bank-qr"
@@ -91,7 +92,8 @@ export default function SettingsPage() {
         // The sidebar shows the shop's name and logo; tell it they may have changed.
         window.dispatchEvent(new Event(SETTINGS_SAVED))
       } else {
-        notify.error(t.settings_save_failed)
+        const body = await res.json().catch(() => ({}))
+        notify.error(body.error === 'BIG_NOT_EMPTY' ? t.big_not_empty : t.settings_save_failed)
       }
     } catch (e) {
       notify.error(t.settings_save_failed)
@@ -437,6 +439,23 @@ export default function SettingsPage() {
               aria-label={t.void_needs_manager}
               checked={voidNeedsManager(settings.void_needs_manager)}
               onCheckedChange={(checked) => setSettings({ ...settings, void_needs_manager: checked ? 'true' : 'false' })}
+            />
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="bg-slate-200 p-2 rounded-lg shrink-0">
+                <Warehouse className="w-5 h-5 text-slate-700" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold leading-[1.7]">{t.two_warehouses}</p>
+                <p className="text-xs text-muted-foreground leading-[1.7]">{t.two_warehouses_desc}</p>
+              </div>
+            </div>
+            <Switch
+              aria-label={t.two_warehouses}
+              checked={parseStockMode(settings.stock_mode) === 'two'}
+              onCheckedChange={(checked) => setSettings({ ...settings, stock_mode: checked ? 'two' : 'single' })}
             />
           </div>
         </Card>

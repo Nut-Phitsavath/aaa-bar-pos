@@ -16,6 +16,11 @@ import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
 import { formatMoney } from "@/lib/currency"
 import { formatStockOf, toBase, type MeasureType } from "@/lib/units"
+import { ReasonChips } from "@/components/inventory/reason-chips"
+import { parseStockMode, type StockMode, type StockReason } from "@/lib/stock-mode"
+
+/** Why a counted warehouse disagrees. Personal use is a deduction, not a count. */
+const COUNT_REASONS: StockReason[] = ['COUNT_DIFFERENCE', 'BROKEN', 'ACCIDENT', 'OTHER']
 
 /**
  * Entering the count sheet (requirement #22, the half that was missing).
@@ -45,6 +50,7 @@ type Row = {
     id: string
     name: string
     subStock: number
+    mainStock: number
     cost: number
     measureType: MeasureType
     purchaseUnit: string
@@ -67,14 +73,22 @@ export default function StockCountPage() {
     /** Raw strings, exactly as typed. See the rule above. */
     const [entries, setEntries] = useState<Record<string, string>>({})
     const [notes, setNotes] = useState<Record<string, string>>({})
+    const [reasons, setReasons] = useState<Record<string, StockReason>>({})
+    // Two warehouses: count Big or Small, one at a time. One figure: Small only.
+    const [stockMode, setStockMode] = useState<StockMode>('single')
+    const [store, setStore] = useState<'SUB' | 'MAIN'>('SUB')
+    const two = stockMode === 'two'
+    const systemOf = (r: Row) => (store === 'MAIN' ? r.mainStock : r.subStock)
 
     useEffect(() => {
         document.title = `${t.enter_count} | ${APP_NAME}`
         Promise.all([
             fetch("/api/inventory").then((r) => (r.ok ? r.json() : [])),
             fetch("/api/shifts?status=OPEN").then((r) => (r.ok ? r.json() : [])),
+            fetch("/api/settings").then((r) => (r.ok ? r.json() : {})) as Promise<{ stock_mode?: string }>,
         ])
-            .then(([items, shifts]) => {
+            .then(([items, shifts, settings]) => {
+                setStockMode(parseStockMode(settings?.stock_mode))
                 setRows(Array.isArray(items) ? items : [])
                 setShift(Array.isArray(shifts) && shifts[0] ? shifts[0] : null)
             })
@@ -103,7 +117,7 @@ export default function StockCountPage() {
         if (!Number.isFinite(n) || n < 0) return { invalid: true as const }
         const multiplier = r.purchaseMultiplier || 1
         const actual = toBase(n, multiplier)
-        const difference = actual - r.subStock
+        const difference = actual - systemOf(r)
         return {
             invalid: false as const,
             actual,
@@ -127,7 +141,7 @@ export default function StockCountPage() {
         }
         return { counted, shrinkage, overage, invalid, discrepancies, total: rows.length }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [rows, entries])
+    }, [rows, entries, store])
 
     const submit = async () => {
         setBusy(true)
@@ -135,13 +149,13 @@ export default function StockCountPage() {
             const counts = rows.flatMap((r) => {
                 const line = readLine(r)
                 if (!line || line.invalid) return []
-                return [{ ingredientId: r.id, actualStock: line.actual, notes: notes[r.id]?.trim() || undefined }]
+                return [{ ingredientId: r.id, actualStock: line.actual, notes: notes[r.id]?.trim() || undefined, reason: reasons[r.id] }]
             })
 
             const res = await fetch("/api/inventory/stock-count", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ counts }),
+                body: JSON.stringify(two ? { counts, store } : { counts }),
             })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { notify.error(t.count_failed); return }
@@ -196,6 +210,24 @@ export default function StockCountPage() {
             </header>
 
             <main className="mx-auto max-w-5xl px-4 pt-5">
+                {two && (
+                    <div className="mb-5 grid grid-cols-2 gap-2 sm:max-w-md" role="group">
+                        {(['SUB', 'MAIN'] as const).map((w) => (
+                            <button
+                                key={w}
+                                type="button"
+                                aria-pressed={store === w}
+                                // A different warehouse is a different sheet: the typed numbers do not carry over.
+                                onClick={() => { if (w !== store) { setStore(w); setEntries({}); setNotes({}); setReasons({}) } }}
+                                className={`min-h-11 rounded-lg border text-sm font-bold leading-[1.7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+                                    store === w ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                                }`}
+                            >
+                                {w === 'SUB' ? t.small_warehouse : t.big_warehouse}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {!loading && !shift && (
                     <p className="mb-5 flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-slate-900">
                         <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
@@ -225,6 +257,9 @@ export default function StockCountPage() {
                                         raw={entries[r.id] ?? ""}
                                         note={notes[r.id] ?? ""}
                                         line={readLine(r)}
+                                        system={systemOf(r)}
+                                        reason={two ? (reasons[r.id] ?? "") : null}
+                                        onReason={(v) => setReasons((s) => ({ ...s, [r.id]: v }))}
                                         onChange={(v) => setEntries((s) => ({ ...s, [r.id]: v }))}
                                         onNote={(v) => setNotes((s) => ({ ...s, [r.id]: v }))}
                                         t={t}
@@ -318,11 +353,15 @@ export default function StockCountPage() {
  * disclosure: the sheet prints it that way on purpose, and hiding it here would
  * make the screen disagree with the paper it is being read from.
  */
-function CountRow({ row, raw, note, line, onChange, onNote, t }: {
+function CountRow({ row, raw, note, line, system, reason, onReason, onChange, onNote, t }: {
     row: Row
     raw: string
     note: string
     line: ReturnType<typeof Object> | any
+    system: number
+    /** Null on a one-figure till, which keeps its free-text note only. */
+    reason: StockReason | "" | null
+    onReason: (v: StockReason) => void
     onChange: (v: string) => void
     onNote: (v: string) => void
     t: any
@@ -344,7 +383,7 @@ function CountRow({ row, raw, note, line, onChange, onNote, t }: {
                 <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                     <p className="font-bold text-slate-900 leading-tight">{row.name}</p>
                     <p className="text-xs text-slate-500 tabular-nums">
-                        {t.system_qty} {formatStockOf(row.subStock, row)}
+                        {t.system_qty} {formatStockOf(system, row)}
                     </p>
                 </div>
 
@@ -381,6 +420,11 @@ function CountRow({ row, raw, note, line, onChange, onNote, t }: {
             {/* The note appears only where one is worth writing. A field on
                 every line would crowd the sheet and get skipped; a field that
                 shows up the moment a shelf disagrees gets filled in. */}
+            {counted && diff !== 0 && reason !== null && (
+                <div className="mt-2">
+                    <ReasonChips reasons={COUNT_REASONS} value={reason} onChange={onReason} />
+                </div>
+            )}
             {counted && diff !== 0 && (
                 <Input
                     value={note}

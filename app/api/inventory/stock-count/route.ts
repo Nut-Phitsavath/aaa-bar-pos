@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { now as clockNow } from '@/lib/clock'
+import { getStockMode } from '@/lib/stock-mode-server'
+import { isStockReason } from '@/lib/stock-mode'
 
 export async function GET(request: Request) {
     try {
@@ -56,7 +58,15 @@ export async function POST(request: Request) {
         // A count of zero is a real and serious reading - the shelf is empty -
         // so it has to survive validation that a missing value must not. The
         // screen never sends a blank line, and this is the backstop.
-        const clean: { ingredientId: string; actualStock: number; notes: string | null }[] = []
+        // A two-warehouse till counts Big or Small; a one-figure till only has Small.
+        const mode = await getStockMode()
+        const store = body?.store ?? 'SUB'
+        if (store !== 'SUB' && !(store === 'MAIN' && mode === 'two')) {
+            return NextResponse.json({ error: 'BAD_STORE' }, { status: 400 })
+        }
+        const field = store === 'MAIN' ? 'mainStock' : 'subStock'
+
+        const clean: { ingredientId: string; actualStock: number; notes: string | null; reason: string }[] = []
         for (const c of counts as any[]) {
             const qty = Number(c?.actualStock)
             if (!c?.ingredientId || typeof c.ingredientId !== 'string') {
@@ -69,6 +79,7 @@ export async function POST(request: Request) {
                 ingredientId: c.ingredientId,
                 actualStock: qty,
                 notes: typeof c.notes === 'string' && c.notes.trim() ? c.notes.trim() : null,
+                reason: mode === 'two' ? (isStockReason(c.reason) ? c.reason : 'COUNT_DIFFERENCE') : 'COUNTING_ERROR',
             })
         }
 
@@ -82,12 +93,12 @@ export async function POST(request: Request) {
         const result = await prisma.$transaction(async (tx) => {
             const ingredients = await tx.ingredient.findMany({
                 where: { id: { in: ids } },
-                select: { id: true, subStock: true },
+                select: { id: true, subStock: true, mainStock: true },
             })
             if (ingredients.length !== ids.length) {
                 throw new Error('UNKNOWN_INGREDIENT')
             }
-            const shelf = new Map(ingredients.map((i) => [i.id, i.subStock]))
+            const shelf = new Map(ingredients.map((i) => [i.id, i[field]]))
 
             const written = []
             for (const c of clean) {
@@ -101,6 +112,7 @@ export async function POST(request: Request) {
                         actualStock: c.actualStock,
                         difference,
                         notes: c.notes,
+                        store: mode === 'two' ? store : null,
                         userId: user.id,
                     },
                 })
@@ -114,12 +126,13 @@ export async function POST(request: Request) {
                             ingredientId: c.ingredientId,
                             type: 'SHOP_ADJUST',
                             quantity: difference,
-                            toStore: 'SUB',
+                            toStore: store,
                             userId: user.id,
                             // A counted shelf is not a guess about why. The
                             // reason a bottle is missing is what the variance
                             // report exists to make someone go and find out.
-                            reason: 'COUNTING_ERROR',
+                            // Two-warehouse tills pick one from a fixed list.
+                            reason: c.reason,
                             notes: `Stock count: system ${theoretical}, counted ${c.actualStock}${c.notes ? ` — ${c.notes}` : ''}`,
                         },
                     })
@@ -138,7 +151,7 @@ export async function POST(request: Request) {
                     // ever moves to mid-service.
                     await tx.ingredient.update({
                         where: { id: c.ingredientId },
-                        data: { subStock: c.actualStock },
+                        data: { [field]: c.actualStock },
                     })
                 }
             }

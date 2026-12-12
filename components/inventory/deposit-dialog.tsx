@@ -18,12 +18,16 @@ interface DepositDialogProps {
         id: string
         name: string
         subStock: number
+        mainStock?: number
     }) | null
     onSuccess: () => void
+    /** Two warehouses: deliveries land in Big, so show Big. */
+    intoBig?: boolean
 }
 
-export function DepositDialog({ open, onOpenChange, ingredient, onSuccess }: DepositDialogProps) {
+export function DepositDialog({ open, onOpenChange, ingredient, onSuccess, intoBig = false }: DepositDialogProps) {
     const { t } = useTranslation()
+    const current = !ingredient ? 0 : intoBig ? (ingredient.mainStock ?? 0) : ingredient.subStock
     const [quantity, setQuantity] = useState("")
     const [cost, setCost] = useState("")
     const [notes, setNotes] = useState("")
@@ -88,9 +92,9 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess }: Dep
 
                 <div className="space-y-4">
                     <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                        <p className="text-sm text-muted-foreground">{t.current_stock}</p>
+                        <p className="text-sm text-muted-foreground">{intoBig ? t.big_warehouse : t.current_stock}</p>
                         <p className="text-2xl font-bold text-blue-700 tabular-nums">
-                            {formatStockOf(ingredient.subStock, ingredient)}
+                            {formatStockOf(current, ingredient)}
                         </p>
                     </div>
 
@@ -113,7 +117,7 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess }: Dep
                         <p className="text-xs text-muted-foreground tabular-nums">
                             {t.new_stock_will_be}{" "}
                             {formatStockOf(
-                                ingredient.subStock + toBase(parseFloat(quantity) || 0, ingredient.purchaseMultiplier),
+                                current + toBase(parseFloat(quantity) || 0, ingredient.purchaseMultiplier),
                                 ingredient
                             )}
                         </p>
