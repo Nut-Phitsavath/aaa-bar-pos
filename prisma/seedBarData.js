@@ -212,8 +212,10 @@ async function main() {
                 // the audit sheet have something meaningful to show. Not rounded:
                 // sugar syrup has a max of 20 litres and rounding its sub-stock
                 // would quietly invent or destroy litres of it.
-                mainStock: ing.max / 2,
-                subStock: ing.max / 4,
+                // All of it in subStock, as the Nov 2026 merge left real tills:
+                // Big (mainStock) starts empty when a till turns on two warehouses.
+                mainStock: 0,
+                subStock: ing.max / 2 + ing.max / 4,
                 minStock: ing.min, maxStock: ing.max,
                 minStockSub: ing.min / 2, maxStockSub: ing.max / 4,
             },

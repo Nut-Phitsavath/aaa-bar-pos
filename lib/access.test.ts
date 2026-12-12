@@ -68,6 +68,15 @@ test('a ticked page opens its API too', () => {
     assert.equal(canOpen(wh, '/menu'), false)
 })
 
+test('the warehouse tick guards moving, deducting and the Stock out report', () => {
+    const reportsOnly = accessFor('STAFF', { pages: ['reports'], canApprove: false, canManageStaff: false })
+    for (const p of ['/api/inventory/move', '/api/inventory/deduct', '/api/reports/stock-out']) {
+        assert.equal(canOpen(reportsOnly, p, 'POST'), false, p)
+    }
+    const wh = accessFor('STAFF', { pages: ['warehouse'], canApprove: false, canManageStaff: false })
+    assert.equal(canOpen(wh, '/api/reports/stock-out'), true)
+})
+
 test('people screens follow manage-staff, not a page tick', () => {
     assert.equal(canOpen(manager, '/users'), true)
     assert.equal(canOpen(staff, '/users'), false)

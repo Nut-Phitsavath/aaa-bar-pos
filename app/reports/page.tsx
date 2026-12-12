@@ -9,6 +9,7 @@ import { ServerPerformance } from "@/components/reports/server-performance"
 import { VoidAudit } from "@/components/reports/void-audit"
 import { NotesReport } from "@/components/reports/notes-report"
 import { VarianceReport } from "@/components/reports/variance"
+import { StockOutReport } from "@/components/reports/stock-out"
 import { ExchangeAudit } from "@/components/reports/exchange-audit"
 import {
   Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend,
@@ -64,6 +65,8 @@ export default function ReportsPage() {
           const d = await res.json()
           setIsStaff(!d.user.access || !canOpen(d.user.access, '/inventory'))
         }
+        const settings: { stock_mode?: string } = await fetch('/api/settings').then((r) => (r.ok ? r.json() : {}))
+        setTwoWarehouses(settings?.stock_mode === 'two')
       } catch (e) { }
     }
     checkRole()
@@ -104,6 +107,8 @@ export default function ReportsPage() {
 
   const [refunds, setRefunds] = useState<any>(null)
   const [isStaff, setIsStaff] = useState(false)
+  // The Stock out tab only means something on a two-warehouse till.
+  const [twoWarehouses, setTwoWarehouses] = useState(false)
   const [isLoadingRefunds, setIsLoadingRefunds] = useState(false)
 
   const fetchRefunds = async () => {
@@ -406,6 +411,7 @@ export default function ReportsPage() {
             <TabsTrigger value="voids">{t.void_audit}</TabsTrigger>
             <TabsTrigger value="exchanges">{t.exchange_log}</TabsTrigger>
             {!isStaff && <TabsTrigger value="variance">{t.variance}</TabsTrigger>}
+            {!isStaff && twoWarehouses && <TabsTrigger value="stock-out">{t.stock_out}</TabsTrigger>}
             </TabsList>
           </div>
 
@@ -451,6 +457,15 @@ export default function ReportsPage() {
           <TabsContent value="variance">
             {dateRange?.from && dateRange?.to && (
               <VarianceReport
+                startDate={nightStart(dateRange.from).toISOString()}
+                endDate={nightEnd(dateRange.to).toISOString()}
+              />
+            )}
+          </TabsContent>
+
+          <TabsContent value="stock-out">
+            {dateRange?.from && dateRange?.to && (
+              <StockOutReport
                 startDate={nightStart(dateRange.from).toISOString()}
                 endDate={nightEnd(dateRange.to).toISOString()}
               />

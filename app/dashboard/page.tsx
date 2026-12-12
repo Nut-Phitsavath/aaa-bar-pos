@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { DollarSign, ShoppingCart, TrendingUp, AlertTriangle, Play, Calendar, Wallet } from "lucide-react"
+import { DollarSign, ShoppingCart, TrendingUp, AlertTriangle, Play, Calendar, Wallet, ArrowRightLeft } from "lucide-react"
 import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
 import { useRouter } from "next/navigation"
@@ -26,6 +26,9 @@ import {
 } from "recharts"
 import { cn } from "@/lib/utils"
 import { formatLongDate } from "@/lib/date"
+
+/** Stock tiles: Accounting (no inventory tick) sees none of them. */
+const STOCK_TILES = new Set(["Low Stock Items", "Reorder (Big)", "To move (Small)"])
 
 export default function DashboardPage() {
   const { t, lang } = useTranslation()
@@ -121,6 +124,8 @@ export default function DashboardPage() {
     "Orders": ShoppingCart,
     "Avg Order Value": TrendingUp,
     "Low Stock Items": AlertTriangle,
+    "Reorder (Big)": AlertTriangle,
+    "To move (Small)": ArrowRightLeft,
     "Debt": Wallet
   }
 
@@ -129,6 +134,8 @@ export default function DashboardPage() {
     "Orders": "text-blue-600",
     "Avg Order Value": "text-violet-600",
     "Low Stock Items": "text-orange-600",
+    "Reorder (Big)": "text-orange-600",
+    "To move (Small)": "text-orange-600",
     "Debt": "text-rose-600"
   }
 
@@ -137,6 +144,8 @@ export default function DashboardPage() {
     "Orders": "bg-blue-50",
     "Avg Order Value": "bg-violet-50",
     "Low Stock Items": "bg-orange-50",
+    "Reorder (Big)": "bg-orange-50",
+    "To move (Small)": "bg-orange-50",
     "Debt": "bg-rose-50"
   }
 
@@ -189,7 +198,7 @@ export default function DashboardPage() {
       {/* Fits four tiles or five: Accounting has no low-stock tile. */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-6">
         {/* Accounting does not see the warehouse, low stock included. */}
-        {data?.summary.filter((stat: any) => !(!canSeeStock && stat.title === "Low Stock Items")).map((stat: any) => {
+        {data?.summary.filter((stat: any) => canSeeStock || !STOCK_TILES.has(stat.title)).map((stat: any) => {
           const Icon = statIcons[stat.title] || DollarSign
           return (
             <Card key={stat.title} className="p-6 border-none shadow-sm hover:shadow-md transition-shadow bg-white">
@@ -200,6 +209,8 @@ export default function DashboardPage() {
                       stat.title === "Orders" ? t.orders :
                         stat.title === "Avg Order Value" ? t.avg_order_value :
                           stat.title === "Low Stock Items" ? t.low_stock_items :
+                          stat.title === "Reorder (Big)" ? t.reorder_big :
+                          stat.title === "To move (Small)" ? t.to_move_small :
                             stat.title === "Debt" ? t.debt_today : stat.title}
                   </p>
                   <p className="text-2xl font-black text-slate-900 mb-1">
@@ -209,7 +220,7 @@ export default function DashboardPage() {
                     <span className={cn(
                       "text-xs font-bold px-1.5 py-0.5 rounded",
                       stat.change.startsWith('-') ? 'text-red-600 bg-red-50' :
-                        stat.title == "Low Stock Items" || stat.title === "Debt" ? 'text-red-600 bg-red-50'
+                        STOCK_TILES.has(stat.title) || stat.title === "Debt" ? 'text-red-600 bg-red-50'
                           : 'text-emerald-600 bg-emerald-50'
                     )}>
                       {stat.change}

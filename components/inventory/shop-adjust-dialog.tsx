@@ -11,6 +11,8 @@ import { AlertTriangle } from "lucide-react"
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
 import { formatStockOf, toBase, type UnitBearing } from "@/lib/units"
+import { ReasonChips } from "@/components/inventory/reason-chips"
+import { ADJUST_REASONS, type StockMode, type StockReason } from "@/lib/stock-mode"
 
 interface ShopAdjustDialogProps {
     open: boolean
@@ -19,21 +21,28 @@ interface ShopAdjustDialogProps {
         id: string
         name: string
         subStock: number
+        mainStock?: number
     }) | null
     onSuccess: () => void
+    /** Two warehouses: correct Big or Small, with a reason from the fixed list. */
+    stockMode?: StockMode
+    /** The warehouse the inventory tab is showing. */
+    store?: 'SUB' | 'MAIN'
 }
 
-export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess }: ShopAdjustDialogProps) {
+export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess, stockMode = 'single', store = 'SUB' }: ShopAdjustDialogProps) {
     const { t } = useTranslation()
     const [actualStock, setActualStock] = useState("")
     const [reason, setReason] = useState("")
     const [notes, setNotes] = useState("")
     const [isLoading, setIsLoading] = useState(false)
+    const two = stockMode === 'two'
 
     // Staff count in whatever they pick up - bottles, kilos - and the shelf is
     // held in base units, so the count converts before anything is compared.
     const actualBase = ingredient ? toBase(parseFloat(actualStock) || 0, ingredient.purchaseMultiplier) : 0
-    const discrepancy = ingredient ? actualBase - ingredient.subStock : 0
+    const current = !ingredient ? 0 : store === 'MAIN' ? (ingredient.mainStock ?? 0) : ingredient.subStock
+    const discrepancy = ingredient ? actualBase - current : 0
 
     const handleSubmit = async () => {
         if (!ingredient || actualStock === "") {
@@ -55,6 +64,7 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess }: 
                     ingredientId: ingredient.id,
                     actualStock: actualBase,
                     reason,
+                    ...(two ? { store } : {}),
                     notes: notes || undefined
                 })
             })
@@ -90,7 +100,7 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess }: 
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="w-5 h-5 text-orange-600" />
-                        {t.adjust_shop_stock}: {ingredient.name}
+                        {two ? (store === 'MAIN' ? t.big_warehouse : t.small_warehouse) : t.adjust_shop_stock}: {ingredient.name}
                     </DialogTitle>
                 </DialogHeader>
 
@@ -99,7 +109,7 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess }: 
                         <div className="p-3 bg-slate-50 rounded-lg border">
                             <p className="text-xs text-muted-foreground">{t.system_stock}</p>
                             <p className="text-xl font-bold text-slate-700 tabular-nums">
-                                {formatStockOf(ingredient.subStock, ingredient)}
+                                {formatStockOf(current, ingredient)}
                             </p>
                         </div>
                         <div className="p-3 bg-amber-50 rounded-lg border border-amber-100">
@@ -143,6 +153,9 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess }: 
 
                     <div className="space-y-2">
                         <Label>{t.reason_for_discrepancy} *</Label>
+                        {two ? (
+                            <ReasonChips reasons={ADJUST_REASONS} value={reason as StockReason | ""} onChange={setReason} />
+                        ) : (
                         <Select value={reason} onValueChange={setReason}>
                             <SelectTrigger>
                                 <SelectValue placeholder={t.select_reason} />
@@ -156,6 +169,7 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess }: 
                                 <SelectItem value="OTHER">{t.other}</SelectItem>
                             </SelectContent>
                         </Select>
+                        )}
                     </div>
 
                     <div className="space-y-2">

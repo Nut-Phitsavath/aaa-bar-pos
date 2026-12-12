@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { SESSION_COOKIE, isPublicApi, readSession, sessionSecret } from '@/lib/session'
 import { canOpen } from '@/lib/access'
-import { accessForUser } from '@/lib/access-user'
+
+// Loaded on first use, not at import: lib/prisma opens the database as it loads,
+// and a static file request (the e2e server's /icon.svg probe) must not do that.
+const accessForUser = (id: string, role: string) =>
+    import('@/lib/access-user').then((m) => m.accessForUser(id, role))
 
 /**
  * The quick check in front of every page and API route (Next.js 16 calls this
