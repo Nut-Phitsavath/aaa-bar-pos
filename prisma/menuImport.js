@@ -1,10 +1,11 @@
 /**
- * `npm run menu:import <folder> [--rate N] [--yes]`, on a new baht till: loads
- * the menu that `npm run menu:export` wrote on the kip till.
+ * `npm run menu:import -- <folder> [--rate N] [--yes]`, on a new baht till: loads
+ * the menu that `npm run menu:export` wrote on the kip till. Without the `--`,
+ * npm keeps --rate and --yes for itself and the script asks both questions.
  *
  * Once, at setup; not a sync. It refuses (and changes nothing) unless this is a
  * baht till (currency THB, set by npm run setup) and
- * has no orders, no menu items and no stock items. It asks for the rate (kip
+ * has no orders, menu items, stock items or categories. It asks for the rate (kip
  * per 1 baht; rate_lak is the default if set), shows three sample prices and
  * asks to go on; --rate and --yes answer both. Then it backs the database up
  * to backups/, writes everything in one transaction, copies the photos into
@@ -70,7 +71,7 @@ async function chooseRate(prisma) {
 
 async function main() {
     const folder = process.argv[2] && !process.argv[2].startsWith('--') ? path.resolve(process.argv[2]) : null
-    if (!folder) throw new Refused('Usage: npm run menu:import <folder> [--rate 690] [--yes]')
+    if (!folder) throw new Refused('Usage: npm run menu:import -- <folder> [--rate 690] [--yes]')
     const jsonFile = path.join(folder, 'menu.json')
     if (!fs.existsSync(jsonFile)) throw new Refused(`No menu.json in ${folder} - nothing was changed.`)
     const exp = JSON.parse(fs.readFileSync(jsonFile, 'utf8'))
@@ -81,9 +82,13 @@ async function main() {
     const { PrismaClient } = require('@prisma/client')
     const prisma = new PrismaClient()
     try {
-        const [orders, menus, ingredients] = await Promise.all([prisma.order.count(), prisma.menu.count(), prisma.ingredient.count()])
-        if (orders + menus + ingredients > 0) {
-            throw new Refused(`This till is not empty (${orders} orders, ${menus} menu items, ${ingredients} stock items). `
+        const [orders, menus, ingredients, categories, stockCategories] = await Promise.all([
+            prisma.order.count(), prisma.menu.count(), prisma.ingredient.count(),
+            prisma.category.count(), prisma.ingredientCategory.count(),
+        ])
+        if (orders + menus + ingredients + categories + stockCategories > 0) {
+            throw new Refused(`This till is not empty (${orders} orders, ${menus} menu items, ${ingredients} stock items, `
+                + `${categories} menu categories, ${stockCategories} stock categories). `
                 + 'The menu is only copied onto a new till - nothing was changed.')
         }
         // Prices are divided into baht: on a kip till that would leave Beer at 15 kip.
@@ -140,20 +145,35 @@ async function main() {
 
         const uploads = path.join(ROOT, 'public', 'uploads')
         fs.mkdirSync(uploads, { recursive: true })
+        // The menu is saved by now and a re-run is refused, so a file that won't copy is a warning, not a failure.
         let photos = 0
+        const photoFailures = []
         for (const file of new Set(data.menu.map((m) => photoFile(m.image)).filter(Boolean))) {
             const from = path.join(folder, 'photos', file)
             const to = path.join(uploads, file)
-            if (fs.existsSync(from) && !fs.existsSync(to)) { fs.copyFileSync(from, to); photos++ }
+            try {
+                if (fs.existsSync(from) && !fs.existsSync(to)) { fs.copyFileSync(from, to); photos++ }
+            } catch (e) {
+                photoFailures.push(`${file} (${e.code || e.message})`)
+            }
         }
-        fs.writeFileSync(path.join(folder, 'price-check.csv'), priceCheckCsv(data.priceCheck))
+        const csv = priceCheckCsv(data.priceCheck)
+        let csvFile = path.join(folder, 'price-check.csv')
+        try {
+            fs.writeFileSync(csvFile, csv)
+        } catch {
+            // A locked USB stick or read-only share: keep the list next to the backup instead.
+            csvFile = path.join(ROOT, 'backups', `price-check-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`)
+            fs.writeFileSync(csvFile, csv)
+        }
 
         const priced = data.menu.filter((m) => m.price > 0).length
         console.log('Menu imported:')
         console.log(`  ${data.categories.length} menu categories, ${data.menu.length} menu items (${priced} priced)`)
         console.log(`  ${data.ingredientCategories.length} stock categories, ${data.ingredients.length} stock items (stock 0), ${data.recipes.length} recipe lines`)
         console.log(`  ${photos} photos copied`)
-        console.log(`Check the baht prices: ${path.join(folder, 'price-check.csv')} - fix any on the Menu screen.`)
+        for (const f of photoFailures) console.log(`  Warning: photo ${f} could not be copied; add it again on the Menu screen.`)
+        console.log(`Check the baht prices: ${csvFile} - fix any on the Menu screen.`)
     } finally {
         await prisma.$disconnect()
     }

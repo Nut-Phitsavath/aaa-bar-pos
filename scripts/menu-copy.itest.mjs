@@ -97,7 +97,7 @@ const BACKUPS = path.join(ROOT, 'backups')
 const ourBackups = new Set() // removed in after(), so the repo's backups/ is left as it was
 
 function backupsNow() {
-    return fs.existsSync(BACKUPS) ? fs.readdirSync(BACKUPS).filter((f) => f.startsWith('before-menu-import-')) : []
+    return fs.existsSync(BACKUPS) ? fs.readdirSync(BACKUPS).filter((f) => f.startsWith('before-menu-import-') || f.startsWith('price-check-')) : []
 }
 
 let bahtN = 0
@@ -163,6 +163,42 @@ test('a till with orders is refused', async () => {
     const r = importInto(url, ['--rate', '690', '--yes'])
     assert.equal(r.code, 1, r.out)
     assert.equal((await counts(url)).menus, 0)
+})
+
+test('a till where staff already made a category is refused', async () => {
+    for (const make of [
+        (prisma) => prisma.category.create({ data: { name: 'Beer' } }),
+        (prisma) => prisma.ingredientCategory.create({ data: { name: 'Beer' } }),
+    ]) {
+        const url = await freshBaht()
+        await withDb(url, make)
+        const r = importInto(url, ['--rate', '690', '--yes'])
+        assert.equal(r.code, 1, r.out)
+        assert.match(r.out, /not empty/)
+        assert.equal(r.backups.length, 0)
+        assert.equal((await counts(url)).menus, 0)
+    }
+})
+
+test('a folder the price list cannot be written to still imports, and the list goes to backups/', async () => {
+    const url = await freshBaht()
+    const ro = path.join(tmp, 'readonly')
+    fs.cpSync(OUT, ro, { recursive: true })
+    const exp = JSON.parse(fs.readFileSync(path.join(ro, 'menu.json'), 'utf8'))
+    exp.menu[0].image = '/api/uploads/itest-unreadable.jpg'
+    fs.writeFileSync(path.join(ro, 'menu.json'), JSON.stringify(exp))
+    // A folder where a file should be: the write and the copy both fail, as on a locked USB stick.
+    fs.rmSync(path.join(ro, 'price-check.csv'), { force: true })
+    fs.mkdirSync(path.join(ro, 'price-check.csv'))
+    fs.mkdirSync(path.join(ro, 'photos', 'itest-unreadable.jpg'))
+    const r = importInto(url, ['--rate', '690', '--yes'], ro)
+    assert.equal(r.code, 0, r.out)
+    assert.equal((await counts(url)).menus, kip.menus)
+    assert.match(r.out, /itest-unreadable\.jpg/)
+    const csv = backupsNow().filter((f) => f.startsWith('price-check-') && f.endsWith('.csv'))
+    assert.equal(csv.length, 1, r.out)
+    assert.match(r.out, new RegExp(csv[0]))
+    assert.ok(fs.readFileSync(path.join(BACKUPS, csv[0]), 'utf8').startsWith('﻿Item,'))
 })
 
 test('a bad rate is refused before anything is written', async () => {

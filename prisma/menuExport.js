@@ -49,7 +49,7 @@ async function main() {
     console.log(`  ${exp.ingredientCategories.length} stock categories, ${exp.ingredients.length} stock items, ${exp.recipes.length} recipe lines`)
     console.log(`  ${copied} photos`)
     for (const file of missing) console.log(`  Warning: photo ${file} is not in public/uploads; that item will show its image path without a picture.`)
-    console.log('Copy this folder to the baht till and run there: npm run menu:import <folder>')
+    console.log('Copy this folder to the baht till and run there: npm run menu:import -- <folder> --rate <kip per baht>')
 }
 
 main().catch((e) => { console.error(e.message || e); process.exitCode = 1 })
