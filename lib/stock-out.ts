@@ -33,6 +33,13 @@ const SALE_TYPES = new Set(['SALE', 'SALE_VOID', 'EXCHANGE', 'EXCHANGE_REVERSE',
 
 const r = (n: number) => Math.round(n * 10 ** STOCK_DP) / 10 ** STOCK_DP
 
+/**
+ * What a SHOP_ADJUST did to stock, signed. The count sheet writes a signed
+ * quantity with toStore set; the Adjust dialog a positive one with the
+ * direction in from/to. Both have been written that way since before Dec 2026.
+ */
+export const adjustDelta = (t: Pick<StockOutTx, 'quantity' | 'toStore'>) => (t.toStore ? t.quantity : -t.quantity)
+
 export function stockOutRows(txs: StockOutTx[]): Record<string, StockOutRow> {
     const out: Record<string, StockOutRow> = {}
     const row = (id: string) =>
@@ -53,10 +60,8 @@ export function stockOutRows(txs: StockOutTx[]): Record<string, StockOutRow> {
             d.qty = r(d.qty + t.quantity)
             d.cost = Math.round((d.cost + (t.cost ?? 0)) * 100) / 100
         } else if (t.type === 'SHOP_ADJUST') {
-            // The count sheet writes a signed quantity with toStore set; the
-            // Adjust dialog a positive one with the direction in from/to.
             const x = row(t.ingredientId)
-            const delta = t.toStore ? t.quantity : -t.quantity
+            const delta = adjustDelta(t)
             const store = t.toStore ?? t.fromStore
             if (store === 'MAIN') x.countDiff.big = r(x.countDiff.big + delta)
             else x.countDiff.small = r(x.countDiff.small + delta)
