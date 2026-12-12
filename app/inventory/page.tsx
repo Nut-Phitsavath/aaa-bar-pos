@@ -461,7 +461,7 @@ export default function InventoryPage() {
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "SUB" | "MAIN")} className="w-full">
           {two && (
             <div className="mb-4 flex flex-wrap items-center gap-3">
-              <TabsList className="h-auto">
+              <TabsList className="grid grid-cols-2 w-full sm:w-[400px] h-auto">
                 <TabsTrigger value="SUB" className="font-bold h-11 px-5 leading-[1.7]">{t.small_warehouse}</TabsTrigger>
                 <TabsTrigger value="MAIN" className="font-bold h-11 px-5 leading-[1.7]">{t.big_warehouse}</TabsTrigger>
               </TabsList>
