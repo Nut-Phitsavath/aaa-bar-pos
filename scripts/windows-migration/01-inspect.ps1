@@ -1,9 +1,11 @@
 param(
-    [Parameter(Mandatory=$true)][string]$OutputRoot,
+    [string]$OutputRoot = ([Environment]::GetFolderPath('Desktop')),
     [string]$SqlInstance
 )
 . (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'common.ps1')
-$run = New-RunFolder $OutputRoot 'inspect'
+if (-not (Test-Path -LiteralPath $OutputRoot -PathType Container)) { throw 'Report destination folder does not exist.' }
+$report = Join-Path $OutputRoot ('Shop-PC-Inspection-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.txt')
+@('Shop PC inspection', "Computer: $env:COMPUTERNAME", "Windows user: $env:USERNAME", "PowerShell: $($PSVersionTable.PSVersion)", "Created: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')") | Out-File -Encoding UTF8 -Width 240 $report
 $warnings = @()
 $classes = @('Win32_OperatingSystem', 'Win32_ComputerSystem', 'Win32_Processor', 'Win32_BaseBoard', 'Win32_BIOS', 'Win32_DiskDrive', 'Win32_DiskPartition', 'Win32_LogicalDisk', 'Win32_VideoController', 'Win32_Printer', 'Win32_PnPEntity', 'Win32_NetworkAdapterConfiguration')
 foreach ($class in $classes) {
@@ -23,37 +25,44 @@ foreach ($class in $classes) {
             'Win32_PnPEntity' { $fields = 'Name,PNPDeviceID,ConfigManagerErrorCode' }
             'Win32_NetworkAdapterConfiguration' { $fields = 'Description,IPEnabled,DHCPEnabled,IPAddress,IPSubnet,DefaultIPGateway,DNSServerSearchOrder' }
         }
-        Get-WmiObject -Class $class | Select-Object -Property $fields.Split(',') | Export-Clixml -Path (Join-Path $run "$class.xml")
-        Get-WmiObject -Class $class | Select-Object -Property $fields.Split(',') | Format-List | Out-File -Width 240 -Encoding UTF8 (Join-Path $run "$class.txt")
+        "`r`n[$class]" | Out-File -Append -Encoding UTF8 $report
+        Get-WmiObject -Class $class | Select-Object -Property $fields.Split(',') | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report
     } catch { $warnings += "$class unavailable: $($_.Exception.Message)" }
 }
-try { Get-WmiObject -Namespace 'root\CIMV2\Security\MicrosoftTpm' -Class Win32_Tpm | Select-Object SpecVersion,IsEnabled_InitialValue,IsActivated_InitialValue | Format-List | Out-File (Join-Path $run 'tpm.txt') }
+"`r`n[TPM]" | Out-File -Append -Encoding UTF8 $report
+try { Get-WmiObject -Namespace 'root\CIMV2\Security\MicrosoftTpm' -Class Win32_Tpm | Select-Object SpecVersion,IsEnabled_InitialValue,IsActivated_InitialValue | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report }
 catch { $warnings += 'TPM not exposed to Windows; this does not prove the hardware lacks TPM.' }
+"`r`n[Installed software]" | Out-File -Append -Encoding UTF8 $report
 foreach ($registry in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')) {
-    Get-ItemProperty $registry -ErrorAction SilentlyContinue | Select-Object DisplayName,DisplayVersion,Publisher,InstallLocation | Format-Table -AutoSize | Out-File -Append -Width 240 (Join-Path $run 'software.txt')
+    Get-ItemProperty $registry -ErrorAction SilentlyContinue | Select-Object DisplayName,DisplayVersion,Publisher,InstallLocation | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report
 }
-Get-WmiObject Win32_Service | Where-Object { $_.Name -match 'SQL|Samba|Spooler' } | Select-Object Name,State,StartMode,StartName | Export-Csv -NoTypeInformation (Join-Path $run 'services.csv')
+"`r`n[SQL, SambaPOS and printer services]" | Out-File -Append -Encoding UTF8 $report
+Get-WmiObject Win32_Service | Where-Object { $_.Name -match 'SQL|Samba|Spooler' } | Select-Object Name,State,StartMode,StartName | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report
+"`r`n[Folder hints]" | Out-File -Append -Encoding UTF8 $report
 $roots = @("$env:SystemDrive\Users", $env:ProgramData, $env:ProgramFiles, ${env:ProgramFiles(x86)})
 foreach ($root in $roots) {
     if ($root -and (Test-Path -LiteralPath $root)) {
-        Get-ChildItem -LiteralPath $root -Force | Select-Object FullName,PSIsContainer | Format-Table -AutoSize | Out-File -Append -Width 240 (Join-Path $run 'folder-roots.txt')
+        Get-ChildItem -LiteralPath $root -Force | Select-Object FullName,PSIsContainer | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report
         if ($root -like '*Users') {
             Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.PSIsContainer } | ForEach-Object {
                 $candidate = Join-Path $_.FullName 'Documents\SambaPOS4'
-                if (Test-Path -LiteralPath $candidate) { $candidate | Out-File -Append (Join-Path $run 'samba-folders.txt') }
+                if (Test-Path -LiteralPath $candidate) { "SambaPOS folder: $candidate" | Out-File -Append -Encoding UTF8 $report }
             }
         }
     }
 }
 if ($SqlInstance) {
-    $connection = Open-MigrationSql $SqlInstance
     try {
-        (Invoke-MigrationSql $connection 'SELECT @@VERSION AS Version').WriteXml((Join-Path $run 'sql.xml'))
-        (Invoke-MigrationSql $connection 'SELECT name, state_desc FROM sys.databases').WriteXml((Join-Path $run 'sql-databases.xml'))
-    } finally { $connection.Dispose() }
+        $connection = Open-MigrationSql $SqlInstance
+        try {
+            "`r`n[SQL Server: $SqlInstance]" | Out-File -Append -Encoding UTF8 $report
+            (Invoke-MigrationSql $connection 'SELECT @@VERSION AS Version').Rows | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report
+            (Invoke-MigrationSql $connection 'SELECT name, state_desc FROM sys.databases').Rows | Format-List | Out-File -Append -Width 240 -Encoding UTF8 $report
+        } finally { $connection.Dispose() }
+    } catch { $warnings += "SQL inspection unavailable: $($_.Exception.Message)" }
 }
 $warnings += 'Windows 11 eligibility is NOT determined: confirm supported CPU, TPM 2.0, UEFI/Secure Boot capability and drivers manually.'
 $warnings += 'In SambaPOS record exact version, title suffix (SQ/CE/TX), server/database or file path, terminal name and printer mappings. Do not share passwords.'
-$warnings | Out-File -Encoding UTF8 (Join-Path $run 'READ-ME.txt')
-Write-Manifest $run
-Write-Host "Inspection saved: $run"
+"`r`n[Warnings and manual checks]" | Out-File -Append -Encoding UTF8 $report
+$warnings | Out-File -Append -Width 240 -Encoding UTF8 $report
+Write-Host "Inspection saved: $report"

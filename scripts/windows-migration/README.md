@@ -22,10 +22,12 @@ Examples assume `E:` is an external NTFS disk on a different physical device. Re
 ## Visit 1: inspect only
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1 -OutputRoot E:\ShopMigration
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1
 ```
 
-This writes hardware, disk/partition, installed software, device, printer, network and SQL service inventories. No applications are installed, stopped or reconfigured. Inventory warnings are recorded in `READ-ME.txt`. Registry software inventory covers machine installations and the current user, not every user's software. Folder hints are not an exhaustive search.
+Connect through AnyDesk and run the command on the Windows 7 PC. It creates one `Shop-PC-Inspection-<timestamp>.txt` on that Windows user's Desktop, including redirected Desktops. Retrieve it through AnyDesk file transfer or open it in Notepad and copy its contents. If elevation uses another Windows account, check that account's Desktop. No external drive is needed for inspection.
+
+The report includes hardware, disk/partition, installed software, device, printer, network and SQL service inventories, followed by warnings and manual checks. No applications are installed, stopped or reconfigured. Registry software inventory covers machine installations and the current user, not every user's software. Folder hints are not an exhaustive search.
 
 In SambaPOS, record the exact version and title suffix: `SQ` = SQL Server, `CE` = SQL Compact `.sdf`, `TX` = text mode. In Management > Local Settings, record the server/database name or file path privately. An empty connection setting can mean the default `Documents\SambaPOS4\SambaPOS4.sdf`. Check every Windows user that runs the shop, redirected Documents, custom folders and other drives. Do not post connection strings or passwords here. If the database is on another PC, back it up on that host; reinstalling this terminal does not migrate that server.
 
@@ -34,7 +36,7 @@ Record terminal names, printer names/ports, kitchen routing, cash drawer, receip
 If SQL uses Windows authentication and you know its instance, optionally inspect it:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1 -OutputRoot E:\ShopMigration -SqlInstance '.\SQLEXPRESS'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1 -SqlInstance '.\SQLEXPRESS'
 ```
 
 Share the hardware text reports and SambaPOS version/mode for the OS decision. Review network/device identifiers before sharing. CPU support, UEFI/Secure Boot capability and TPM must be confirmed separately; these scripts do not declare Windows 11 eligibility. Missing TPM output on Windows 7 is inconclusive. Windows 10 normal support ended October 14, 2025; check the applicable commercial ESU/licensing route before choosing it for the shop.
