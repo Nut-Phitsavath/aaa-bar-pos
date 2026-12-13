@@ -33,5 +33,5 @@ try {
     [void](Invoke-MigrationSql $connection ("RESTORE DATABASE $db FROM DISK = $disk WITH RECOVERY, " + ($moves -join ', ') + ';'))
     [void](Invoke-MigrationSql $connection "DBCC CHECKDB ($db) WITH NO_INFOMSGS, ALL_ERRORMSGS;")
     Write-Host "Restored and CHECKDB completed: $SqlInstance / $NewDatabase"
-    Write-Host 'Now point SambaPOS 4 at this database and complete the operational checks in README.md.'
+    Write-Host 'Now point SambaPOS 4 at this database and complete the operational checks in MIGRATION.md.'
 } finally { $connection.Dispose() }

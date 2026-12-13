@@ -1,37 +1,46 @@
 # Windows migration / SambaPOS 4
 
-Prepare over several visits. Keep SambaPOS 4 as the production POS after Windows is replaced; train staff on the new app separately. These scripts do not install Windows or change the current SambaPOS configuration.
+Keep SambaPOS 4 in production after replacing Windows. Train staff on the new app separately.
 
 ```text
-Old PC -> inspection -> file batches + database backups -> external copy
-                                                        |
-                                                        v
-New/test PC <- install same SambaPOS 4 <- restore rehearsal
-                                                        |
-Closed shop -> final files + database + system image -> verify
-                                                        |
-Windows install -> drivers -> SambaPOS 4 -> restore -> shop checks
+AnyDesk visits     Inspect -> Copy batches -> Back up SambaPOS
+                                                    |
+                                                    v
+Spare PC / VM                                Rehearse restore
+                                                    |
+                                                    v
+Closed shop        Final backup + image -> Verify -> Install Windows
+                                                            |
+                                                            v
+Reopen            Check sales + printers <- Restore SambaPOS 4
 ```
 
-## Before the first visit
+| When | Where | Done when |
+| --- | --- | --- |
+| [1. Inspect](#1-inspect-via-anydesk) | Windows 7 PC via AnyDesk | Desktop report retrieved and SambaPOS version and mode recorded |
+| [2. Back up in batches](#2-back-up-in-batches) | Old PC and SQL host, if separate | Files and database copied off the PC |
+| [3. Rehearse](#3-rehearse-the-restore) | Spare PC or isolated VM | Existing data opens in SambaPOS 4 and shop checks pass |
+| [4. Final backup and image](#4-final-backup-and-image) | Closed shop, with someone onsite | Final backups verified and recovery media sees the image |
+| [5. Restore and reopen](#5-restore-and-reopen) | Reinstalled PC | Final sales match and shop hardware works |
 
-Copy this entire folder to `C:\MigrationKit` on the old PC. Do not install this Next.js repository on Windows 7. Open **Windows PowerShell as Administrator**. Scripts target PowerShell 2.0 and .NET 3.5; no downloads or third-party modules are required. Do not run all stages at once.
+## 1. Inspect via AnyDesk
 
-Examples assume `E:` is an external NTFS disk on a different physical device. Replace drive letters and paths with the actual ones. A second partition on the old disk is not a backup. Keep a second verified copy off the PC before reinstalling. Backup folders contain private shop/customer data and may contain saved application credentials; keep them out of Git and public uploads. These scripts do not extract passwords or license keys.
-
-## Visit 1: inspect only
+Copy this entire folder to `C:\MigrationKit` on the Windows 7 PC and open **Windows PowerShell as Administrator**. The scripts target PowerShell 2.0 and .NET 3.5.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1
 ```
 
-Connect through AnyDesk and run the command on the Windows 7 PC. It creates one `Shop-PC-Inspection-<timestamp>.txt` on that Windows user's Desktop, including redirected Desktops. Retrieve it through AnyDesk file transfer or open it in Notepad and copy its contents. If elevation uses another Windows account, check that account's Desktop. No external drive is needed for inspection.
+**Look on the Desktop for `Shop-PC-Inspection-<timestamp>.txt`.** Retrieve it via AnyDesk file transfer. If you elevated with another account, check that account's Desktop. You can do this while the shop is trading.
 
 The report includes hardware, disk/partition, installed software, device, printer, network and SQL service inventories, followed by warnings and manual checks. No applications are installed, stopped or reconfigured. Registry software inventory covers machine installations and the current user, not every user's software. Folder hints are not an exhaustive search.
 
-In SambaPOS, record the exact version and title suffix: `SQ` = SQL Server, `CE` = SQL Compact `.sdf`, `TX` = text mode. In Management > Local Settings, record the server/database name or file path privately. An empty connection setting can mean the default `Documents\SambaPOS4\SambaPOS4.sdf`. Check every Windows user that runs the shop, redirected Documents, custom folders and other drives. Do not post connection strings or passwords here. If the database is on another PC, back it up on that host; reinstalling this terminal does not migrate that server.
+- [ ] Record the exact SambaPOS version and title suffix (`SQ`, `CE`, or `TX`).
+- [ ] In **Management > Local Settings**, record the server and database name or active file path privately. An empty connection setting can mean `Documents\SambaPOS4\SambaPOS4.sdf`. Check redirected Documents, other shop accounts, and custom paths.
+- [ ] Save terminal names, printer names and ports, kitchen routing, drawer and receipt settings, display and regional settings, network shares, static IPs, and AnyDesk setup. Confirm who has the Windows, SQL, and remote access logins.
 
-Record terminal names, printer names/ports, kitchen routing, cash drawer, receipt layout, display scaling, language, fonts, regional formats, shares, static IPs, remote-access setup and other business software. Save screenshots privately. Confirm who has the Windows, SQL and remote-access logins; do not reset them as part of inspection.
+<details>
+<summary>Optional SQL inventory and Windows eligibility notes</summary>
 
 If SQL uses Windows authentication and you know its instance, optionally inspect it:
 
@@ -39,9 +48,21 @@ If SQL uses Windows authentication and you know its instance, optionally inspect
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1 -SqlInstance '.\SQLEXPRESS'
 ```
 
-Share the hardware text reports and SambaPOS version/mode for the OS decision. Review network/device identifiers before sharing. CPU support, UEFI/Secure Boot capability and TPM must be confirmed separately; these scripts do not declare Windows 11 eligibility. Missing TPM output on Windows 7 is inconclusive. Windows 10 normal support ended October 14, 2025; check the applicable commercial ESU/licensing route before choosing it for the shop.
+Share the text report and SambaPOS version and mode for the OS decision. Review network and device identifiers before sharing. Confirm CPU support, UEFI/Secure Boot, and TPM separately. Missing TPM output on Windows 7 is inconclusive. Windows 10 normal support ended October 14, 2025. Check commercial ESU eligibility if considering Windows 10.
 
-## Visits 2 onward: copy one batch at a time
+</details>
+
+## 2. Back up in batches
+
+Examples use `E:` for an external NTFS drive on a separate physical disk. Substitute your actual paths. Keep a second verified copy off the PC. Backup folders may contain customer data and saved credentials, so keep them private.
+
+| SambaPOS suffix | Database | Backup to take | Restore with |
+| --- | --- | --- | --- |
+| `SQ` | SQL Server | [SQL backup](#sql-server-sq) on the database host | `06-restore-sql.ps1` |
+| `CE` | SQL Compact | [File backup](#file-batches) of the active `.sdf` folder with SambaPOS closed | `05-restore-files.ps1` |
+| `TX` | Text mode | [File backup](#file-batches) of the active data folder with SambaPOS closed | `05-restore-files.ps1` |
+
+### File batches
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\02-backup-files.ps1 -Source C:\Users\Cashier\Documents -BackupRoot E:\ShopMigration -Label cashier-documents
@@ -50,7 +71,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\02-backup-fi
 
 Each run makes a new dated folder, copy log and SHA-256 manifest. Nothing is pruned or mirrored. Reruns create full independent batches, so budget disk space. Split large archives into smaller source folders across visits. Live documents can change during copying; these batches are provisional until the final closed-shop pass.
 
-Use inspection to make a written coverage list: every user's Desktop, Documents, Downloads, Pictures, AppData, Public files, ProgramData, SambaPOS install folder, custom image/template/backup folders, business files on every drive, installers and existing backups. Include the new app's data if present, using its own consistent database backup. Do not rely on a folder name to find every database. Record missing or inaccessible folders and resolve copy failures. Junctions are skipped to avoid loops, so copy their actual targets separately. EFS-encrypted files need a tested certificate/private-key recovery plan before reinstalling.
+- [ ] Each user's Desktop, Documents, Downloads, Pictures and AppData.
+- [ ] Public files, ProgramData and business files on every drive. Copy junction targets separately.
+- [ ] SambaPOS installation, settings, images, templates, data and existing backups.
+- [ ] App and driver installers. Include the new app's data if present, using its own database backup.
+- [ ] Review copy logs and resolve missing or inaccessible files. For EFS-encrypted files, test recovery with the certificate and private key.
 
 For SambaPOS CE/TX and settings, close SambaPOS on **all terminals**, keep it closed through the copy, and back up the complete active data folder plus installation/configuration/resource folders. `-SambaClosed` checks local processes only; it cannot check other terminals.
 
@@ -60,7 +85,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\02-backup-fi
 
 Program Files archives preserve custom files; copying installed program folders does not reinstall programs. File copies omit ACLs/ownership, junctions and OS recovery state. The separate system image covers rollback of the old machine.
 
-## Each database visit: SQL Server branch only
+### SQL Server (SQ)
 
 Run on the **SQL host** with an authorized Windows account that has SQL backup permissions. Both SQL Server's service account and your Windows user need access to `SqlBackupDirectory`; SQL writes the file there first. Use its existing backup directory, not a guessed folder. The external destination needs access only for your user. No `sqlcmd` installation is needed.
 
@@ -70,7 +95,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\03-backup-sq
 
 Replace both instance and database with the recorded values. This takes a full `COPY_ONLY` backup with checksums and runs `RESTORE VERIFYONLY`, then archives and hashes the `.bak`. It leaves the server's temporary `.bak` in place; manage those files manually after verifying off-device copies. Do not copy live `.mdf`/`.ldf` files as your database backup. Earlier SQL backups may run during service; the final one must be after every terminal stops trading. SQL authentication-only installations need an authorized login through SSMS/SambaPOS's backup module; do not change authentication or put passwords in scripts. Archive that module's backup separately and rehearse its restore through the same module.
 
-## Before reinstalling: rehearse restoration
+## 3. Rehearse the restore
 
 Use a spare PC or isolated VM, with the intended Windows version, the **same SambaPOS 4 version** and required runtimes/drivers. Save the original installer and dependent installers offline. Do not upgrade to SambaPOS 5. For SQL, select a SQL version compatible with both the target OS and SambaPOS 4, at least as new as the source engine. Compatibility must be proved in rehearsal; a successful SQL restore alone is insufficient.
 
@@ -91,27 +116,34 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\06-restore-s
 
 Restore refuses an existing database, moves data/log files to new unique names and runs `DBCC CHECKDB`. A failure may leave a partially restored database; investigate it and use a new name for a retry. It does not recreate server logins, permissions or linked services. Provision the authorized SambaPOS login separately and set SambaPOS's local connection to this restored database. Restore rehearsal must be isolated from production printers, payment devices and other terminals.
 
-Test staff login, menu/prices/modifiers, tables, open tickets, accounts/balances, latest sales, work periods, historical reports, kitchen/receipt printing and drawer. Compare totals and latest transaction timestamps against the old PC. Rehearsal transactions must never become the final production data. Record which backup, Windows/SQL versions, installers and steps passed.
+Use this checklist in rehearsal and again after restoring the final backup.
 
-## Final closed-shop visit: freeze and recovery image
+- [ ] Staff logins, menus, prices, modifiers, and tables.
+- [ ] Open tickets, accounts and balances, work periods, and historical reports.
+- [ ] Sales totals and latest transaction timestamps match the old PC.
+- [ ] Receipt and kitchen printing and cash drawer work. Use test hardware during rehearsal.
 
-Arrange someone onsite. Remote access will disconnect during the Windows installation; prepare LAN/storage/printer drivers, remote-access installer, legitimate Windows installation media/license and recovery media offline. Check every volume against the coverage list. Keep the original disk untouched as rollback if replacing it with an SSD is possible.
+Record the backup, Windows and SQL versions, installers, and checks that passed. Use fresh production data at cutover.
+
+## 4. Final backup and image
+
+> **Arrange someone onsite.** AnyDesk disconnects during Windows setup. Have Windows and recovery media, the Windows license, LAN/storage/printer drivers, and the AnyDesk installer available offline. If installing onto a replacement SSD, keep the old disk intact for rollback.
 
 1. Stop trading on every terminal. Record closing totals, open tickets and the last transaction. Keep SambaPOS closed until the migration finishes.
 2. Repeat the SambaPOS data/configuration/resource batches and database backup. Refresh all other changed business files. Mark the exact final run folders in an off-device note. Earlier dated backups are history, not the final state.
 3. Verify the final runs and second external copy. Retain the tested earlier backup too.
-4. Create a whole-machine recovery image with all business-data volumes included, in addition to critical Windows volumes:
+4. Create a recovery image of all business data volumes and critical Windows volumes.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\07-system-image.ps1 -BackupDrive E: -IncludeVolumes C:,D:
-```
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\07-system-image.ps1 -BackupDrive E: -IncludeVolumes C:,D:
+   ```
 
-Replace `C:,D:` with the actual source volumes. The script asks you to check the external target is on a different physical disk, then uses `wbadmin` with its confirmation enabled. Windows 7 edition/storage limitations can prevent imaging. If unavailable, use Windows Backup's supported system-image workflow or a trusted offline imaging tool and test recovery. Do not treat a failed image as a completed backup. Do not format the external drive to make this script work.
+   Replace `C:,D:` with the actual source volumes. Confirm the target is on a separate physical disk. If `wbadmin` imaging is unavailable, use Windows Backup or a trusted offline imaging tool and test recovery.
 
 5. Boot recovery media onsite and confirm it sees the image and required disks; ideally test image recovery to a spare disk. An image enumeration alone does not prove recovery works. Keep the whole `WindowsImageBackup` structure, not individual files.
 6. Proceed only when file coverage is complete, final database backups verify, the SambaPOS rehearsal passes and the recovery path is usable. Windows installation/partition deletion is deliberately manual. Disconnect backup disks before selecting the install disk.
 
-## After Windows installation
+## 5. Restore and reopen
 
 Install offline network/storage/printer drivers, updates and remote access, then the exact rehearsed SambaPOS 4 stack. Verify final backups again. Repeat stages 05/06 using **final** runs and a fresh production database name, then configure SambaPOS to use it. Recreate required SQL permissions, printer names/ports, network shares, terminal names and resource paths using the inventory. Don't reapply every old driver or registry setting blindly.
 
