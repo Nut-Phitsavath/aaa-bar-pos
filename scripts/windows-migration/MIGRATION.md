@@ -2,6 +2,12 @@
 
 Keep SambaPOS 4 in production after replacing Windows. Train staff on the new app separately.
 
+> **Handoff for Claude Code**
+>
+> - **Start at [step 1](#1-inspect-via-anydesk).** The inspection script produced one text report in a test on a newer Windows PC. Synthetic file backup and restore passed. Windows 7 execution, SQL restore, and system image recovery still need verification.
+> - **Use the shop's results to plan the next AnyDesk visit.** Get the Desktop report and exact SambaPOS 4 version and mode (`SQ`, `CE`, or `TX`). Then confirm the target Windows version, active database location, and off-device backup paths. Use those details to tailor the commands below. Keep reports, credentials, and shop backups out of Git.
+> - **Before reinstalling**, rehearse the restore with the same SambaPOS 4 version. Take fresh backups after trading stops, verify both copies, check the recovery image, and arrange someone onsite for Windows setup.
+
 ```text
 AnyDesk visits     Inspect -> Copy batches -> Back up SambaPOS
                                                     |
