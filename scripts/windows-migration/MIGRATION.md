@@ -31,7 +31,9 @@ Reopen            Check sales + printers <- Restore SambaPOS 4
 
 ## 1. Inspect via AnyDesk
 
-Copy this entire folder to `C:\MigrationKit` on the Windows 7 PC and open **Windows PowerShell as Administrator**. The scripts target PowerShell 2.0 and .NET 3.5.
+1. On your computer, open `aaa-bar-pos\scripts\windows-migration` in your checkout.
+2. On the Windows 7 PC, create `C:\MigrationKit`. Use AnyDesk to copy the **contents** of `windows-migration` directly into `C:\MigrationKit`. Check that `C:\MigrationKit\01-inspect.ps1` and `C:\MigrationKit\common.ps1` are side by side.
+3. On the Windows 7 PC, open **Windows PowerShell as Administrator** and run the command below. The scripts target PowerShell 2.0 and .NET 3.5.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\01-inspect.ps1
