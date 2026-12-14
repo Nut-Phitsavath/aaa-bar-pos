@@ -7,6 +7,7 @@ param(
 . (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'common.ps1')
 Assert-SambaClosed
 Test-Manifest $RunFolder
+Assert-Complete $RunFolder
 $backups = @(Get-ChildItem -LiteralPath $RunFolder -Filter '*.bak')
 if ($backups.Count -ne 1) { throw 'Expected exactly one SQL backup.' }
 $connection = Open-MigrationSql $SqlInstance

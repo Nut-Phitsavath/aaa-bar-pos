@@ -19,8 +19,10 @@ try {
     (Invoke-MigrationSql $connection 'SELECT @@VERSION AS Version').WriteXml((Join-Path $run 'sql-version.xml'))
 } finally { $connection.Dispose() }
 # Run on the SQL host so both the SQL service and this user see this path.
-Copy-Item -LiteralPath $serverFile -Destination (Join-Path $run $file)
+$copy = Join-Path $run $file
+Copy-Item -LiteralPath $serverFile -Destination $copy
+if ((Get-Sha256 $serverFile) -ne (Get-Sha256 $copy)) { throw "The copied .bak differs from $serverFile. Run this step again." }
 @("Instance=$SqlInstance", "Database=$Database", "UTC=$([DateTime]::UtcNow.ToString('o'))", "ServerBackup=$serverFile", 'COPY_ONLY, CHECKSUM and RESTORE VERIFYONLY completed. A restore rehearsal is still required.') | Out-File -Encoding UTF8 (Join-Path $run 'database.txt')
-Write-Manifest $run
+if ((Write-Manifest $run) -gt 0) { throw "SQL backup run is incomplete: read $(Join-Path $run 'INCOMPLETE.txt')." }
 Test-Manifest $run
 Write-Host "SQL backup ready: $run"

@@ -1,10 +1,12 @@
 param(
     [Parameter(Mandatory=$true)][string]$RunFolder,
-    [Parameter(Mandatory=$true)][string]$Destination
+    [Parameter(Mandatory=$true)][string]$Destination,
+    [switch]$AllowIncomplete
 )
 . (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'common.ps1')
 Assert-SambaClosed
 Test-Manifest $RunFolder
+if (-not $AllowIncomplete) { Assert-Complete $RunFolder }
 if (Test-Path -LiteralPath $Destination) { throw 'Destination must not exist. Restore to a new staging folder first.' }
 $payload = Join-Path $RunFolder 'payload'
 if (-not (Test-Path -LiteralPath $payload -PathType Container)) { throw 'Not a file backup run.' }

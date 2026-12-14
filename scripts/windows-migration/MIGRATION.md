@@ -4,7 +4,7 @@ Keep SambaPOS 4 in production after replacing Windows. Train staff on the new ap
 
 > **Handoff for Claude Code**
 >
-> - **Start at [step 1](#1-inspect-via-anydesk).** The inspection script produced one text report in a test on a newer Windows PC. Synthetic file backup and restore passed. Windows 7 execution, SQL restore, and system image recovery still need verification.
+> - **Start at [step 1](#1-inspect-via-anydesk).** On a newer Windows PC (PowerShell 5.1): the inspection script produced one text report, `test-files.ps1` and `test-sql.ps1` (SQL Server 2012 LocalDB) passed. Windows 7 / PowerShell 2.0 execution, the shop's SQL version and system image recovery still need verification.
 > - **Use the shop's results to plan the next AnyDesk visit.** Get the Desktop report and exact SambaPOS 4 version and mode (`SQ`, `CE`, or `TX`). Then confirm the target Windows version, active database location, and off-device backup paths. Use those details to tailor the commands below. Keep reports, credentials, and shop backups out of Git.
 > - **Before reinstalling**, rehearse the restore with the same SambaPOS 4 version. Take fresh backups after trading stops, verify both copies, check the recovery image, and arrange someone onsite for Windows setup.
 
@@ -79,6 +79,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\02-backup-fi
 
 Each run makes a new dated folder, copy log and SHA-256 manifest. Nothing is pruned or mirrored. Reruns create full independent batches, so budget disk space. Split large archives into smaller source folders across visits. Live documents can change during copying; these batches are provisional until the final closed-shop pass.
 
+**If the script warns `INCOMPLETE` (exit code 2)**, the batch is still sealed and verifiable, but some items are not in it: locked files (not copied) or paths over 260 characters (copied, not verified). `INCOMPLETE.txt` in the run folder lists them. Close the program holding them and run the batch again, or copy those items by hand and keep the list with the backup. An empty or wrong source folder stops with `Nothing was copied`.
+
 - [ ] Each user's Desktop, Documents, Downloads, Pictures and AppData.
 - [ ] Public files, ProgramData and business files on every drive. Copy junction targets separately.
 - [ ] SambaPOS installation, settings, images, templates, data and existing backups.
@@ -114,7 +116,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\04-verify.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\MigrationKit\05-restore-files.ps1 -RunFolder E:\ShopMigration\files-samba-data-REPLACE -Destination C:\RestoredSambaData
 ```
 
-File restore requires a new destination and hashes the restored payload. Install programs normally. Move only the needed resources/settings into the new installation; do not overwrite the new Windows profile, registry or Program Files tree wholesale. CE/TX: with SambaPOS closed, restore the whole data folder, configure the recorded data path and confirm the existing data opens. Do not accept a newly generated empty/demo database as a successful restore.
+File restore requires a new destination and hashes the restored payload. It refuses an `INCOMPLETE` batch unless you add `-AllowIncomplete`; SQL restore always refuses one. Install programs normally. Move only the needed resources/settings into the new installation; do not overwrite the new Windows profile, registry or Program Files tree wholesale. CE/TX: with SambaPOS closed, restore the whole data folder, configure the recorded data path and confirm the existing data opens. Do not accept a newly generated empty/demo database as a successful restore.
 
 For a SQL archive produced by stage 03, run this on the **destination SQL host**. SQL's service account must be able to read the selected `.bak` and write to its existing data directory:
 
@@ -159,7 +161,7 @@ Repeat the operational checks with the shop, compare closing totals and the fina
 
 ## References
 
-Validation: `test-files.ps1` exercises synthetic file backup/restore, Lao filenames, hidden files, a user's `manifest.csv`, overwrite/overlap refusal and missing/corrupt files. SQL, imaging and actual Windows 7 execution require the device/rehearsal environment; they have not been exercised on the shop PC.
+Validation: `test-files.ps1` exercises synthetic file backup/restore, Lao filenames, hidden files, a user's `manifest.csv`, overwrite/overlap refusal, missing/corrupt files, a locked file, a path over 260 characters and an empty source. `test-sql.ps1` runs backup, verify, restore, `CHECKDB`, Lao text and overwrite refusal against SQL Server LocalDB, and skips when LocalDB is absent. Imaging and actual Windows 7 / PowerShell 2.0 execution require the device or a Windows 7 VM; they have not been exercised on the shop PC.
 
 - [SambaPOS 4 database modes and configuration](https://forum.sambapos.com/t/sambapos-database-configuration/356)
 - [SambaPOS 4 database backup module](https://forum.sambapos.com/t/how-to-use-database-backup-module/850)

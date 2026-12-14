@@ -43,11 +43,49 @@ try {
     $blocked = $false
     try { Test-Manifest $run } catch { $blocked = $true }
     if (-not $blocked) { throw 'Manifest path traversal was not blocked.' }
-    Write-Host 'PASS: round trip, overwrite refusal, overlap refusal, corruption, missing file and manifest traversal.'
+
+    # A locked file leaves a sealed INCOMPLETE batch instead of no batch.
+    $lockedSource = Join-Path $scratch 'locked-source'
+    New-Item -ItemType Directory -Path $lockedSource | Out-Null
+    [IO.File]::WriteAllText((Join-Path $lockedSource 'ok.txt'), 'ok')
+    [IO.File]::WriteAllText((Join-Path $lockedSource 'locked.txt'), 'locked')
+    $lockedArchive = Join-Path $scratch 'locked-archive'
+    $lock = [IO.File]::Open((Join-Path $lockedSource 'locked.txt'), 'Open', 'ReadWrite', 'None')
+    try { & (Join-Path $kit '02-backup-files.ps1') -Source $lockedSource -BackupRoot $lockedArchive -Label locked } finally { $lock.Dispose() }
+    if ($LASTEXITCODE -ne 2) { throw "Locked file did not report INCOMPLETE (exit $LASTEXITCODE)." }
+    $lockedRun = @(Get-ChildItem -LiteralPath $lockedArchive)[0].FullName
+    if (-not ([IO.File]::ReadAllText((Join-Path $lockedRun 'INCOMPLETE.txt')) -match 'locked\.txt')) { throw 'INCOMPLETE.txt does not name the locked file.' }
+    & (Join-Path $kit '04-verify.ps1') -RunFolder $lockedRun
+    $blocked = $false
+    try { & (Join-Path $kit '05-restore-files.ps1') -RunFolder $lockedRun -Destination (Join-Path $scratch 'locked-restored') } catch { $blocked = $true }
+    if (-not $blocked) { throw 'Incomplete batch restored without -AllowIncomplete.' }
+    & (Join-Path $kit '05-restore-files.ps1') -RunFolder $lockedRun -Destination (Join-Path $scratch 'locked-restored') -AllowIncomplete
+    if ([IO.File]::ReadAllText((Join-Path $scratch 'locked-restored\ok.txt')) -ne 'ok') { throw 'Incomplete restore lost the copied file.' }
+
+    # A path over 260 characters must not void the batch: it is either hashed or listed in INCOMPLETE.txt.
+    $longSource = Join-Path $scratch 'long-source'
+    $deepFolder = $longSource + '\' + ((('a' * 50) + '\') * 6).TrimEnd('\')
+    cmd /c "mkdir `"\\?\$deepFolder`"" | Out-Null
+    cmd /c "echo deep> `"\\?\$deepFolder\receipt.txt`""
+    $longArchive = Join-Path $scratch 'long-archive'
+    & (Join-Path $kit '02-backup-files.ps1') -Source $longSource -BackupRoot $longArchive -Label long
+    $longRun = @(Get-ChildItem -LiteralPath $longArchive)[0].FullName
+    $hashed = @(Read-Manifest $longRun | Where-Object { $_.Path -like '*receipt.txt' }).Count -eq 1
+    if (-not $hashed -and -not (Test-Path -LiteralPath (Join-Path $longRun 'INCOMPLETE.txt'))) { throw 'Long path was neither hashed nor listed.' }
+
+    # An empty or wrong source folder must fail, not look like a good backup.
+    $emptySource = Join-Path $scratch 'empty-source'
+    New-Item -ItemType Directory -Path $emptySource | Out-Null
+    $blocked = $false
+    try { & (Join-Path $kit '02-backup-files.ps1') -Source $emptySource -BackupRoot (Join-Path $scratch 'empty-archive') -Label empty } catch { $blocked = $true }
+    if (-not $blocked) { throw 'Empty source was accepted.' }
+
+    Write-Host 'PASS: round trip, overwrite refusal, overlap refusal, corruption, missing file, manifest traversal, locked file, long path and empty source.'
 } finally {
     $resolved = (Get-Item -LiteralPath $scratch).FullName
     $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
     if ($resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -and (Split-Path -Leaf $resolved) -like 'migration-test-*') {
-        Remove-Item -LiteralPath $resolved -Recurse -Force
+        # rmdir with \\?\ also removes the long-path fixture, which Remove-Item cannot.
+        cmd /c "rmdir /s /q `"\\?\$resolved`""
     }
 }
