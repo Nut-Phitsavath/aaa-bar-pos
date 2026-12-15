@@ -25,10 +25,9 @@ export type ReceiptLine = {
 }
 
 export type ReceiptData = {
-    /** What identifies this slip: an order number, or a table and reference. */
+    /** What identifies this slip: an order number, or a table name. */
     heading: string
-    headingLabel: string
-    subheading?: string | null
+    headingLabel?: string | null
     date: string
     staffName?: string | null
     /** Table bills only: who served, and when the table opened and closed. */
@@ -122,11 +121,11 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         <img
                             src={settings.shopLogo}
                             alt=""
-                            className="h-[90px] w-auto object-contain grayscale contrast-[1.6] print:h-[67px]"
+                            className="h-[60px] w-auto object-contain grayscale contrast-[1.6] print:h-[44px]"
                         />
                     </div>
                 )}
-                <h2 className="text-lg font-black tracking-tight uppercase">
+                <h2 className="text-base leading-tight font-black tracking-tight uppercase">
                     {settings?.shopName || APP_NAME}
                 </h2>
                 {settings?.shopAddress && (
@@ -137,20 +136,19 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 {settings?.shopPhone && <p className="text-xs">Tel: {settings.shopPhone}</p>}
             </div>
 
-            <div className="text-center border-b border-dashed border-slate-200 pb-2 mb-2">
-                <p className="text-[10px] uppercase tracking-wider opacity-50">{data.headingLabel}</p>
-                <p className="text-2xl font-black">{data.heading}</p>
-                {data.subheading && <p className="text-[10px] opacity-70 mt-0.5">{data.subheading}</p>}
-                <p className="text-[10px] opacity-50">{data.date}</p>
-
-                {(data.openedAt || data.closedAt) && (
-                    <div className="text-[10px] opacity-70">
-                        {data.openedAt && <p>{t.opened_at}: {data.openedAt}</p>}
-                        {/* Only once it has happened - a dash against "Closed" is
-                            a placeholder for a fact that does not exist yet. */}
-                        {data.closedAt && <p>{t.closed_at}: {data.closedAt}</p>}
-                    </div>
-                )}
+            {/* Name left, times right: one row instead of a centred stack
+                with empty paper either side. */}
+            <div className="flex justify-between items-center gap-2 border-b border-dashed border-slate-200 pb-2 mb-2">
+                <div className="min-w-0">
+                    {data.headingLabel && <p className="text-[10px] uppercase tracking-wider opacity-50">{data.headingLabel}</p>}
+                    <p className="text-2xl leading-tight font-black wrap-break-word">{data.heading}</p>
+                </div>
+                <div className="text-[10px] opacity-70 text-right whitespace-nowrap">
+                    {data.openedAt ? <p>{t.opened_at}: {data.openedAt}</p> : <p>{data.date}</p>}
+                    {/* Only once it has happened - a dash against "Closed" is
+                        a placeholder for a fact that does not exist yet. */}
+                    {data.closedAt && <p>{t.closed_at}: {data.closedAt}</p>}
+                </div>
             </div>
 
             {data.beeperNumber && (
