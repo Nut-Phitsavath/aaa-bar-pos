@@ -105,7 +105,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
         // Lao sets vowel marks above AND below the baseline, so the tight
         // leading that suits Latin crushes them into the line above and below.
         // Relaxed leading is what stops the slip reading as a solid block.
-        <div id="printable-receipt" className="bill-print w-[80mm] mx-auto bg-white text-slate-900 px-4 py-5 text-sm leading-relaxed">
+        <div id="printable-receipt" className="bill-print w-[80mm] mx-auto bg-white text-slate-900 px-2 py-2 text-sm leading-relaxed">
             {/* A thermal head has one shade: black. Greys, faded and italic
                 lines and 10px type print as broken dots, so on paper every
                 line is solid black, bold, and no smaller than 13px. */}
@@ -113,7 +113,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 .bill-print, .bill-print * { color: #000 !important; opacity: 1 !important; font-style: normal !important; font-weight: 700 !important; }
                 .bill-print .text-\\[10px\\], .bill-print .text-\\[11px\\], .bill-print .text-xs { font-size: 13px !important; }
             }`}</style>
-            <div className="text-center mb-4">
+            <div className="text-center mb-2">
                 {settings?.shopLogo && (
                     // Thermal heads are one-bit: a colour photo dithers into grey
                     // mush and eats paper. Forced to greyscale at high contrast so
@@ -137,14 +137,14 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 {settings?.shopPhone && <p className="text-xs">Tel: {settings.shopPhone}</p>}
             </div>
 
-            <div className="text-center border-b border-dashed border-slate-200 pb-4 mb-4">
+            <div className="text-center border-b border-dashed border-slate-200 pb-2 mb-2">
                 <p className="text-[10px] uppercase tracking-wider opacity-50">{data.headingLabel}</p>
-                <p className="text-3xl font-black">{data.heading}</p>
+                <p className="text-2xl font-black">{data.heading}</p>
                 {data.subheading && <p className="text-[10px] opacity-70 mt-0.5">{data.subheading}</p>}
-                <p className="text-[10px] opacity-50 mt-1">{data.date}</p>
+                <p className="text-[10px] opacity-50">{data.date}</p>
 
                 {(data.openedAt || data.closedAt) && (
-                    <div className="text-[10px] opacity-70 mt-1 space-y-0.5">
+                    <div className="text-[10px] opacity-70">
                         {data.openedAt && <p>{t.opened_at}: {data.openedAt}</p>}
                         {/* Only once it has happened - a dash against "Closed" is
                             a placeholder for a fact that does not exist yet. */}
@@ -154,7 +154,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
             </div>
 
             {data.beeperNumber && (
-                <div className="mb-4 p-2 border-2 border-dashed border-slate-800 text-center font-black text-lg">
+                <div className="mb-2 p-1 border-2 border-dashed border-slate-800 text-center font-black text-lg">
                     {t.beeper.toUpperCase()}: {data.beeperNumber}
                 </div>
             )}
@@ -163,15 +163,15 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 order belongs with the order, not centred in the shop's header
                 where it reads as part of the address. */}
             {(data.staffName || data.serverNames) && (
-                <div className="text-[11px] font-bold mb-3 space-y-1">
+                <div className="text-[11px] font-bold mb-2">
                     {data.staffName && <p>{t.pos_staff}: {data.staffName}</p>}
                     {data.serverNames && <p>{t.server_staff}: {data.serverNames}</p>}
                 </div>
             )}
 
-            <div className="space-y-3.5 mb-5">
+            <div className="space-y-1 mb-2">
                 {data.lines.map((item, i) => {
-                    const { lao, english } = parseNames(item.name)
+                    const { lao } = parseNames(item.name)
                     const extras = [
                         isStandard(item.variation) ? null
                             : item.variation === "HOT" ? t.hot
@@ -191,9 +191,6 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                                 <span className="flex-1">{lao} x{item.quantity}</span>
                                 <span className="whitespace-nowrap">{formatMoney(item.total)}</span>
                             </div>
-                            {english && (
-                                <div className="text-[10px] text-slate-500 font-bold leading-snug">{english}</div>
-                            )}
                             {extras.length > 0 && (
                                 <div className="text-[10px] opacity-70 italic">{extras.join(" - ")}</div>
                             )}
@@ -224,10 +221,10 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                             {(item.swapOut?.length || item.swapIn?.length) ? (
                                 <div className="text-[10px] font-bold text-slate-600 leading-snug">
                                     {item.swapOut?.length ? (
-                                        <div>− {item.swapOut.map((l) => `${l.quantity} x ${l.name}`).join(", ")}</div>
+                                        <div>− {item.swapOut.map((l) => `${l.quantity} x ${parseNames(l.name).lao}`).join(", ")}</div>
                                     ) : null}
                                     {item.swapIn?.length ? (
-                                        <div>+ {item.swapIn.map((l) => `${l.quantity} x ${l.name}`).join(", ")}</div>
+                                        <div>+ {item.swapIn.map((l) => `${l.quantity} x ${parseNames(l.name).lao}`).join(", ")}</div>
                                     ) : null}
                                 </div>
                             ) : null}
@@ -236,7 +233,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 })}
             </div>
 
-            <div className="border-t border-dashed border-slate-300 pt-4 space-y-2">
+            <div className="border-t border-dashed border-slate-300 pt-2 space-y-0.5">
                 {/* With a discount the slip runs gross, less discount, then the
                     rest, so "3,500 less 500 is 3,000" can be checked by hand.
                     Listing the discount between two figures already net of it
@@ -260,7 +257,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     no minimum space between two items that fill the width. */}
                 {/* Its own rule only under discount lines; with nothing above it
                     the section's rule is enough, or the slip shows two. */}
-                <div className={`flex justify-between items-baseline gap-4 font-black text-xl ${(data.discount ?? 0) > 0 ? "mt-3 pt-3 border-t border-dashed border-slate-300" : ""}`}>
+                <div className={`flex justify-between items-baseline gap-4 font-black text-xl ${(data.discount ?? 0) > 0 ? "mt-1 pt-1 border-t border-dashed border-slate-300" : ""}`}>
                     <span>{t.total_caps}</span>
                     <span className="whitespace-nowrap">{formatMoney(data.total)}</span>
                 </div>
@@ -283,7 +280,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     what came in each way and a comp reads as a comp rather
                     than as a paid bill. */}
                 {(data.tenders?.length ?? 0) > 0 && (
-                    <div className="mt-5 pt-3 border-t border-dashed border-slate-300 space-y-2">
+                    <div className="mt-2 pt-2 border-t border-dashed border-slate-300 space-y-0.5">
                         {data.tenders!.map((tender) => {
                             const key = tenderLabelKey(tender.method)
                             return (
@@ -320,7 +317,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     customer's tab. Without this the slip read as a bill nobody
                     paid and nobody owes. */}
                 {data.tabCustomer && (data.balance ?? 0) > 0 && (
-                    <div className="mt-5 pt-3 border-t border-dashed border-slate-300 space-y-1">
+                    <div className="mt-2 pt-2 border-t border-dashed border-slate-300 space-y-1">
                         <div className="flex justify-between gap-4 text-sm font-bold">
                             <span>{t.status_tab}</span>
                             <span className="min-w-0 truncate">{data.tabCustomer}</span>
@@ -333,7 +330,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 )}
 
                 {qr?.kind === "ONEPAY" && (
-                    <div className="text-center mt-5 pt-4 border-t border-dashed border-slate-300">
+                    <div className="text-center mt-2 pt-2 border-t border-dashed border-slate-300">
                         <p className="text-[10px] font-black">{t.scan_to_pay}</p>
                         <div className="inline-block mt-1">
                             <QRCodeSVG value={qr.payload} size={150} level="H" />
@@ -353,7 +350,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     in baht. Large and crisp: thermal heads
                     are one-bit and a small or smoothed QR stops scanning. */}
                 {bankQr && (
-                    <div className="text-center mt-5 pt-4 border-t border-dashed border-slate-300">
+                    <div className="text-center mt-2 pt-2 border-t border-dashed border-slate-300">
                         {/* The bank, above the QR: which app to open is the first
                             thing the customer needs. */}
                         {/* No bank name set yet: the old generic hint, never nothing. */}
@@ -383,7 +380,7 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                     </div>
                 )}
 
-                <div className="text-center mt-5 pt-4 border-t border-dashed border-slate-200 text-[10px] opacity-70">
+                <div className="text-center mt-2 pt-2 border-t border-dashed border-slate-200 text-[10px] opacity-70">
                     {/* The owner's footer is the footer. Printing a built-in
                         thank-you above it thanked the customer twice whenever
                         the owner's own text said thank you, which it usually
