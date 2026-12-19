@@ -70,7 +70,7 @@ async function seed() {
     // Whoever holds the clipboard. The report's "counted by" column is the
     // question a manager actually has, so it must not be a dash.
     const counter =
-        (await prisma.user.findFirst({ where: { role: "MANAGER" } })) ??
+        (await prisma.user.findFirst({ where: { accessRoleId: "role-manager" } })) ??
         (await prisma.user.findFirst({ where: { role: "ADMIN" } }))
 
     const ingredients = await prisma.ingredient.findMany({

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BASE_UNIT, type MeasureType } from '@/lib/units'
+import { getStockMode } from '@/lib/stock-mode-server'
 
 // Inventory API routes
 
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'MULTIPLIER_MUST_BE_POSITIVE' }, { status: 400 })
         }
 
+        const two = (await getStockMode()) === 'two'
         const ingredientData = {
             name,
             unit: unit || purchaseUnit,
@@ -43,9 +45,10 @@ export async function POST(request: Request) {
             baseUnit: BASE_UNIT[mt],
             purchaseUnit: purchaseUnit || unit,
             purchaseMultiplier: multiplier,
-            mainStock: 0,
-            // Opening stock: subStock is the one stock figure since Nov 2026.
-            subStock: parseFloat(mainStock) || 0,
+            // Opening stock: subStock is the one stock figure since Nov 2026; a
+            // two-warehouse till receives it into Big, like any delivery.
+            mainStock: two ? parseFloat(mainStock) || 0 : 0,
+            subStock: two ? 0 : parseFloat(mainStock) || 0,
             minStock: parseFloat(minStock) || 0,
             maxStock: parseFloat(maxStock) || 0,
             minStockSub: parseFloat(minStockSub) || 0,

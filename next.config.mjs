@@ -12,6 +12,13 @@ const nextConfig = {
     ],
   },
   serverExternalPackages: ["@libsql/client", "libsql"],
+  experimental: {
+    // next dev only (tills run next build). The on-disk dev cache in .next/dev
+    // went stale after branch switches and builds, and the dev server then
+    // reloaded pages nonstop ("HMR hash mismatch", vercel/next.js#100267) -
+    // the situation suite's sign-in loop. Each dev start compiles fresh instead.
+    turbopackFileSystemCacheForDev: false,
+  },
 }
 
 export default nextConfig

@@ -13,7 +13,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban, Users } from "lucide-react"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
-import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency } from "@/lib/currency"
+import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency, otherCurrencyLine } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount, splitShares } from "@/lib/payments"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
@@ -548,6 +548,17 @@ function SettleScreen() {
                         <span className="text-base font-black text-rose-600">{t.balance_due}</span>
                         <span className="text-2xl font-black text-rose-600 tabular-nums">{formatMoney(bill.balance)}</span>
                     </div>
+                    {/* The same balance in the other currency (baht on a kip
+                        till, kip on a baht till) at the bill's rate. */}
+                    {(() => {
+                        const other = otherCurrencyLine(bill.balance, bill.fxRateLAK)
+                        return other ? (
+                            <div className="flex justify-between text-sm text-slate-500 tabular-nums">
+                                <span>{other.rate}</span>
+                                <span className="font-bold">{other.amount}</span>
+                            </div>
+                        ) : null
+                    })()}
                 </div>
             </aside>
 
@@ -615,7 +626,7 @@ function SettleScreen() {
                 {choosingSplit && (
                     <div className="absolute inset-0 z-10 bg-white flex flex-col px-7 py-5 gap-4">
                         <h3 className="text-2xl font-bold leading-[1.5]">{t.split_how_many}</h3>
-                        <p className="-mt-3 text-sm text-slate-500 leading-[1.7]">{t.split_how_many_sub}</p>
+                        <p className="-mt-3 text-sm text-slate-500 leading-[1.7]">{t.split_how_many_sub.replace("{one}", formatMoney(1))}</p>
                         <div className="flex-1 grid grid-cols-3 gap-3 min-h-0">
                             {/* 2 to 10: a bigger party than that is two bills. */}
                             {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {

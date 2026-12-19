@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
-import { requireManager } from '@/lib/auth'
-import { canManageUser, isRole, isTillRole, usernameFrom } from '@/lib/roles'
+import { requireStaffManager } from "@/lib/auth"
+import { isTillRole, usernameFrom } from '@/lib/roles'
+import { canAssignRole } from '@/lib/access'
+import { resolveRoleTarget } from '@/lib/role-target'
 
 export async function GET() {
     // The username list is half of a PIN brute force -- 4 digits and a known
@@ -11,18 +13,19 @@ export async function GET() {
     // meant to be reachable without a session.
     //
     // A manager reads it because they run the staff screen; who they may EDIT
-    // is a narrower question, answered per row by canManageUser.
-    const gate = await requireManager()
+    // is a narrower question, answered per row by canAssignRole.
+    const gate = await requireStaffManager()
     if (gate instanceof Response) return gate
 
     try {
         const users = await prisma.user.findMany({
-            orderBy: { name: 'asc' },
+            orderBy: [{ displayOrder: 'asc' }, { role: 'asc' }, { name: 'asc' }],
             select: {
                 id: true,
                 name: true,
                 username: true,
                 role: true,
+                accessRoleId: true,
                 isActive: true,
                 createdAt: true
             }
@@ -53,27 +56,28 @@ async function freeUsername(name: string): Promise<string> {
 export async function POST(request: Request) {
     // role came straight from the request body, so anyone could POST
     // { role: "ADMIN" } and mint themselves a permanent backdoor.
-    const gate = await requireManager()
+    const gate = await requireStaffManager()
     if (gate instanceof Response) return gate
 
     try {
         const body = await request.json()
         const { name, role, isActive } = body
 
-        if (!name || !isRole(role)) {
+        const next = await resolveRoleTarget(role, body.accessRoleId)
+        if (!name || !next) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
         }
         // A manager may add staff and servers, never an admin or another
         // manager: otherwise "managers can manage staff" quietly means "a
         // manager can promote themselves".
-        if (!canManageUser(gate.role, role)) {
+        if (!canAssignRole(gate.access, next)) {
             return NextResponse.json({ error: 'ROLE_NOT_ALLOWED' }, { status: 403 })
         }
 
         // A server never signs in, so the screen never asks for a username or
         // a PIN and neither is sent. Both are generated here: the credential
         // that is never shown to anybody is the one that cannot be shared.
-        const isTill = isTillRole(role)
+        const isTill = isTillRole(next.role)
         const username = isTill ? String(body.username || '').trim() : await freeUsername(name)
         const pin = isTill ? String(body.pin || '') : crypto.randomUUID()
 
@@ -90,15 +94,19 @@ export async function POST(request: Request) {
             data: {
                 name: String(name).trim(),
                 username,
-                role,
+                role: next.role,
+                accessRoleId: next.accessRoleId,
                 pin: await bcrypt.hash(pin, 10),
-                isActive: isActive ?? true
+                isActive: isActive ?? true,
+                // A new person joins the end of a list someone already ordered.
+                displayOrder: ((await prisma.user.aggregate({ _max: { displayOrder: true } }))._max.displayOrder ?? -1) + 1,
             },
             select: {
                 id: true,
                 name: true,
                 username: true,
                 role: true,
+                accessRoleId: true,
                 isActive: true,
                 createdAt: true
             }

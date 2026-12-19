@@ -179,3 +179,21 @@ test('D7 a voided round puts its stock back, and the stock history says why', as
         expect(JSON.stringify(await history.json())).toMatch(/void|return/i)
     })
 })
+
+test('D8 the report prices a lost part bottle per bottle, and counts adjust-dialog losses', async ({ api }) => {
+    // Stock is kept in ml, cost is per bottle: 350 ml of a 700 ml, 700-a-bottle gin is 350, not 245,000.
+    const report = async () => (await expectStatus(await api.get(
+        '/api/reports/analytics?startDate=2000-01-01T00:00:00.000Z&endDate=2100-01-01T00:00:00.000Z'), 200)).summary
+    const gin = await expectStatus(await api.post('/api/inventory', { data: {
+        name: 'D8 Gin (bottle)', unit: 'bottle', measureType: 'VOLUME', purchaseUnit: 'bottle', purchaseMultiplier: 700,
+        mainStock: 1400, minStock: 0, maxStock: 0, minStockSub: 0, maxStockSub: 0, cost: 700,
+    } }), 201)
+    const before = await report()
+    // Adjust dialog: 350 ml gone missing, then 70 ml spilled. Count sheet: 280 ml short.
+    await expectStatus(await api.post('/api/inventory/shop-adjust', { data: { ingredientId: gin.id, actualStock: 1050, reason: 'THEFT' } }), 200)
+    await expectStatus(await api.post('/api/inventory/shop-adjust', { data: { ingredientId: gin.id, actualStock: 980, reason: 'SPILLAGE' } }), 200)
+    await expectStatus(await api.post('/api/inventory/stock-count', { data: { counts: [{ ingredientId: gin.id, actualStock: 700 }] } }), 200)
+    const after = await report()
+    expect(round3(after.shrinkageCost - before.shrinkageCost)).toBe(350 + 280)
+    expect(round3(after.wastageCost - before.wastageCost)).toBe(70)
+})

@@ -28,12 +28,52 @@ export function useBrand(): Brand {
     return brand
 }
 
-/** The logo, or the name's letters in gold when there is no logo. */
-export function BrandMark({ brand, className }: { brand: Brand; className?: string }) {
+/** The logo's width / height once it has loaded; 1 until then or with no logo. */
+export function useLogoRatio(logo: string | null | undefined): number {
+    const [ratio, setRatio] = useState(1)
+    useEffect(() => {
+        if (!logo) { setRatio(1); return }
+        const img = new Image()
+        img.onload = () => { if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight) }
+        img.src = logo
+    }, [logo])
+    return ratio
+}
+
+/** Wider than this, a logo carries the name itself: the sidebar drops the text. */
+export const WIDE_LOGO = 1.3
+
+/**
+ * The logo, or the name's letters in gold when there is no logo.
+ *
+ * The tile takes the logo's own shape, so no white bars show round it: a tall
+ * or square logo fills a `size` square (a tall photo loses a little top and
+ * bottom, kept nearer the top where a face or name usually is); a wide one
+ * shows whole, at most `maxWidth` across, its height shrinking to keep the
+ * shape. White only behind a see-through image (anything but a JPEG), so a
+ * dark logo stays readable on the dark sidebar.
+ */
+export function BrandMark({ brand, className, size, maxWidth = size * 2.5 }: {
+    brand: Brand; className?: string; size: number; maxWidth?: number
+}) {
+    const ratio = useLogoRatio(brand.logo)
     if (brand.logo) {
+        const width = Math.min(size * Math.max(ratio, 1), maxWidth)
+        const height = Math.min(size, width / Math.max(ratio, 1))
         return (
-            <div className={cn("rounded-xl bg-white flex items-center justify-center overflow-hidden shrink-0", className)}>
-                <img src={brand.logo} alt="" className="w-full h-full object-contain" />
+            <div
+                style={{ width, height }}
+                className={cn(
+                    "rounded-xl overflow-hidden shrink-0",
+                    !brand.logo.startsWith("data:image/jpeg") && "bg-white",
+                    className,
+                )}
+            >
+                <img
+                    src={brand.logo}
+                    alt=""
+                    className="w-full h-full object-cover object-[50%_30%]"
+                />
             </div>
         )
     }

@@ -173,11 +173,11 @@ async function main() {
         data: { name: "Owner", username: "admin", role: "ADMIN", pin: await bcrypt.hash("1675", 10) },
     })
     await prisma.user.create({
-        data: { name: "Manager", username: "manager", role: "MANAGER", pin: await bcrypt.hash("2468", 10) },
+        data: { name: "Manager", username: "manager", role: "STAFF", accessRoleId: "role-manager", pin: await bcrypt.hash("2468", 10) },
     })
     for (const [name, username, pin] of [["Kee", "staff1", "3978"], ["Johnny", "staff2", "2267"]]) {
         await prisma.user.create({
-            data: { name, username, role: "STAFF", pin: await bcrypt.hash(pin, 10) },
+            data: { name, username, role: "STAFF", accessRoleId: "role-staff", pin: await bcrypt.hash(pin, 10) },
         })
     }
     // Waiters are picked from a list on the order panel and never log in, so
@@ -212,8 +212,10 @@ async function main() {
                 // the audit sheet have something meaningful to show. Not rounded:
                 // sugar syrup has a max of 20 litres and rounding its sub-stock
                 // would quietly invent or destroy litres of it.
-                mainStock: ing.max / 2,
-                subStock: ing.max / 4,
+                // All of it in subStock, as the Nov 2026 merge left real tills:
+                // Big (mainStock) starts empty when a till turns on two warehouses.
+                mainStock: 0,
+                subStock: ing.max / 2 + ing.max / 4,
                 minStock: ing.min, maxStock: ing.max,
                 minStockSub: ing.min / 2, maxStockSub: ing.max / 4,
             },

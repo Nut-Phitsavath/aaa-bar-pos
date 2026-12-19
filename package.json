@@ -23,7 +23,10 @@
     "check:receipts": "node prisma/checkReceipts.js",
     "e2e:situations": "cross-env DATABASE_URL=file:./e2e.db playwright test",
     "e2e:situations:ui": "cross-env DATABASE_URL=file:./e2e.db playwright test --ui",
-    "e2e:findings": "node scripts/print-findings.mjs"
+    "e2e:findings": "node scripts/print-findings.mjs",
+    "menu:export": "node prisma/menuExport.js",
+    "test:menu-copy": "node --test scripts/menu-copy.itest.mjs",
+    "menu:import": "node prisma/menuImport.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

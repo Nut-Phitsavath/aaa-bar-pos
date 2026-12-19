@@ -11,14 +11,14 @@
  * how a form and its endpoint start disagreeing.
  */
 
-export type EditCheck = { ok: true } | { ok: false; reason: string }
+import { canOverrideUnits, type Access } from './access.ts'
 
-const OVERRIDE_ROLES = ['MANAGER', 'ADMIN']
+export type EditCheck ={ ok: true } | { ok: false; reason: string }
 
-export function canEditUnits(input: { hasMovements: boolean; role: string }): EditCheck {
+export function canEditUnits(input: { hasMovements: boolean; access: Access | null | undefined }): EditCheck {
     if (!input.hasMovements) return { ok: true }
     // A manager can still fix a genuinely wrong first entry. It is logged by
     // the ordinary update path; what it must not be is quiet and universal.
-    if (OVERRIDE_ROLES.includes(input.role)) return { ok: true }
+    if (input.access && canOverrideUnits(input.access)) return { ok: true }
     return { ok: false, reason: 'UNITS_LOCKED_AFTER_MOVEMENT' }
 }

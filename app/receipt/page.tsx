@@ -141,11 +141,9 @@ function ReceiptContent() {
                     }
                 }
 
-                const opened = new Date(bill.openedAt)
-                const reference = `${bill.table.name.replace(/\s+/g, "")}-${String(opened.getDate()).padStart(2, "0")}${String(opened.getMonth() + 1).padStart(2, "0")}-${bill.id.slice(0, 4).toUpperCase()}`
-
                 const posStaff = Array.from(new Set(live.map((o: any) => o.user?.name).filter(Boolean)))
-                const servers = Array.from(new Set(live.map((o: any) => o.waiter?.name).filter(Boolean)))
+                // Only the server who took the latest round; orders arrive oldest first.
+                const lastServer = live.map((o: any) => o.waiter?.name).filter(Boolean).at(-1) ?? null
                 const paid = bill.total - bill.balance
                 const cash = cashChange(bill.payments ?? [])
                 const qr = (bill.payments ?? []).find(
@@ -164,11 +162,10 @@ function ReceiptContent() {
                 const split = bill.splitIndex != null
                 setData({
                     heading: split ? `${bill.table.name}-${splitSuffix(bill.splitIndex)}` : bill.table.name,
-                    headingLabel: split ? "ໂຕະ / TABLE · ແຍກບິນ / SPLIT BILL" : "ໂຕະ / TABLE",
-                    subheading: reference,
+                    headingLabel: split ? "ແຍກບິນ / SPLIT BILL" : null,
                     date: stamp(bill.openedAt),
                     staffName: posStaff.join(", ") || null,
-                    serverNames: servers.join(", ") || null,
+                    serverNames: lastServer,
                     openedAt: stamp(bill.openedAt),
                     closedAt: bill.closedAt ? stamp(bill.closedAt) : null,
                     lines: Array.from(merged.values()),

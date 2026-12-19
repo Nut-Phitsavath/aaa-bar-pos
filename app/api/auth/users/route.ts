@@ -14,13 +14,25 @@ export async function GET() {
         const users = await prisma.user.findMany({
             // Waiters are named on rounds, never signed in: not on the PIN screen.
             where: { isActive: true, role: { in: [...TILL_ROLES] } },
+            // Role sorts ADMIN, MANAGER, STAFF by plain A-Z, so before anyone
+            // reorders, the Owner is on top.
+            orderBy: [{ displayOrder: 'asc' }, { role: 'asc' }, { name: 'asc' }],
             select: {
                 username: true,
                 name: true,
-                role: true
+                role: true,
+                accessRole: { select: { name: true } },
             }
         })
-        return NextResponse.json({ users })
+        // `role` is what the screen shows next to the name: the owner's role
+        // name for a till user ("Manager", "Senior staff"), else ADMIN.
+        return NextResponse.json({
+            users: users.map((u) => ({
+                username: u.username,
+                name: u.name,
+                role: u.role === 'STAFF' ? (u.accessRole?.name ?? 'Staff') : u.role,
+            })),
+        })
     } catch (error) {
         return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 })
     }

@@ -1,3 +1,4 @@
+import { canOpen } from '@/lib/access'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
@@ -8,6 +9,7 @@ import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 // One definition of a countable sale, shared with the export and the Z-report
 // rather than re-decided here. See lib/reporting.ts for what drifted.
 import { COUNTED_ORDER, COUNTED_LINE, periodDiscounts, areaStats, methodTakings } from '@/lib/reporting'
+import { adjustDelta } from '@/lib/stock-out'
 import { startOfDay, endOfDay } from 'date-fns'
 import { isWalkIn } from '@/lib/counter'
 import { now as clockNow } from '@/lib/clock'
@@ -692,8 +694,10 @@ export async function GET(request: Request) {
             (t.type === 'SHOP_ADJUST' && (t.reason === 'SPILLAGE' || t.reason === 'EXPIRED')) ||
             (t.type === 'WITHDRAW' && (t.reason === 'DAMAGED' || t.reason === 'LOST')) // Assuming DAMAGED and LOST from withdrawal are waste
         )
+        // cost is per purchase unit (a bottle); stock moves in base units (ml).
+        const costPerBase = (i: { cost: number | null; purchaseMultiplier: number | null }) => (i.cost || 0) / (i.purchaseMultiplier || 1)
         const wastageCost = wastageTransactions.reduce((sum, t) => {
-            return sum + (Math.abs(t.quantity) * (t.ingredient.cost || 0))
+            return sum + (Math.abs(t.quantity) * costPerBase(t.ingredient))
         }, 0)
 
         // c. Shrinkage cost (SHOP_ADJUST transactions labelled as shrink or adjust)
@@ -703,18 +707,16 @@ export async function GET(request: Request) {
         )
 
         shrinkageCost = shrinkageTransactions.reduce((sum, t) => {
-            // Negative quantity means loss
-            if (t.quantity < 0) {
-                return sum + (Math.abs(t.quantity) * (t.ingredient.cost || 0))
-            }
-            return sum
+            // A loss is a negative delta: a count writes it signed, the Adjust dialog as from-store.
+            const delta = adjustDelta(t)
+            return delta < 0 ? sum + (-delta * costPerBase(t.ingredient)) : sum
         }, 0)
 
         shrinkageDetails = shrinkageTransactions.map(sc => ({
             id: sc.id,
             ingredientName: sc.ingredient.name,
-            difference: sc.quantity,
-            lossValue: sc.quantity < 0 ? Math.abs(sc.quantity) * (sc.ingredient.cost || 0) : 0,
+            difference: adjustDelta(sc),
+            lossValue: adjustDelta(sc) < 0 ? -adjustDelta(sc) * costPerBase(sc.ingredient) : 0,
             date: sc.createdAt,
             reason: sc.reason || 'Adjustment',
             notes: sc.notes || ''
@@ -757,7 +759,8 @@ export async function GET(request: Request) {
 
         // Accounting reads the money, never the warehouse (feedback 5): the
         // stock tab is hidden for them, so its data is not sent either.
-        const isStaff = (await getSessionUser())?.role === 'STAFF'
+        const viewer = await getSessionUser()
+        const isStaff = !viewer || !canOpen(viewer.access, '/inventory')
 
         return NextResponse.json({
             owed,

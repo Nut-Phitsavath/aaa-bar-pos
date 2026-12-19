@@ -3,11 +3,12 @@
 import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { DollarSign, ShoppingCart, TrendingUp, AlertTriangle, Play, Calendar, Wallet } from "lucide-react"
+import { DollarSign, ShoppingCart, TrendingUp, AlertTriangle, Play, Calendar, Wallet, ArrowRightLeft } from "lucide-react"
 import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
 import { useRouter } from "next/navigation"
 import { formatMoney } from "@/lib/currency"
+import { canOpen } from "@/lib/access"
 import { useShift } from "@/components/shift-provider"
 import { ShiftDialog } from "@/components/shift-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -26,15 +27,20 @@ import {
 import { cn } from "@/lib/utils"
 import { formatLongDate } from "@/lib/date"
 
+/** Stock tiles: Accounting (no inventory tick) sees none of them. */
+const STOCK_TILES = new Set(["Low Stock Items", "Reorder (Big)", "To move (Small)"])
+
 export default function DashboardPage() {
   const { t, lang } = useTranslation()
   const router = useRouter()
-  const { status: shiftStatus, startCash, cashPayments, activeShiftId, checkShiftStatus } = useShift()
+  const { status: shiftStatus, startCash, cashPayments, onePayPayments, onePayCount, transferPayments, activeShiftId, checkShiftStatus } = useShift()
 
   const [data, setData] = useState<any>(null)
   const [analytics, setAnalytics] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [user, setUser] = useState<any>(null)
+  // Stock figures follow the Warehouse tick, as the stats API does.
+  const canSeeStock = !!user?.access && canOpen(user.access, '/inventory')
 
   // Shift Management States
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false)
@@ -118,6 +124,8 @@ export default function DashboardPage() {
     "Orders": ShoppingCart,
     "Avg Order Value": TrendingUp,
     "Low Stock Items": AlertTriangle,
+    "Reorder (Big)": AlertTriangle,
+    "To move (Small)": ArrowRightLeft,
     "Debt": Wallet
   }
 
@@ -126,6 +134,8 @@ export default function DashboardPage() {
     "Orders": "text-blue-600",
     "Avg Order Value": "text-violet-600",
     "Low Stock Items": "text-orange-600",
+    "Reorder (Big)": "text-orange-600",
+    "To move (Small)": "text-orange-600",
     "Debt": "text-rose-600"
   }
 
@@ -134,6 +144,8 @@ export default function DashboardPage() {
     "Orders": "bg-blue-50",
     "Avg Order Value": "bg-violet-50",
     "Low Stock Items": "bg-orange-50",
+    "Reorder (Big)": "bg-orange-50",
+    "To move (Small)": "bg-orange-50",
     "Debt": "bg-rose-50"
   }
 
@@ -186,7 +198,7 @@ export default function DashboardPage() {
       {/* Fits four tiles or five: Accounting has no low-stock tile. */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-6">
         {/* Accounting does not see the warehouse, low stock included. */}
-        {data?.summary.filter((stat: any) => !(user?.role === 'STAFF' && stat.title === "Low Stock Items")).map((stat: any) => {
+        {data?.summary.filter((stat: any) => canSeeStock || !STOCK_TILES.has(stat.title)).map((stat: any) => {
           const Icon = statIcons[stat.title] || DollarSign
           return (
             <Card key={stat.title} className="p-6 border-none shadow-sm hover:shadow-md transition-shadow bg-white">
@@ -197,6 +209,8 @@ export default function DashboardPage() {
                       stat.title === "Orders" ? t.orders :
                         stat.title === "Avg Order Value" ? t.avg_order_value :
                           stat.title === "Low Stock Items" ? t.low_stock_items :
+                          stat.title === "Reorder (Big)" ? t.reorder_big :
+                          stat.title === "To move (Small)" ? t.to_move_small :
                             stat.title === "Debt" ? t.debt_today : stat.title}
                   </p>
                   <p className="text-2xl font-black text-slate-900 mb-1">
@@ -206,7 +220,7 @@ export default function DashboardPage() {
                     <span className={cn(
                       "text-xs font-bold px-1.5 py-0.5 rounded",
                       stat.change.startsWith('-') ? 'text-red-600 bg-red-50' :
-                        stat.title == "Low Stock Items" || stat.title === "Debt" ? 'text-red-600 bg-red-50'
+                        STOCK_TILES.has(stat.title) || stat.title === "Debt" ? 'text-red-600 bg-red-50'
                           : 'text-emerald-600 bg-emerald-50'
                     )}>
                       {stat.change}
@@ -296,17 +310,21 @@ export default function DashboardPage() {
             </div>
             <div className="relative z-10">
               <p className="text-amber-200/80 font-bold text-xs uppercase tracking-widest mb-2">{t.cash_in_drawer || "Current Cash in Drawer"}</p>
-              <h3 className="text-4xl font-black mb-4">{formatMoney(currentCash)}</h3>
-              <div className="flex items-center gap-4 text-sm font-medium">
-                <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                  <span className="text-amber-200/60 mr-1.5">{t.start_label}</span>
-                  <span className="font-bold">{formatMoney(startCash || 0)}</span>
-                </div>
-                <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
-                  <span className="text-amber-200/60 mr-1.5">{t.sales_label}</span>
-                  <span className="font-bold">{formatMoney(cashPayments || 0)}</span>
-                </div>
-              </div>
+              <h3 className="text-4xl font-black">{formatMoney(currentCash)}</h3>
+              <p className="text-sm text-amber-200/80 mt-1">{t.start_label} {formatMoney(startCash || 0)}</p>
+              {/* Takings this shift, one line per way of paying. BCEL One only once it has been used. */}
+              <dl className="mt-4 pt-4 border-t border-white/15 space-y-2 text-base leading-[1.7]">
+                {[
+                  { label: t.cash, amount: cashPayments },
+                  { label: t.pay_transfer, amount: transferPayments },
+                  ...((onePayCount || 0) > 0 ? [{ label: t.pay_bcel_one, amount: onePayPayments }] : []),
+                ].map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-between gap-3">
+                    <dt className="min-w-0 truncate text-amber-100">{row.label}</dt>
+                    <dd className="shrink-0 whitespace-nowrap font-bold tabular-nums">{formatMoney(row.amount || 0)}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </Card>
 
@@ -334,7 +352,7 @@ export default function DashboardPage() {
           </Card>
 
           {/* Low Stock Highlight */}
-          {user?.role !== 'STAFF' && data?.lowStockAlerts.length > 0 && (
+          {canSeeStock && data?.lowStockAlerts.length > 0 && (
             <Card className="p-6 shadow-sm bg-orange-50 border border-orange-200">
               <div className="flex items-center gap-2 mb-3">
                 <AlertTriangle className="w-5 h-5 text-orange-600" />

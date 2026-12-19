@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button"
 import { ArrowRightLeft, Merge, Minus, Plus, Share2, SplitSquareHorizontal, Users } from "lucide-react"
 import { toast } from "sonner"
 import { formatMoney } from "@/lib/currency"
+import { billLabel, type BillIdentity } from "@/lib/table-ops"
 
 type FloorTable = {
     id: string
     name: string
     area: string
     seats: number
-    sessions: { id: string; total: number; orderCount: number }[]
+    sessions: (BillIdentity & { total: number; orderCount: number })[]
 }
 
 type Line = { id: string; name: string; localName: string | null; quantity: number; total: number }
@@ -264,7 +265,7 @@ export function TableOpsDialog({
                             )}
                             {otherBills.map(({ table: x, bill }) => (
                                 <div key={bill.id} className="flex items-center gap-3 px-3 py-2.5 border-b border-slate-100 last:border-0">
-                                    <span className="text-lg font-black text-slate-900 w-16">{x.name}</span>
+                                    <span className="text-lg font-black text-slate-900 min-w-16">{billLabel(x.name, x.sessions, bill.id)}</span>
                                     <span className="text-sm text-slate-500 flex-1 min-w-0 truncate">
                                         {bill.orderCount} {t.round_no}
                                     </span>
@@ -354,7 +355,7 @@ export function TableOpsDialog({
                                     })}
                                     className="w-full flex items-center gap-3 px-3 py-2.5 border-b border-slate-100 last:border-0 text-start hover:bg-amber-50 disabled:opacity-40 disabled:hover:bg-transparent transition-colors duration-150"
                                 >
-                                    <span className="text-lg font-black text-slate-900 w-16 shrink-0">{x.name}</span>
+                                    <span className="text-lg font-black text-slate-900 min-w-16 shrink-0">{billLabel(x.name, x.sessions, bill.id)}</span>
                                     <span className="text-sm text-slate-500 flex-1 min-w-0 truncate">
                                         {bill.orderCount} {t.round_no}
                                     </span>

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
+import { getStockMode } from '@/lib/stock-mode-server'
+import { isAdjustReason } from '@/lib/stock-mode'
 
 export async function POST(request: Request) {
     try {
@@ -15,6 +17,21 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Reason is required for adjustment' }, { status: 400 })
         }
 
+        // A two-warehouse till corrects Big or Small, with a reason from the fixed list.
+        const mode = await getStockMode()
+        const store = body.store ?? 'SUB'
+        if (store !== 'SUB' && !(store === 'MAIN' && mode === 'two')) {
+            return NextResponse.json({ error: 'BAD_STORE' }, { status: 400 })
+        }
+        if (mode === 'two' && !isAdjustReason(reason)) {
+            return NextResponse.json({ error: 'BAD_REASON' }, { status: 400 })
+        }
+        // Big never goes below zero (Small may, from sales), and a negative Big would hide stock from the switch-off check.
+        if (store === 'MAIN' && !(Number(actualStock) >= 0)) {
+            return NextResponse.json({ error: 'BAD_QTY' }, { status: 400 })
+        }
+        const field = store === 'MAIN' ? 'mainStock' : 'subStock'
+
         // Get current user
         // The signed-in user as the database sees them (lib/auth), not a cookie's say-so.
         const userId = (await getSessionUser())?.id ?? null
@@ -28,14 +45,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Ingredient not found' }, { status: 404 })
         }
 
-        const discrepancy = actualStock - ingredient.subStock
+        const discrepancy = actualStock - ingredient[field]
 
         // Update ingredient stock and create transaction
         const [updatedIngredient, transaction] = await prisma.$transaction([
             prisma.ingredient.update({
                 where: { id: ingredientId },
                 data: {
-                    subStock: actualStock
+                    [field]: actualStock
                 }
             }),
             prisma.stockTransaction.create({
@@ -43,8 +60,8 @@ export async function POST(request: Request) {
                     ingredientId,
                     type: 'SHOP_ADJUST',
                     quantity: Math.abs(discrepancy),
-                    fromStore: discrepancy < 0 ? 'SUB' : null,
-                    toStore: discrepancy > 0 ? 'SUB' : null,
+                    fromStore: discrepancy < 0 ? store : null,
+                    toStore: discrepancy > 0 ? store : null,
                     reason,
                     notes: notes ? `${notes} | Discrepancy: ${discrepancy > 0 ? '+' : ''}${discrepancy.toFixed(2)} ${ingredient.unit}` : `Discrepancy: ${discrepancy > 0 ? '+' : ''}${discrepancy.toFixed(2)} ${ingredient.unit}`,
                     userId: userId

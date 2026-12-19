@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireManager } from '@/lib/auth'
+import { requireFloorPlanEditor } from "@/lib/auth"
 import { sessionTotal, BILLABLE_ORDER_STATUSES, sessionBillTotal } from '@/lib/sessions'
 import { outstandingByCustomer } from '@/lib/customer-tabs'
 import { parseMinSpend } from '@/lib/min-spend'
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     // The floor plan is read by every till all night, but changing it is a
     // manager's job. Until now these three handlers had no check at all, so
     // anything that could reach the host could rename or delete a table.
-    const gate = await requireManager()
+    const gate = await requireFloorPlanEditor()
     if (gate instanceof Response) return gate
 
     try {

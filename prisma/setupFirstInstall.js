@@ -15,16 +15,19 @@
  *      such as OnePay keys, are kept.
  *   2. builds the database, or brings it up to date (prisma migrate deploy)
  *   3. the shop's currency: Lao kip or Thai baht (Settings key `currency`)
- *   4. the Owner and their PIN
+ *   4. how it keeps stock: one figure, or Big + Small warehouse (Settings key `stock_mode`)
+ *   5. the Owner and their PIN
  *
- * It refuses to touch a database that already has sales: before this,
- * first-time setup wiped and re-seeded on "type YES", which on a live till is
- * the whole night's takings gone. Run again on a till with no sales yet and it
- * just resets the Owner's PIN.
+ * It never deletes anything: before this, first-time setup wiped and
+ * re-seeded on "type YES", which on a live till is the whole night's takings
+ * gone. Run again later and it just brings the Owner back - resets the PIN and
+ * makes "admin" an active Owner again - and on a till with sales it skips the
+ * currency and stock questions.
  *
  *   npm run setup                                  asks for the PIN (twice, hidden)
  *   OWNER_PIN=4821 node prisma/setupFirstInstall.js   (for scripted installs/tests)
  *   SHOP_CURRENCY=THB ...                          skips the currency question
+ *   SHOP_STOCK=two ...                             skips the stock question (single or two)
  *
  * The currency is chosen once. Prices are stored as plain numbers in it and
  * nothing converts them, so a till that already has a currency keeps it.
@@ -135,6 +138,32 @@ async function chooseCurrency() {
     console.log(`Currency: ${currency === 'THB' ? 'Thai baht' : 'Lao kip'}. This cannot be changed later.`)
 }
 
+/** One stock figure or Big + Small warehouse (Settings `stock_mode`). Asked once; a till that has one keeps it, and Settings can change it later. */
+async function chooseStockMode({ prisma, env, ask, log }) {
+    const existing = await prisma.setting.findUnique({ where: { key: 'stock_mode' } })
+    if (existing) {
+        log(`Stock: ${existing.value === 'two' ? 'Big + Small warehouse' : 'one stock figure'} (already set, kept).`)
+        return existing.value
+    }
+    let mode = (env.SHOP_STOCK || '').trim().toLowerCase()
+    if (mode && mode !== 'single' && mode !== 'two') {
+        throw new Error('SHOP_STOCK: use single or two.')
+    }
+    while (!mode) {
+        log('')
+        log('How does this shop keep stock?')
+        log('  1 = One stock figure (default)')
+        log('  2 = Big + Small warehouse (deliveries into Big, refill Small daily)')
+        const answer = await ask('Type 1 or 2, or press Enter for 1: ')
+        if (answer === '' || answer === '1') mode = 'single'
+        else if (answer === '2') mode = 'two'
+        else log('Type 1 or 2.')
+    }
+    await prisma.setting.create({ data: { key: 'stock_mode', value: mode } })
+    log(`Stock: ${mode === 'two' ? 'Big + Small warehouse' : 'one stock figure'}. Settings can change it later.`)
+    return mode
+}
+
 async function choosePin() {
     if (process.env.OWNER_PIN) {
         const problem = pinProblem(process.env.OWNER_PIN)
@@ -160,15 +189,15 @@ async function main() {
     const { PrismaClient } = require('@prisma/client')
     prisma = new PrismaClient()
 
+    // On a till with sales this only brings the Owner back (lost PIN, or the
+    // Owner was deactivated or demoted); it touches no sale and no setting.
     const sales = await prisma.order.count()
     if (sales > 0) {
-        console.log(`This till already has ${sales} order(s). Setup only runs on a till with no sales,`)
-        console.log('so nothing was changed. To change the Owner PIN, sign in and use User Management.')
-        process.exitCode = 1
-        return
+        console.log(`This till already has ${sales} order(s): only the Owner sign-in will be reset.`)
+    } else {
+        await chooseCurrency()
+        await chooseStockMode({ prisma, env: process.env, ask, log: console.log })
     }
-
-    await chooseCurrency()
     const pin = await choosePin()
     const hash = await bcrypt.hash(pin, 10)
     const existing = await prisma.user.findUnique({ where: { username: 'admin' } })
@@ -186,6 +215,11 @@ async function main() {
     console.log('  - Menu, and Tables -> Manage floor')
 }
 
-main()
-    .catch((e) => { console.error(e.message || e); process.exitCode = 1 })
-    .finally(() => prisma?.$disconnect())
+// Run as a script; loaded by lib/setup-stock-mode.test.ts it only lends chooseStockMode.
+if (require.main === module) {
+    main()
+        .catch((e) => { console.error(e.message || e); process.exitCode = 1 })
+        .finally(() => prisma?.$disconnect())
+}
+
+module.exports = { chooseStockMode }

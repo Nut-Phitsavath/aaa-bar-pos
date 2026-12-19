@@ -35,6 +35,8 @@ export function CustomersTab() {
     const [customers, setCustomers] = useState<Customer[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [user, setUser] = useState<any>(null)
+    // Viewing only, unless the role may manage people (the same rule as /api/users).
+    const readOnly = !(user?.access?.owner || user?.access?.canManageStaff)
 
     const [formData, setFormData] = useState({
         name: "",
@@ -143,7 +145,7 @@ export function CustomersTab() {
                     </DialogTrigger>
                     <DialogContent onInput={markDirty}>
                         <DialogHeader>
-                            <DialogTitle>{selectedCustomer ? (user?.role === 'STAFF' ? t.customer_details : t.edit_customer_details) : t.add_new_customer}</DialogTitle>
+                            <DialogTitle>{selectedCustomer ? (readOnly ? t.customer_details : t.edit_customer_details) : t.add_new_customer}</DialogTitle>
                         </DialogHeader>
                         <div className="space-y-4">
                             <div className="space-y-2">
@@ -153,7 +155,7 @@ export function CustomersTab() {
                                     placeholder={t.name_placeholder}
                                     value={formData.name}
                                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                    disabled={user?.role === 'STAFF'}
+                                    disabled={readOnly}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -163,7 +165,7 @@ export function CustomersTab() {
                                     placeholder="+1 555-0100"
                                     value={formData.phone}
                                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                    disabled={user?.role === 'STAFF'}
+                                    disabled={readOnly}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -174,7 +176,7 @@ export function CustomersTab() {
                                     placeholder="john@example.com"
                                     value={formData.email}
                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                    disabled={user?.role === 'STAFF'}
+                                    disabled={readOnly}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -184,7 +186,7 @@ export function CustomersTab() {
                                     type="date"
                                     value={formData.dateOfBirth}
                                     onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                                    disabled={user?.role === 'STAFF'}
+                                    disabled={readOnly}
                                 />
                             </div>
                         </div>
@@ -192,7 +194,7 @@ export function CustomersTab() {
                             <Button variant="outline" onClick={() => requestClose(false)}>
                                 {t.cancel}
                             </Button>
-                            {(!selectedCustomer || user?.role !== 'STAFF') && (
+                            {(!selectedCustomer || !readOnly) && (
                                 <Button className="bg-amber-600 hover:bg-amber-700 font-bold" onClick={handleSave} disabled={isLoading}>
                                     {isLoading ? t.processing : t.save}
                                 </Button>
@@ -248,7 +250,7 @@ export function CustomersTab() {
                                         setIsDialogOpen(true);
                                     }}>
                                         {/* Accounting only views a customer; everyone else edits. */}
-                                        {user?.role === 'STAFF' ? <Eye className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+                                        {readOnly ? <Eye className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
                                     </Button>
                                 </div>
                             </div>

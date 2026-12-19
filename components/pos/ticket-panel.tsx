@@ -86,7 +86,7 @@ export function TicketPanel({
     onQtyChange,
     onRemove,
     onEditLine,
-    onSend,
+    flush,
     onPrint,
     onVoided,
     busy,
@@ -98,7 +98,9 @@ export function TicketPanel({
     /** Open the note / takeaway editor on an unsent line. Omitted, the line is
      *  not tappable and nothing about it suggests it would be. */
     onEditLine?: (lineId: string) => void
-    onSend: () => void
+    /** Send the NEW lines; true when they went (or there were none). Print,
+     *  Settle and Table run it first, so there is no Send button. */
+    flush: () => Promise<boolean>
     onPrint: () => void
     /** Reload the bill after a void: the round is worth less than it was. */
     onVoided: () => void
@@ -125,8 +127,9 @@ export function TicketPanel({
 
     const pendingTotal = cart.reduce((sum, l) => sum + l.price * l.quantity, 0)
     const hasPending = cart.length > 0
-    // Send first, then print: the printed bill only lists sent rounds.
-    const printable = canPrintBill({ rounds, unsentLines: cart.length })
+    // NEW lines go out as the first step of Print, so they never block it.
+    const printable = hasPending ? { ok: true as const } : canPrintBill({ rounds, unsentLines: 0 })
+    const thenDo = (next: () => void) => async () => { if (await flush()) next() }
 
     return (
         <div className="w-[440px] xl:w-[520px] flex flex-col bg-white border-l border-slate-200 shrink-0">
@@ -371,7 +374,7 @@ export function TicketPanel({
                 </div>
                 {!printable.ok && (
                     <p className="text-xs text-slate-600">
-                        {printable.reason === "UNSENT_ITEMS" ? t.print_bill_send_first : t.print_bill_nothing_sent}
+                        {t.print_bill_nothing_sent}
                     </p>
                 )}
 
@@ -383,8 +386,8 @@ export function TicketPanel({
                     <Button
                         variant="outline"
                         className="h-12 border-slate-300"
-                        disabled={busy || rounds.length === 0}
-                        onClick={() => setOpsOpen(true)}
+                        disabled={busy || (rounds.length === 0 && !hasPending)}
+                        onClick={thenDo(() => setOpsOpen(true))}
                     >
                         <ArrowRightLeft className="w-4 h-4 mr-2" />
                         {t.table_operations}
@@ -393,28 +396,18 @@ export function TicketPanel({
                         variant="outline"
                         className="h-12 border-slate-300"
                         disabled={busy || !printable.ok}
-                        onClick={onPrint}
+                        onClick={thenDo(onPrint)}
                     >
                         <Printer className="w-4 h-4 mr-2" />
                         {t.print_bill}
                     </Button>
-                    {hasPending ? (
-                        <Button
-                            className="h-12 bg-amber-600 hover:bg-amber-700 text-amber-950"
-                            disabled={busy}
-                            onClick={onSend}
-                        >
-                            {t.send_order}
-                        </Button>
-                    ) : (
-                        <Button
-                            className="h-12 bg-emerald-600 hover:bg-emerald-700 text-white"
-                            disabled={busy || bill.balance <= 0}
-                            onClick={() => router.push(`/pos/settle?session=${bill.id}`)}
-                        >
-                            {t.settle_bill}
-                        </Button>
-                    )}
+                    <Button
+                        className="h-12 bg-emerald-600 hover:bg-emerald-700 text-white"
+                        disabled={busy || bill.balance + pendingTotal <= 0}
+                        onClick={thenDo(() => router.push(`/pos/settle?session=${bill.id}`))}
+                    >
+                        {t.settle_bill}
+                    </Button>
                 </div>
             </footer>
 

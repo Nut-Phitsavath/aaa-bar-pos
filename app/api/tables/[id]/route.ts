@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireManager } from '@/lib/auth'
+import { requireFloorPlanEditor } from "@/lib/auth"
 import { parseMinSpend } from '@/lib/min-spend'
 
 export const dynamic = 'force-dynamic'
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-    const gate = await requireManager()
+    const gate = await requireFloorPlanEditor()
     if (gate instanceof Response) return gate
 
     try {
@@ -46,7 +46,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-    const gate = await requireManager()
+    const gate = await requireFloorPlanEditor()
     if (gate instanceof Response) return gate
 
     try {

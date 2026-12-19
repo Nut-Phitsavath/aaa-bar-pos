@@ -1,0 +1,22 @@
+const T2='9f95ef0a-2d5a-4e97-8c8a-3716a7be372c'; const CLOSED_SESSION='51140201-902f-487d-8804-7f8ac6a6c36f'; const CLOSED_SHIFT='7e552d51-c9ea-4505-ab73-0b927ff1f930';
+module.exports=[
+ {id:'login', role:null, url:'/pin-login', steps:[{select:['select',1]},{click:'button:text-is("1")'},{click:'button:text-is("2")'}],
+  callouts:[{sel:'select'},{sel:'button:text-is("5")'},{sel:'button:has-text("{{delete}}")'},{sel:'#pin-submit-btn'}]},
+ {id:'sidebar', url:'/dashboard', callouts:[{sel:'aside button:has-text("{{shift_open}}")'},{sel:'aside a[href="/tables"]'},{sel:'aside a[href="/settings"]'},{sel:'aside button:has-text("{{logout}}")'},{sel:'aside button[title="{{full_screen}}"]'}]},
+ {id:'dashboard', url:'/dashboard', callouts:[{sel:'button:has-text("{{shift_history}}")'},{sel:'button:has-text("{{shift_open}}")', last:true},{sel:'.grid > div', nth:0, pos:'bottom'}]},
+ {id:'shift-open', url:'/dashboard', shiftClosed:true, steps:[{click:'aside button:has-text("{{shift_closed}}")', wait:1000},{type:['[role=dialog] input >> nth=1','500000']}],
+  callouts:[{sel:'[role=dialog] input', nth:0, pos:'right'},{sel:'[role=dialog] input', nth:1, pos:'right'},{sel:'[role=dialog] button:text-is("7")', pos:'left'},{sel:'[role=dialog] button:has-text("{{open_status}}")', last:true, pos:'left'}]},
+ {id:'shift-close', url:'/dashboard', steps:[{click:'aside button:has-text("{{shift_open}}")', wait:1000},{type:['#actualCash','530000']}],
+  callouts:[{sel:'[role=dialog] .font-mono', pos:'top'},{sel:'#actualCash'},{sel:'[role=dialog] button:has-text("{{confirm_close_shift}}")'}]},
+ {id:'approval', url:'/dashboard', steps:[{click:'aside button:has-text("{{shift_open}}")', wait:1000},{type:['#actualCash','530000']},{click:'[role=dialog] button:has-text("{{confirm_close_shift}}")', wait:1000}],
+  callouts:[{sel:'[role=dialog] [role=combobox], [role=dialog] select', last:true},{sel:'[role=dialog] input[type=password], [role=dialog] input[inputmode=numeric]', last:true},{sel:'[role=dialog] button:has-text("{{approve}}")', last:true}]},
+ {id:'shifts', url:'/shifts', callouts:[{sel:'button:has-text("{{z_view_x}}")'},{sel:'button:has-text("{{z_print}}")'}]},
+ {id:'zreport', url:'/receipt/z?shift='+CLOSED_SHIFT+'&reprint=1', vh:1200, callouts:[]},
+ {id:'tables', url:'/tables', localStorage:{pos_waiter:null}, callouts:[{sel:'button[aria-pressed]', pos:'bottom'},{sel:'button:text-is("{{all_areas}}")', pos:'left'},{sel:'[role=button]:has-text("{{open_table}}")'},{sel:'[role=button] button:has-text("{{settle_bill}}")'},{sel:'button:has-text("{{reserve_table}}")'},{sel:'button:has-text("{{walk_in_sale}}")'},{sel:'button:has-text("{{manage_floor}}")'}]},
+ {id:'tables-server', url:'/tables', localStorage:{pos_waiter:null}, steps:[{click:'[role=button]:has-text("{{open_table}}")', wait:1000}], callouts:[{sel:'[role=dialog] button', nth:0}]},
+ {id:'tables-billpicker', url:'/tables', steps:[{click:'button[aria-pressed]'},{click:'[role=button]:has-text("T1")', wait:1200}], callouts:[{sel:'[role=dialog] button:not([disabled])', nth:0}]},
+ {id:'reserve', url:'/tables', steps:[{click:'button:has-text("{{reserve_table}}")', wait:900},{click:'[role=dialog] button[aria-pressed]', nth:0},{fill:['#reserve-name','Mr Somsak']},{click:'[role=dialog] button:has-text("22:")'}],
+  callouts:[{sel:'[role=dialog] button[aria-pressed]'},{sel:'#reserve-name'},{sel:'[role=dialog] button:has-text("22:")', pos:'top'},{sel:'[role=dialog] button:has-text("{{reserve_table}}")', last:true}]},
+ {id:'floor', url:'/tables/manage', callouts:[{sel:'button:has-text("{{add_table}}")'},{sel:'button[aria-label*="/"]'},{sel:'button[aria-label="Edit"], button[aria-label="{{edit}}"]'},{sel:'button[aria-label="{{remove_table}}"], button[aria-label="Remove table"]'}]},
+ {id:'floor-add', url:'/tables/manage', steps:[{click:'button:has-text("{{add_table}}")', wait:900}], callouts:[{sel:'#tableName'},{sel:'#tableArea'},{sel:'#tableSeats'},{sel:'#tableMinSpend'},{sel:'[role=dialog] button:has-text("{{save}}")'}]},
+];

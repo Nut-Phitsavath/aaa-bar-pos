@@ -7,23 +7,29 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Plus, Search, Pencil, ShieldCheck, KeyRound, Users } from "lucide-react"
+import { Plus, Search, Pencil, ShieldCheck, KeyRound, Users, GripVertical } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/hooks/use-translation"
 import { notify } from "@/components/ui/sonner"
-import { canManageUser, isTillRole, ROLES } from "@/lib/roles"
+import { isTillRole } from "@/lib/roles"
+import { accessFor, canAssignRole, type Access, type PageKey, type RoleGrant } from "@/lib/access"
 import { useDiscardGuard } from "@/components/confirm-provider"
+import { StaffReorder } from "@/components/users/staff-reorder"
 
 type Staff = {
     id: string
     name: string
     username: string
     role: string
+    accessRoleId: string | null
     isActive: boolean
     createdAt: string
 }
 
-export function StaffTab({ actorRole }: { actorRole?: string }) {
+export type AccessRoleRow = RoleGrant & { id: string; name: string; isDefault: boolean; userCount: number }
+
+export function StaffTab({ actorAccess }: { actorAccess?: Access }) {
+    const actor = actorAccess ?? accessFor('WAITER', null)
     const { t } = useTranslation()
     const [searchQuery, setSearchQuery] = useState("")
     const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -35,17 +41,21 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
     const [staffList, setStaffList] = useState<Staff[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [loaded, setLoaded] = useState(false)
+    const [reordering, setReordering] = useState(false)
 
     const [formData, setFormData] = useState({
         name: "",
         username: "",
         role: "STAFF",
+        accessRoleId: null as string | null,
         pin: "",
         isActive: true
     })
+    const [roles, setRoles] = useState<AccessRoleRow[]>([])
 
     useEffect(() => {
         fetchStaff()
+        fetch('/api/access-roles').then((r) => (r.ok ? r.json() : null)).then((d) => d && setRoles(d.roles)).catch(() => {})
     }, [])
 
     const fetchStaff = async () => {
@@ -59,7 +69,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
         finally { setLoaded(true) }
     }
 
-    const blank = (role = "STAFF") => ({ name: "", username: "", role, pin: "", isActive: true })
+    const blank = (role = "STAFF") => ({ name: "", username: "", role, accessRoleId: null as string | null, pin: "", isActive: true })
 
     const openNew = (role: string, lockRole = false) => {
         setSelectedStaff(null)
@@ -75,6 +85,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
             name: staff.name,
             username: staff.username,
             role: staff.role,
+            accessRoleId: staff.accessRoleId,
             pin: "",
             isActive: staff.isActive,
         })
@@ -92,6 +103,7 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
             const payload: any = {
                 name: formData.name,
                 role: formData.role,
+                accessRoleId: formData.role === 'STAFF' ? formData.accessRoleId : null,
                 isActive: formData.isActive,
             }
             if (isTillRole(formData.role)) {
@@ -111,24 +123,51 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                 fetchStaff()
             } else {
                 const err = await res.json().catch(() => ({}))
-                notify.error(err.error === 'ROLE_NOT_ALLOWED' ? t.only_admin_edits : (err.error || t.save_staff_failed))
+                notify.error(err.error === 'ROLE_NOT_ALLOWED' ? t.only_admin_edits : err.error === 'LAST_OWNER' ? t.last_owner : (err.error || t.save_staff_failed))
             }
         } catch (e) { console.error(e) }
         finally { setIsLoading(false) }
     }
 
-    const roleLabel = (role: string) => {
+    // A till user's role is one the owner made; none set means the default one.
+    const accessRoleOf = (accessRoleId: string | null) =>
+        roles.find((r) => r.id === accessRoleId) ?? roles.find((r) => r.isDefault)
+    const targetOf = (role: string, accessRoleId: string | null) =>
+        ({ role, grant: role === 'STAFF' ? (accessRoleOf(accessRoleId) ?? null) : null })
+
+    const roleLabel = (role: string, accessRoleId: string | null = null) => {
         if (role === 'ADMIN') return t.admin
-        if (role === 'MANAGER') return t.role_manager_label
         if (role === 'WAITER') return t.role_server_label
-        return t.role_accounting
+        return accessRoleOf(accessRoleId)?.name ?? t.role_accounting
     }
 
-    const roleDescription = (role: string) => {
+    const pageLabel: Record<PageKey, string> = {
+        dashboard: t.dashboard, reports: t.reports, menu: t.menu,
+        warehouse: t.inventory, promotions: t.promotions, settings: t.settings,
+    }
+    const roleDescription = (role: string, accessRoleId: string | null = null) => {
         if (role === 'ADMIN') return t.role_admin_desc
-        if (role === 'MANAGER') return t.role_manager_desc
         if (role === 'WAITER') return t.role_server_desc
-        return t.role_staff_desc
+        const g = accessRoleOf(accessRoleId)
+        if (!g) return t.role_staff_desc
+        const parts = [...g.pages.map((k) => pageLabel[k])]
+        if (g.canApprove) parts.push(t.role_tick_approve)
+        if (g.canManageStaff) parts.push(t.role_tick_manage_staff)
+        return `${t.role_opens}: ${parts.length ? parts.join(', ') : t.role_till_only}`
+    }
+
+    // Picker value: ADMIN, WAITER, or the id of one of the owner's roles.
+    const pickerValue = formData.role === 'STAFF' ? (accessRoleOf(formData.accessRoleId)?.id ?? '') : formData.role
+    const pickerOptions = [
+        { value: 'ADMIN', label: t.admin, target: targetOf('ADMIN', null) },
+        ...roles.map((r) => ({ value: r.id, label: r.name, target: targetOf('STAFF', r.id) })),
+        { value: 'WAITER', label: t.role_server_label, target: targetOf('WAITER', null) },
+    ].filter((o) => canAssignRole(actor, o.target))
+    const pick = (val: string) => {
+        markDirty()
+        setFormData(val === 'ADMIN' || val === 'WAITER'
+            ? { ...formData, role: val, accessRoleId: null }
+            : { ...formData, role: 'STAFF', accessRoleId: val })
     }
 
     const matches = (s: Staff) =>
@@ -144,7 +183,8 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
         (serverForm || (formData.username.trim().length > 0 && (selectedStaff ? true : formData.pin.length >= 4)))
 
     const row = (staff: Staff) => {
-        const editable = canManageUser(actorRole, staff.role)
+        const editable = canAssignRole(actor, targetOf(staff.role, staff.accessRoleId))
+        const staffRole = staff.role === 'STAFF' ? accessRoleOf(staff.accessRoleId) : undefined
         return (
             <div
                 key={staff.id}
@@ -158,12 +198,11 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                                 <ShieldCheck className="w-3 h-3 mr-1" />{t.admin}
                             </Badge>
                         )}
-                        {staff.role === 'MANAGER' && (
-                            <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{t.role_manager_label}</Badge>
-                        )}
-                        {staff.role === 'STAFF' && (
-                            <Badge variant="outline" className="text-slate-600 border-slate-300">{t.role_accounting}</Badge>
-                        )}
+                        {staff.role === 'STAFF' && (staffRole?.canApprove || staffRole?.canManageStaff ? (
+                            <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{staffRole.name}</Badge>
+                        ) : (
+                            <Badge variant="outline" className="text-slate-600 border-slate-300">{roleLabel('STAFF', staff.accessRoleId)}</Badge>
+                        ))}
                         {!staff.isActive && <Badge variant="destructive">{t.inactive}</Badge>}
                     </div>
                     {isTillRole(staff.role) && (
@@ -225,6 +264,12 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
         )
     }
 
+    if (reordering) {
+        // Only who the PIN screen lists: active people who sign in.
+        const onPinScreen = staffList.filter((s) => s.isActive && isTillRole(s.role))
+        return <StaffReorder people={onPinScreen} onDone={() => { setReordering(false); fetchStaff() }} />
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex gap-3">
@@ -237,6 +282,10 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                         className="pl-10 h-11"
                     />
                 </div>
+                <Button variant="outline" className="h-11 font-bold" onClick={() => setReordering(true)}>
+                    <GripVertical className="w-4 h-4 mr-2" />
+                    {t.reorder}
+                </Button>
                 <Dialog open={isDialogOpen} onOpenChange={requestClose}>
                     <DialogTrigger asChild>
                         <Button className="h-11 bg-amber-600 hover:bg-amber-700 font-bold" onClick={() => openNew("STAFF")}>
@@ -254,23 +303,23 @@ export function StaffTab({ actorRole }: { actorRole?: string }) {
                             <div className="space-y-2">
                                 <Label htmlFor="staffRole">{t.role}</Label>
                                 {roleLocked ? (
-                                    <p id="staffRole" className="h-11 flex items-center font-bold text-slate-900">{roleLabel(formData.role)}</p>
+                                    <p id="staffRole" className="h-11 flex items-center font-bold text-slate-900">{roleLabel(formData.role, formData.accessRoleId)}</p>
                                 ) : (
                                 <Select
-                                    value={formData.role}
-                                    onValueChange={(val) => { markDirty(); setFormData({ ...formData, role: val }) }}
+                                    value={pickerValue}
+                                    onValueChange={pick}
                                 >
                                     <SelectTrigger id="staffRole" className="h-11">
                                         <SelectValue placeholder={t.select_a_role} />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {ROLES.filter((r) => canManageUser(actorRole, r)).map((r) => (
-                                            <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>
+                                        {pickerOptions.map((o) => (
+                                            <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                                 )}
-                                <p className="text-xs text-slate-500">{roleDescription(formData.role)}</p>
+                                <p className="text-xs text-slate-500">{roleDescription(formData.role, formData.accessRoleId)}</p>
                             </div>
 
                             <div className="space-y-2">

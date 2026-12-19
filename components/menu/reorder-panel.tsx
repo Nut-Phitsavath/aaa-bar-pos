@@ -219,7 +219,7 @@ export function ReorderPanel({
  * move people struggle with - bottom to top - one key press beats any drag.
  * touch-none stops the browser claiming the gesture as a scroll.
  */
-function Handle({ label, index, count, onMove, onPointerDown }: {
+export function Handle({ label, index, count, onMove, onPointerDown }: {
     label: string
     index: number
     count: number

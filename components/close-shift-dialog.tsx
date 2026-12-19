@@ -39,6 +39,14 @@ export function CloseShiftDialog({ open, onOpenChange }: { open: boolean; onOpen
     const [busy, setBusy] = useState(false)
     // Which tables are holding the close open. Empty until the server says so.
     const [blocking, setBlocking] = useState<{ id: string; table: string; balance: number }[]>([])
+    // The sidebar keeps this dialog mounted, so a refusal's list outlived the
+    // tables in it: settle them, reopen, and the old names were still there.
+    // Each opening starts clean; the next close asks the server afresh.
+    const [wasOpen, setWasOpen] = useState(open)
+    if (open !== wasOpen) {
+        setWasOpen(open)
+        if (open) setBlocking([])
+    }
     const [zSrc, setZSrc] = useState<string | null>(null)
 
     const expected = (startCash || 0) + (cashPayments || 0)
