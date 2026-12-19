@@ -136,8 +136,6 @@ function ZSlip() {
             {z.discounts > 0 && <Row label={t.apply_discount} value={`-${formatMoney(z.discounts)}`} />}
             <Row label={t.net_sales} value={formatMoney(z.net)} bold />
             <Row label={t.tickets} value={z.tickets > 0 ? `${z.tickets} · ${t.average} ${formatMoney(Math.round(z.net / z.tickets))}` : "0"} />
-            <Row label={t.voids} value={`${z.voids.count} · ${formatMoney(z.voids.value)}`} />
-            <Row label={t.refunded} value={`${z.refunds.count} · ${formatMoney(z.refunds.value)}`} />
             <Rule />
             <p className="font-bold">{t.settled_by}</p>
             {methods.length === 0 && <p className="ps-3 text-xs">{t.no_orders_yet}</p>}
