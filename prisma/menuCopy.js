@@ -82,6 +82,25 @@ function buildExport({ categories, menus, ingredientCategories, ingredients, rec
     }
 }
 
+/**
+ * One line per item + ingredient, as the database requires. An older kip till can
+ * hold the same pair twice and deducts both on a sale, so the amounts are added.
+ */
+function mergeRecipes(recipes) {
+    const byPair = new Map()
+    for (const r of recipes) {
+        const key = JSON.stringify([nameKey(r.menu), nameKey(r.ingredient)])
+        const line = byPair.get(key)
+        if (line) line.quantities.push(r.quantity)
+        else byPair.set(key, { menu: r.menu, ingredient: r.ingredient, quantities: [r.quantity] })
+    }
+    const lines = [...byPair.values()]
+    return {
+        recipes: lines.map(({ quantities, ...r }) => ({ ...r, quantity: quantities.reduce((a, b) => a + b, 0) })),
+        mergedRecipes: lines.filter((l) => l.quantities.length > 1),
+    }
+}
+
 /** The export with prices and costs in baht, plus the list staff check. Throws DUPLICATE_NAMES. */
 function convertForImport(exp, rate) {
     const dups = [
@@ -94,6 +113,7 @@ function convertForImport(exp, rate) {
     const menu = exp.menu.map((m) => ({ ...m, price: toBahtPrice(m.price, rate) }))
     return {
         ...exp,
+        ...mergeRecipes(exp.recipes),
         menu,
         ingredients: exp.ingredients.map((i) => ({ ...i, cost: toBahtCost(i.cost, rate) })),
         priceCheck: exp.menu.map((m, n) => ({ name: m.name, kip: m.price, baht: menu[n].price })),

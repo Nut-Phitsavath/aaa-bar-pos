@@ -113,3 +113,14 @@ test('only uploaded photos are copied, and only plain file names', () => {
     assert.equal(photoFile('/api/uploads/a\\b.jpg'), null)
     assert.equal(photoFile(null), null)
 })
+
+test('an ingredient listed twice on one item becomes one line with the amounts added', () => {
+    const exp = buildExport(kipTill())
+    exp.recipes.push({ menu: 'Gin Tonic', ingredient: 'Tonic', quantity: 1 }, { menu: 'Gin Tonic', ingredient: 'Gin (bottle)', quantity: 30 })
+    const data = convertForImport(exp, 690)
+    assert.deepEqual(data.recipes, [
+        { menu: 'Gin Tonic', ingredient: 'Gin (bottle)', quantity: 75 },
+        { menu: 'Gin Tonic', ingredient: 'Tonic', quantity: 1 },
+    ])
+    assert.deepEqual(data.mergedRecipes, [{ menu: 'Gin Tonic', ingredient: 'Gin (bottle)', quantities: [45, 30] }])
+})

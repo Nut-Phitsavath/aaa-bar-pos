@@ -250,3 +250,19 @@ test('duplicate names stop the import and are listed', async () => {
     assert.equal((await counts(url)).menus, 0)
     assert.equal(r.backups.length, 0)
 })
+
+test('a recipe line listed twice in the export loads as one line with the total', async () => {
+    const folder = path.join(tmp, 'twice')
+    fs.mkdirSync(folder)
+    const exp = JSON.parse(fs.readFileSync(path.join(OUT, 'menu.json'), 'utf8'))
+    const line = exp.recipes[0]
+    exp.recipes.push({ ...line })
+    fs.writeFileSync(path.join(folder, 'menu.json'), JSON.stringify(exp))
+    const url = await freshBaht()
+    const r = importInto(url, ['--rate', '690', '--yes'], folder)
+    assert.equal(r.code, 0, r.out)
+    assert.ok(r.out.includes(`Warning: ${line.menu} lists ${line.ingredient} 2 times`), r.out)
+    assert.equal((await counts(url)).recipes, kip.recipes)
+    const row = await withDb(url, (prisma) => prisma.recipe.findFirst({ where: { menu: { name: line.menu }, ingredient: { name: line.ingredient } } }))
+    assert.equal(row.quantity, line.quantity * 2)
+})
