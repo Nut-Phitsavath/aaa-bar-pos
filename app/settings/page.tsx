@@ -202,6 +202,30 @@ export default function SettingsPage() {
                   )}
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="receipt-logo">{t.receipt_logo}</Label>
+                <div className="flex gap-3 items-center">
+                  <Input
+                    id="receipt-logo"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        const reader = new FileReader()
+                        reader.onloadend = () => {
+                          setSettings((prev: any) => ({ ...prev, receiptLogo: reader.result as string }))
+                        }
+                        reader.readAsDataURL(file)
+                      }
+                    }}
+                  />
+                  {settings.receiptLogo && (
+                    <img src={settings.receiptLogo} alt="" className="h-10 w-14 object-contain border rounded bg-white" />
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">{t.receipt_logo_hint}</p>
+              </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
               <div className="space-y-2">

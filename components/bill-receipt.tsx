@@ -113,15 +113,16 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                 .bill-print .text-\\[10px\\], .bill-print .text-\\[11px\\], .bill-print .text-xs { font-size: 13px !important; }
             }`}</style>
             <div className="text-center mb-2">
-                {settings?.shopLogo && (
+                {(settings?.receiptLogo || settings?.shopLogo) && (
                     // Thermal heads are one-bit: a colour photo dithers into grey
                     // mush and eats paper. Forced to greyscale at high contrast so
                     // it prints as a mark rather than a smudge.
                     <div className="flex justify-center mb-1">
                         <img
-                            src={settings.shopLogo}
+                            src={settings.receiptLogo || settings.shopLogo}
                             alt=""
-                            className="h-[60px] w-auto object-contain grayscale contrast-[1.6] print:h-[44px]"
+                            // The receipt logo is sized by width (152px = 40mm), so a landscape one is not shrunk.
+                            className={`object-contain grayscale contrast-[1.6] ${settings.receiptLogo ? "w-[152px] h-auto max-h-[152px]" : "h-[90px] w-auto print:h-[67px]"}`}
                         />
                     </div>
                 )}
