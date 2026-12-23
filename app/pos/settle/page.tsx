@@ -413,7 +413,7 @@ function SettleScreen() {
     return (
         <div className="h-screen flex gap-px bg-slate-300 overflow-hidden">
             {/* The rounds, and what is on them. */}
-            <aside className="w-[340px] xl:w-[400px] bg-white flex flex-col shrink-0">
+            <aside className="w-[250px] lg:w-[340px] xl:w-[400px] bg-white flex flex-col shrink-0">
                 <div className="px-3 py-2.5 border-b flex items-center gap-2.5 shrink-0">
                     <button
                         onClick={() => router.push(`/pos?session=${bill.id}`)}
@@ -564,7 +564,7 @@ function SettleScreen() {
 
             {/* The whole balance. The 100/500/1000 notes that sat above it went
                 (ISS-021): nobody used them. */}
-            <div className="w-[104px] flex flex-col gap-px shrink-0">
+            <div className="w-[84px] lg:w-[104px] flex flex-col gap-px shrink-0">
                 {/* Fills the field with the balance rather than clearing to it:
                     the amount has to be readable before it is taken. */}
                 <button
@@ -665,17 +665,17 @@ function SettleScreen() {
                 {/* Two labelled rows, the SambaPOS shape: what the bill comes
                     to, and what is being taken right now. Reading down answers
                     "am I taking all of it?" without doing arithmetic. */}
-                <div className="bg-white px-6 py-4 shrink-0">
+                <div className="bg-white px-3 lg:px-6 py-4 shrink-0">
                     <div className="flex items-baseline gap-6">
                         {/* Once part of the bill is paid, the figure the next
                             tender is measured against is what is LEFT, not what
                             the bill came to - so the top row follows the money
                             instead of staying on the opening total while the
                             panel beside it says something different. */}
-                        <span className="text-3xl font-light text-slate-300 shrink-0 w-32">
+                        <span className="text-xl lg:text-3xl font-light text-slate-300 shrink-0 w-20 lg:w-32">
                             {paid > 0 ? t.balance_due : t.bill_total}
                         </span>
-                        <span className="flex-1 text-right text-4xl font-light text-slate-500 tabular-nums border-b border-slate-200 pb-1">
+                        <span className="flex-1 text-right text-3xl lg:text-4xl whitespace-nowrap font-light text-slate-500 tabular-nums border-b border-slate-200 pb-1">
                             {formatMoney(paid > 0 ? bill.balance : bill.total)}
                         </span>
                     </div>
@@ -685,10 +685,10 @@ function SettleScreen() {
                         </p>
                     )}
                     <div className="flex items-baseline gap-6 mt-3">
-                        <span className="text-3xl font-light text-slate-300 shrink-0 w-32">
+                        <span className="text-xl lg:text-3xl font-light text-slate-300 shrink-0 w-20 lg:w-32">
                             {t.charged}
                         </span>
-                        <span className={`flex-1 text-right text-5xl font-black tabular-nums border-b-2 pb-1 leading-none ${untouched
+                        <span className={`flex-1 text-right text-4xl lg:text-5xl whitespace-nowrap font-black tabular-nums border-b-2 pb-1 leading-none ${untouched
                             ? "text-slate-300 border-slate-200"
                             : "text-slate-900 border-amber-400"
                             }`}>
@@ -767,7 +767,7 @@ function SettleScreen() {
                 gets tapped by mistake. Same three methods, same colours, as the
                 walk-in till's dialog - a staff member who learns one has
                 learned the other. */}
-            <aside className="w-[180px] flex flex-col gap-px shrink-0">
+            <aside className="w-[132px] lg:w-[180px] flex flex-col gap-px shrink-0">
                 <button
                     onClick={() => takePayment("CASH")}
                     disabled={busy || bill.balance <= 0 || untouched}
