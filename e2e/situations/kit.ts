@@ -3,7 +3,7 @@ import { test as base, expect, request as pwRequest, type APIRequestContext, typ
 export { expect }
 export type Kind = 'bug' | 'your-call' | 'fine'
 
-const BASE = 'http://localhost:3100'
+const BASE = `http://localhost:${Number(process.env.E2E_PORT) || 3100}`
 export const MANAGER = { username: 'manager', pin: '2468' }
 export const STAFF = { username: 'staff1', pin: '3978' }
 /** The manager approval most money routes ask for in their body. */

@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 // Situation tests only (npm run e2e:situations). One worker: they share e2e.db.
+const PORT = Number(process.env.E2E_PORT) || 3100
 export default defineConfig({
     testDir: 'e2e/situations',
     testMatch: '*.spec.ts',
@@ -11,7 +12,7 @@ export default defineConfig({
     globalSetup: './e2e/situations/global-setup.ts',
     reporter: [['list'], ['json', { outputFile: 'e2e/situations/findings.json' }]],
     use: {
-        baseURL: 'http://localhost:3100',
+        baseURL: `http://localhost:${PORT}`,
         viewport: { width: 1366, height: 768 },
         hasTouch: true,
         // Headless by default; add `-- --headed` (or use e2e:situations:ui) to watch.
@@ -22,10 +23,10 @@ export default defineConfig({
         launchOptions: { slowMo: Number(process.env.SLOWMO) || 0 },
     },
     webServer: {
-        command: 'npx cross-env DATABASE_URL=file:./e2e.db SITUATIONS_CLOCK=1 SESSION_SECRET=situations-only-secret-0123456789abcdef next dev -p 3100',
+        command: 'npx cross-env DATABASE_URL=file:./e2e.db SITUATIONS_CLOCK=1 SESSION_SECRET=situations-only-secret-0123456789abcdef next dev -H 127.0.0.1 -p ' + PORT,
         // A static file, not a page: every page's layout reads Settings (the
         // shop currency), which would open e2e.db before globalSetup deletes it.
-        url: 'http://localhost:3100/icon.svg',
+        url: `http://localhost:${PORT}/icon.svg`,
         reuseExistingServer: false,
         timeout: 300_000, // first compile on this laptop's D: drive is slow
         stdout: 'pipe',
