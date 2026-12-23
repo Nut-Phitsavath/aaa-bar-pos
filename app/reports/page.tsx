@@ -222,10 +222,10 @@ export default function ReportsPage() {
 
       <div className="p-6 space-y-6">
         {/* Controls */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-xl border shadow-sm">
-          <div className="flex items-center gap-4 w-full md:w-auto">
+        <div className="flex flex-col md:flex-row md:flex-wrap justify-between items-center gap-4 bg-white p-4 rounded-xl border shadow-sm">
+          <div className="flex flex-wrap items-center justify-center gap-4 w-full md:w-auto">
             <p className="text-sm font-medium hidden md:block">{t.timeframe}:</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <Button
                 variant={dateRange?.from && isSameDay(dateRange.from, startOfDay(new Date())) && dateRange?.to && isSameDay(dateRange.to, endOfDay(new Date())) ? "default" : "outline"}
                 size="sm"
