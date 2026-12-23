@@ -15,7 +15,8 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     // Persist state
     useEffect(() => {
         const saved = localStorage.getItem("sidebar_collapsed")
-        if (saved === "true") setIsCollapsed(true)
+        // A phone has no room for the 260px bar, so it starts as the icon rail until told otherwise.
+        if (saved === "true" || (saved === null && window.innerWidth < 768)) setIsCollapsed(true)
     }, [])
 
     const toggleSidebar = () => {
