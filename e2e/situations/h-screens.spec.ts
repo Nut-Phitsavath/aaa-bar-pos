@@ -1,0 +1,79 @@
+// H. The two Relay tasks as staff see them: the Z slip and the warehouse screens.
+import { test, expect, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, expectStatus, newDevice, MANAGER, MGR } from './kit.ts'
+
+test('H1 the Z slip shows no voided or refunded rows and its totals still add up', async ({ api, till }) => {
+    const shift = await newNight(api, till, '2027-03-01', 500)
+    // 2 Heineken paid then refunded, 1 Tiger voided, 1 Beer Lao paid and kept.
+    const paidTab = async (table: string, item: string, qty: number) => {
+        const { sessionId } = await openTab(api, (await makeTable(api, table)).tableId)
+        await sendRound(api, sessionId, 'Nok', [{ item, qty }])
+        const { total } = await bill(api, sessionId)
+        await expectStatus(await api.post(`/api/table-sessions/${sessionId}/payments`, { data: { method: 'CASH', amount: total } }), 200)
+        return (await bill(api, sessionId)).payments[0].id as string
+    }
+    const refunded = await paidTab('H1a', 'Heineken', 2)
+    await expectStatus(await api.post(`/api/payments/${refunded}/refund`, { data: { reason: 'charged twice', ...MGR } }), 200)
+    await paidTab('H1b', 'Beer Lao', 1)
+    const voided = await openTab(api, (await makeTable(api, 'H1c')).tableId)
+    const round = await sendRound(api, voided.sessionId, 'Nok', [{ item: 'Tiger', qty: 1 }])
+    const line = (await bill(api, voided.sessionId)).orders[0].items[0].id
+    await expectStatus(await api.post(`/api/orders/${round.orderId}/void`, {
+        data: { itemIds: [line], reason: 'CUSTOMER_CHANGED', ...MGR },
+    }), 200)
+
+    const z = await expectStatus(await api.get(`/api/reports/z?shift=${shift.id}`), 200)
+    expect({ net: z.net, received: z.received, expected: z.expectedCash, voids: z.voids.count, refunds: z.refunds.count })
+        .toEqual({ net: 45, received: 45, expected: 545, voids: 1, refunds: 1 })
+
+    await till.goto(`/receipt/z?shift=${shift.id}`)
+    const slip = till.locator('#printable-receipt')
+    await expect(slip).toContainText('Net Sales45')
+    await expect(slip).toContainText('545')
+    await expect(slip).not.toContainText(/void|refund/i)
+    await till.screenshot({ path: 'test-results/h1-z-slip.png', fullPage: true })
+})
+
+test('H2 the manager receives into Big, is refused moving too much, moves, and a sale comes off Small', async ({ api, browser }) => {
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const per = rb.purchaseMultiplier || 1
+    const set = (store: 'MAIN' | 'SUB', actualStock: number) =>
+        api.post('/api/inventory/shop-adjust', { data: { ingredientId: rb.id, actualStock, store, reason: 'OTHER' } })
+    const mode = (stock_mode: string) => api.post('/api/settings', { data: { stock_mode } })
+    const figures = async () => ({ big: (await stock(api, rb.name, 'main')) / per, small: (await stock(api, rb.name)) / per })
+    await expectStatus(await mode('two'), 200)
+    const office = await newDevice(browser, MANAGER)
+    try {
+        await expectStatus(await set('MAIN', 0), 200)
+        await expectStatus(await set('SUB', 0), 200)
+        await office.goto('/inventory')
+        await office.getByRole('tab', { name: /Big warehouse/ }).click()
+        const row = office.getByRole('row').filter({ hasText: rb.name })
+
+        await row.getByRole('button', { name: 'In', exact: true }).click()
+        const receive = office.getByRole('dialog')
+        await receive.locator('input').first().fill('10')
+        await receive.getByRole('button', { name: 'Deposit Stock' }).click()
+        await expect(receive).toBeHidden()
+        await expect.poll(figures).toEqual({ big: 10, small: 0 })
+
+        await row.getByRole('button', { name: 'Move', exact: true }).click()
+        const move = office.getByRole('dialog')
+        const qty = move.getByLabel(`Quantity ${rb.name}`)
+        const send = move.getByRole('button', { name: 'Move', exact: true })
+        await qty.fill('11')
+        await expect(send).toBeDisabled()
+        await office.screenshot({ path: 'test-results/h2-move-refused.png' })
+        await qty.fill('4')
+        await send.click()
+        await expect(move).toBeHidden()
+        await expect.poll(figures).toEqual({ big: 6, small: 4 })
+
+        const { sessionId } = await openTab(api, (await makeTable(api, 'H2')).tableId)
+        await sendRound(api, sessionId, 'Nok', [{ item: 'Red Bull', qty: 1 }])
+        await expect.poll(figures).toEqual({ big: 6, small: 3 })
+    } finally {
+        await office.context().close()
+        await set('MAIN', 0)
+        await mode('single')
+    }
+})
