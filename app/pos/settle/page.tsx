@@ -569,7 +569,9 @@ function SettleScreen() {
                     the amount has to be readable before it is taken. */}
                 <button
                     onClick={() => setEntry(String(bill.balance))}
-                    className={`flex-1 ${side} ${!untouched && tendering === bill.balance
+                    // While a tender saves, bill.balance is still the figure from before it.
+                    disabled={busy || bill.balance <= 0}
+                    className={`flex-1 ${side} disabled:opacity-40 ${!untouched && tendering === bill.balance
                         ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
                         : ""}`}
                 >
