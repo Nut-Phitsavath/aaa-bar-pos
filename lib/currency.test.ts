@@ -11,6 +11,8 @@ import {
     calculateChange,
     DEFAULT_RATE_LAK,
     billRates,
+    usdRate,
+    usdLine,
 } from './currency.ts'
 
 test('formatKip groups thousands and shows no decimals', () => {
@@ -165,4 +167,33 @@ test('a baht till shows the kip figure under the total', () => {
 test('no rate, no conversion line', () => {
     assert.equal(otherCurrencyLine(100, null, 'LAK'), null)
     assert.equal(otherCurrencyLine(100, 0, 'THB'), null)
+})
+
+test('usdRate: only when the switch is on and a real rate is typed', () => {
+    assert.equal(usdRate('true', '35'), 35)
+    assert.equal(usdRate('true', '34.85'), 34.85)
+    assert.equal(usdRate(undefined, '35'), null)
+    assert.equal(usdRate('false', '35'), null)
+    for (const bad of [undefined, '', '0', '-35', 'abc', 'Infinity']) assert.equal(usdRate('true', bad), null)
+})
+
+test('usdLine: dollars to the cent, half a cent up, figures worked by hand', () => {
+    const baht = (amount: number, rate: number) => usdLine(amount, rate, null, 'THB')?.amount
+    assert.equal(baht(650, 35), '$18.57')     // 18.5714
+    assert.equal(baht(45, 35), '$1.29')       // 1.2857
+    assert.equal(baht(1, 8), '$0.13')         // 0.125
+    assert.equal(baht(201, 200), '$1.01')     // 1.005, which a float holds as 1.00499
+    assert.equal(baht(70000, 35), '$2,000.00')
+    assert.equal(baht(0, 35), '$0.00')
+    assert.equal(usdLine(650, 35, null, 'THB')?.rate, '1 $ = 35 ฿')
+})
+
+test('usdLine: a kip till goes through the baht rate', () => {
+    // 442,000 kip / 680 = 650 baht; / 35 = 18.5714
+    assert.equal(usdLine(442000, 35, 680, 'LAK')?.amount, '$18.57')
+    assert.equal(usdLine(442000, 35, null, 'LAK'), null)
+})
+
+test('usdLine: no rate prints nothing', () => {
+    for (const rate of [null, undefined, 0, -1, NaN]) assert.equal(usdLine(650, rate, 680, 'THB'), null)
 })

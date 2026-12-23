@@ -332,7 +332,7 @@ const CASES = [
         find: async () => {
             const on = await prisma.setting.findUnique({ where: { key: 'show_usd' } })
             if (on?.value !== 'true') return null
-            const s = await prisma.tableSession.findFirst({ where: { ...closed, fxRateUSD: { not: null } }, ...latest })
+            const s = await prisma.tableSession.findFirst({ where: { ...closed, billRateUSD: { not: null } }, ...latest })
             return s && bill(s.id)
         },
         look: ['The total in USD at the night\'s rate, next to the kip line.'],

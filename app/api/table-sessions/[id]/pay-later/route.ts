@@ -5,7 +5,7 @@ import { getSessionUser } from '@/lib/auth'
 import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
-import { DEFAULT_RATE_LAK } from '@/lib/currency'
+import { DEFAULT_RATE_LAK, usdRate } from '@/lib/currency'
 import { closeOutTable } from '@/lib/close-out'
 import { now as clockNow } from '@/lib/clock'
 
@@ -77,7 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         // Same rate snapshot a paid bill gets: the tab is settled at the rates it
         // was run up at, not whatever the board says the night it is collected.
         const rateRows = await prisma.setting.findMany({
-            where: { key: { in: ['rate_lak', 'taxRate', 'tax_rate'] } }
+            where: { key: { in: ['rate_lak', 'show_usd', 'rate_usd', 'taxRate', 'tax_rate'] } }
         })
         const valueOf = (key: string) => rateRows.find((r) => r.key === key)?.value
         const rateOf = (key: string, fallback: number) => {
@@ -107,6 +107,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     status: 'CLOSED',
                     closedAt,
                     fxRateLAK: rateOf('rate_lak', DEFAULT_RATE_LAK),
+                    billRateUSD: usdRate(valueOf('show_usd'), valueOf('rate_usd')),
                     taxRate: 0, // VAT removed; column kept for old bills
                     customerId: debtorId,
                     payLaterApprovedById: approval.manager.id

@@ -376,7 +376,10 @@ model TableSession {
   // was charged last night, so a closed bill never reads the live rate again.
   // Null while the bill is open - an open bill quotes the current rate.
   fxRateLAK            Float?
+  // Unused: stamped on every bill before USD was first removed, shown or not.
   fxRateUSD            Float?
+  /// Baht per US dollar this bill was settled with; null when it showed no dollars.
+  billRateUSD          Float?
   // The VAT rate this bill was settled at, stamped at the same moment and for
   // the same reason. An Order already stores its taxAmount; a table bill stored
   // nothing, so reprinting last month's bill recomputed VAT at today's rate.

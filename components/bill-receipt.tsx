@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useTranslation } from "@/hooks/use-translation"
-import { formatMoney, formatLAK, thbToLak, shopCurrency, otherCurrencyLine } from "@/lib/currency"
+import { formatMoney, formatLAK, thbToLak, shopCurrency, otherCurrencyLine, usdLine } from "@/lib/currency"
 import { billQrFor, billQrMode, decodeQrImage } from "@/lib/bank-qr"
 import { APP_NAME } from "@/lib/shop"
 import { QRCodeSVG } from "qrcode.react"
@@ -61,6 +61,8 @@ export type ReceiptData = {
     tenders?: Tender[]
 
     fxRateLAK?: number | null
+    /** Baht per US dollar; set only when this bill shows dollars. */
+    billRateUSD?: number | null
     /** BCEL QR for an unpaid balance, when one has been minted. */
     qrCodeData?: string | null
 }
@@ -270,6 +272,16 @@ export function BillReceipt({ data, settings }: { data: ReceiptData; settings: a
                         <div className="flex justify-between gap-4 opacity-70 text-[11px]">
                             <span>{other.rate}</span>
                             <span>{other.amount}</span>
+                        </div>
+                    ) : null
+                })()}
+
+                {(() => {
+                    const usd = usdLine(data.total, data.billRateUSD, data.fxRateLAK)
+                    return usd ? (
+                        <div className="flex justify-between gap-4 opacity-70 text-[11px]">
+                            <span>{usd.rate}</span>
+                            <span>{usd.amount}</span>
                         </div>
                     ) : null
                 })()}

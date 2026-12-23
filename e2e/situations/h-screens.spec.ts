@@ -62,6 +62,67 @@ test('H4 changing the kip rate leaves a closed bill at the rate it was paid at, 
     }
 })
 
+test('H5 USD on the bill: off by default, nothing without a rate, and a closed bill keeps the rate it was paid at', async ({ api, till }) => {
+    await newNight(api, till, '2027-03-04')
+    const open = async (name: string) => {
+        const { sessionId } = await openTab(api, (await makeTable(api, name)).tableId)
+        await sendRound(api, sessionId, 'Nok', [{ item: 'Beer Lao', qty: 1 }]) // 45 baht
+        return sessionId
+    }
+    const set = (data: Record<string, string>) => api.post('/api/settings', { data }).then(r => expectStatus(r, 200))
+    const receipt = async (id: string) => {
+        await till.goto(`/receipt?session=${id}`)
+        await expect(till.locator('#printable-receipt')).toContainText('45 ฿')
+        return till.locator('#printable-receipt')
+    }
+    const id = await open('H5a')
+    try {
+        await expect(await receipt(id)).not.toContainText('$')
+        await set({ show_usd: 'true', rate_usd: '' })
+        await expect(await receipt(id)).not.toContainText('$')
+
+        await set({ rate_usd: '35' }) // 45 / 35 = 1.2857
+        await expect(await receipt(id)).toContainText('$1.29')
+        await till.goto(`/pos/settle?session=${id}`)
+        await expect(till.getByText('1 $ = 35 ฿')).toBeVisible()
+        await expect(till.getByText('$1.29', { exact: true })).toBeVisible()
+        await till.screenshot({ path: 'test-results/h5-settle.png' })
+
+        await expectStatus(await api.post(`/api/table-sessions/${id}/payments`, { data: { method: 'CASH', amount: 45 } }), 200)
+        await set({ rate_usd: '40' })
+        await expect(await receipt(id)).toContainText('$1.29')
+        await till.screenshot({ path: 'test-results/h5-receipt.png' })
+        await set({ show_usd: 'false' })
+        await expect(await receipt(id)).toContainText('$1.29')
+
+        // Paid with the switch off: no dollars then, and none after it is turned on.
+        const off = await open('H5b')
+        await expectStatus(await api.post(`/api/table-sessions/${off}/payments`, { data: { method: 'CASH', amount: 45 } }), 200)
+        await set({ show_usd: 'true' })
+        await expect(await receipt(off)).not.toContainText('$')
+    } finally {
+        await set({ show_usd: 'false', rate_usd: '' })
+    }
+})
+
+test('H6 the manager turns USD on and types the rate in Settings', async ({ api, browser }) => {
+    const office = await newDevice(browser, MANAGER)
+    try {
+        await office.goto('/settings')
+        await office.getByRole('switch', { name: 'Show USD on bills' }).click()
+        await office.getByLabel('1 USD = ? THB').fill('35.5')
+        await office.getByRole('button', { name: /Save Global Settings/ }).click()
+        await expect.poll(async () => {
+            const s = await expectStatus(await api.get('/api/settings'), 200)
+            return [s.show_usd, s.rate_usd]
+        }).toEqual(['true', '35.5'])
+        await office.screenshot({ path: 'test-results/h6-settings.png', fullPage: true })
+    } finally {
+        await office.context().close()
+        await api.post('/api/settings', { data: { show_usd: 'false', rate_usd: '' } })
+    }
+})
+
 test('H2 the manager receives into Big, is refused moving too much, moves, and a sale comes off Small', async ({ api, browser }) => {
     const rb = await ingredient(api, 'Red Bull (can)')
     const per = rb.purchaseMultiplier || 1

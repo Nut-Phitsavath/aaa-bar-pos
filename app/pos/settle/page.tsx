@@ -13,7 +13,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { Banknote, QrCode, Gift, Clock3, Printer, Percent, Tag, ArrowLeft, Check, AlertTriangle, Ban, Users } from "lucide-react"
 import { VoidDialog, type VoidTarget } from "@/components/pos/void-dialog"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
-import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency, otherCurrencyLine } from "@/lib/currency"
+import { formatMoney, currencySymbol, formatLAK, thbToLak, shopCurrency, otherCurrencyLine, usdLine } from "@/lib/currency"
 import { minSpendShortfall } from "@/lib/min-spend"
 import { canDiscount, discountAmount, splitShares } from "@/lib/payments"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
@@ -41,6 +41,7 @@ type SettleBill = {
     orders: SettleOrder[]
     /** 1 THB = this many LAK, for a baht till's kip figures. */
     fxRateLAK?: number | null
+    billRateUSD?: number | null
     payments: { id: string; method: string; amount: number; paymentStatus: string | null }[]
     gross: number
     /** A promotion on this bill, if one is on. */
@@ -556,6 +557,15 @@ function SettleScreen() {
                             <div className="flex justify-between text-sm text-slate-500 tabular-nums">
                                 <span>{other.rate}</span>
                                 <span className="font-bold">{other.amount}</span>
+                            </div>
+                        ) : null
+                    })()}
+                    {(() => {
+                        const usd = usdLine(bill.balance, bill.billRateUSD, bill.fxRateLAK)
+                        return usd ? (
+                            <div className="flex justify-between text-sm text-slate-500 tabular-nums">
+                                <span>{usd.rate}</span>
+                                <span className="font-bold">{usd.amount}</span>
                             </div>
                         ) : null
                     })()}

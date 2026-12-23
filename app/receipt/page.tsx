@@ -184,6 +184,7 @@ function ReceiptContent() {
                     cashReceived: cash?.received ?? null,
                     change: cash?.change ?? null,
                     fxRateLAK: bill.fxRateLAK,
+                    billRateUSD: bill.billRateUSD,
                     qrCodeData: qr?.qrCodeData ?? null,
                 })
             })

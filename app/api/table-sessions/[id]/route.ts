@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf, changeDue, discountAmount } from '@/lib/payments'
-import { DEFAULT_RATE_LAK, billRates } from '@/lib/currency'
+import { DEFAULT_RATE_LAK, billRates, usdRate } from '@/lib/currency'
 import { outstandingForCustomer } from '@/lib/customer-tabs'
 import { componentIndex, contentsOf } from '@/lib/packages'
 import { sellableMenus } from '@/lib/packages-db'
@@ -92,7 +92,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         // was settled at, forever - FX and VAT alike. Resolving this server-side
         // means no screen can render a closed bill at live rates (req #18).
         const settings = await prisma.setting.findMany({
-            where: { key: { in: ['rate_lak', 'taxRate', 'tax_rate'] } }
+            where: { key: { in: ['rate_lak', 'show_usd', 'rate_usd', 'taxRate', 'tax_rate'] } }
         })
         const valueOf = (key: string) => settings.find((s) => s.key === key)?.value
         const live = (key: string, fallback: number) => {
@@ -167,6 +167,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             balance: balanceOf(total, session.payments),
             changeDue: changeDue(total, session.payments),
             fxRateLAK,
+            billRateUSD: session.status === 'CLOSED' ? session.billRateUSD : usdRate(valueOf('show_usd'), valueOf('rate_usd')),
             taxRate,
             customerOwes
         })

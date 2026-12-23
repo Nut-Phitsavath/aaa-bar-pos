@@ -989,6 +989,9 @@ export const translations = {
         exchange_rates: "Exchange Rates",
         exchange_rates_desc: "Every bill shows its total in the other currency at this rate: baht under a kip total, kip under a baht total. A baht till also uses it to charge OnePay in kip. A settled bill keeps the rate it was closed at.",
         rate_lak_label: "1 THB = ? LAK",
+        rate_usd_label: "1 USD = ? THB",
+        show_usd_label: "Show USD on bills",
+        show_usd_desc: "Adds the total in US dollars to the bill. Nothing is paid in dollars.",
         // --- Ingredient units (base-unit model) ---
         measure_type: "How is it measured?",
         measure_weight: "Weight",
@@ -2295,6 +2298,9 @@ export const translations = {
         exchange_rates: "ອັດຕາແລກປ່ຽນ",
         exchange_rates_desc: "ທຸກບິນຈະສະແດງຍອດລວມເປັນອີກສະກຸນເງິນໜຶ່ງຕາມອັດຕານີ້: ເງິນບາດຢູ່ລຸ່ມຍອດກີບ, ເງິນກີບຢູ່ລຸ່ມຍອດບາດ. ຖ້າຮ້ານໃຊ້ເງິນບາດ ອັດຕານີ້ຍັງໃຊ້ແປງເປັນກີບສຳລັບ OnePay. ບິນທີ່ຈ່າຍແລ້ວຈະຮັກສາອັດຕາເດີມໄວ້.",
         rate_lak_label: "1 ບາດ = ? ກີບ",
+        rate_usd_label: "1 ໂດລາ = ? ບາດ",
+        show_usd_label: "ສະແດງເງິນໂດລາໃນບິນ",
+        show_usd_desc: "ເພີ່ມຍອດລວມເປັນໂດລາໃນບິນ. ບໍ່ຮັບຈ່າຍເປັນໂດລາ.",
         // --- Ingredient units (base-unit model) ---
         measure_type: "ວັດແທກແນວໃດ?",
         measure_weight: "ນ້ຳໜັກ",

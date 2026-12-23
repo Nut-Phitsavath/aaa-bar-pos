@@ -1,7 +1,7 @@
 import { prisma } from './prisma'
 import { sessionTotal, sessionBillTotal } from './sessions'
 import { isFullySettled, isConfirmed } from './payments'
-import { DEFAULT_RATE_LAK } from './currency'
+import { DEFAULT_RATE_LAK, usdRate } from './currency'
 import { closeOutTable } from './close-out'
 import { now as clockNow } from './clock'
 
@@ -40,7 +40,7 @@ export async function closeSessionIfSettled(sessionId: string, opts: { markDirty
     // taxAmount, and without this a table bill reprints at whatever rate the
     // owner has since set.
     const rateRows = await prisma.setting.findMany({
-        where: { key: { in: ['rate_lak', 'taxRate', 'tax_rate'] } }
+        where: { key: { in: ['rate_lak', 'show_usd', 'rate_usd', 'taxRate', 'tax_rate'] } }
     })
     const valueOf = (key: string) => rateRows.find((r) => r.key === key)?.value
     const rateOf = (key: string, fallback: number) => {
@@ -77,7 +77,7 @@ export async function closeSessionIfSettled(sessionId: string, opts: { markDirty
 
         const closedSession = await tx.tableSession.update({
             where: { id: sessionId },
-            data: { status: 'CLOSED', closedAt, fxRateLAK, taxRate }
+            data: { status: 'CLOSED', closedAt, fxRateLAK, billRateUSD: usdRate(valueOf('show_usd'), valueOf('rate_usd')), taxRate }
         })
 
         // Retire an unused printed QR and leave the table to be cleared.

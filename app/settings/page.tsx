@@ -423,6 +423,28 @@ export default function SettingsPage() {
                     onChange={(e) => setSettings({ ...settings, rate_lak: e.target.value })}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rate_usd">{t.rate_usd_label}</Label>
+                  <Input
+                    id="rate_usd"
+                    type="number"
+                    inputMode="decimal"
+                    value={settings.rate_usd || ""}
+                    onChange={(e) => setSettings({ ...settings, rate_usd: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 leading-[1.7]">{t.show_usd_label}</p>
+                  <p className="text-xs text-muted-foreground leading-[1.7]">{t.show_usd_desc}</p>
+                </div>
+                <Switch
+                  aria-label={t.show_usd_label}
+                  checked={settings.show_usd === "true"}
+                  onCheckedChange={(checked) => setSettings({ ...settings, show_usd: checked ? "true" : "false" })}
+                />
               </div>
             </div>
           )}

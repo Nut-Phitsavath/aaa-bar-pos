@@ -114,6 +114,36 @@ export function otherCurrencyLine(
     }
 }
 
+/**
+ * The baht price of one US dollar, or null when the bill shows no dollars: the
+ * switch is off, or no usable rate is typed. A closed bill stores this answer.
+ */
+export function usdRate(showUsd: string | null | undefined, rate: string | null | undefined): number | null {
+    const parsed = Number(rate)
+    return showUsd === 'true' && Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+/**
+ * The bill's total in dollars, for display only: nothing is paid in them. A kip
+ * till converts to baht first, unrounded, at rate_lak.
+ */
+export function usdLine(
+    amount: number,
+    rateUsd: number | null | undefined,
+    rateLak: number | null | undefined,
+    currency: ShopCurrency = current
+): { rate: string; amount: string } | null {
+    const rate = safe(rateUsd ?? 0)
+    const baht = currency === 'THB' ? safe(amount) : safe(amount) / safe(rateLak ?? 0)
+    if (rate <= 0 || !Number.isFinite(baht)) return null
+    // The epsilon keeps a true half cent (1.005, held as 1.00499...) rounding up.
+    const cents = Math.round((baht / rate) * 100 + 1e-7)
+    return {
+        rate: `1 $ = ${rate.toLocaleString('en-US')} ฿`,
+        amount: `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    }
+}
+
 /** Lao notes in the drawer. */
 export const KIP_DENOMINATIONS = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
 
