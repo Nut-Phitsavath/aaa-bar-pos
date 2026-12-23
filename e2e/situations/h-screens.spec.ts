@@ -1,5 +1,5 @@
 // H. The two Relay tasks as staff see them: the Z slip and the warehouse screens.
-import { test, expect, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, expectStatus, newDevice, MANAGER, MGR } from './kit.ts'
+import { test, expect, newNight, makeTable, openTab, sendRound, bill, stock, ingredient, expectStatus, newDevice, signIn, MANAGER, STAFF, MGR } from './kit.ts'
 
 test('H1 the Z slip shows no voided or refunded rows and its totals still add up', async ({ api, till }) => {
     const shift = await newNight(api, till, '2027-03-01', 500)
@@ -42,6 +42,24 @@ test('H3 on an upright tablet the settle keypad keeps finger-sized keys', async 
     const key = till.getByRole('button', { name: '7', exact: true })
     await expect.poll(async () => (await key.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(64)
     expect(await till.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(820)
+})
+
+test('H4 changing the kip rate leaves a closed bill at the rate it was paid at, and staff cannot change it', async ({ api, till }) => {
+    await newNight(api, till, '2027-03-03')
+    const { sessionId } = await openTab(api, (await makeTable(api, 'H4')).tableId)
+    await sendRound(api, sessionId, 'Nok', [{ item: 'Beer Lao', qty: 1 }])
+    await expectStatus(await api.post(`/api/table-sessions/${sessionId}/payments`, { data: { method: 'CASH', amount: 45 } }), 200)
+    const closed = await bill(api, sessionId)
+    const staff = await signIn(STAFF.username, STAFF.pin)
+    await expectStatus(await staff.post('/api/settings', { data: { rate_lak: '900' } }), 403)
+    try {
+        await expectStatus(await api.post('/api/settings', { data: { rate_lak: '900' } }), 200)
+        expect((await bill(api, sessionId)).fxRateLAK).toBe(closed.fxRateLAK)
+        expect(closed.fxRateLAK).not.toBe(900)
+    } finally {
+        await api.post('/api/settings', { data: { rate_lak: String(closed.fxRateLAK) } })
+        await staff.dispose()
+    }
 })
 
 test('H2 the manager receives into Big, is refused moving too much, moves, and a sale comes off Small', async ({ api, browser }) => {
