@@ -37,12 +37,8 @@ export const metadata: Metadata = {
   description: 'AAA bar POS',
   generator: 'v0.app',
   icons: {
-    icon: [
-      {
-        url: '/CAFE LOGO 32x32.png',
-      },
-    ],
-    apple: '/apple-icon.png',
+    icon: '/icon.png',
+    apple: '/icon.png',
   },
 }
 

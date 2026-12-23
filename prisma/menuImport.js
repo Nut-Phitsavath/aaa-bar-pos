@@ -115,6 +115,9 @@ async function main() {
         for (const p of data.priceCheck.filter((p) => p.kip > 0).slice(0, 3)) {
             console.log(`  ${p.name}: ${p.kip} kip -> ${p.baht} baht`)
         }
+        for (const r of data.mergedRecipes) {
+            console.log(`  Warning: ${r.menu} lists ${r.ingredient} ${r.quantities.length} times (${r.quantities.join(' + ')}); it becomes one line with the total. Check its recipe.`)
+        }
         if (!process.argv.includes('--yes') && !/^y/i.test(await ask('OK? (y/n) '))) {
             throw new Refused('Stopped - nothing was changed.')
         }
