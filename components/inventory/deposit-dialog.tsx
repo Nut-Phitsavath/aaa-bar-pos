@@ -149,7 +149,7 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess, intoB
 
                 <DialogFooter>
                     <Button variant="outline" onClick={handleClose} disabled={isLoading}>
-                        Cancel
+                        {t.cancel}
                     </Button>
                     <Button
                         className="bg-green-600 hover:bg-green-700"
