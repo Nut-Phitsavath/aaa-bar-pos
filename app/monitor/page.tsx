@@ -210,7 +210,7 @@ export default function MonitorPage() {
                                                         <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                                                         <span className="truncate uppercase text-slate-600">{c.category}</span>
                                                     </div>
-                                                    <span className="text-slate-400">{((c.revenue / summary.totalRevenue) * 100).toFixed(0)}%</span>
+                                                    <span className="text-slate-400">{((c.revenue / (data.categoryShare.reduce((s: number, x: any) => s + x.revenue, 0) || 1)) * 100).toFixed(0)}%</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -243,7 +243,7 @@ export default function MonitorPage() {
                                                         <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
                                                         <span className="truncate uppercase text-slate-600">{pm.paymentMethod}</span>
                                                     </div>
-                                                    <span className="text-slate-400">{((pm.revenue / summary.totalRevenue) * 100).toFixed(0)}%</span>
+                                                    <span className="text-slate-400">{((pm.revenue / (data.paymentMethods.reduce((s: number, x: any) => s + x.revenue, 0) || 1)) * 100).toFixed(0)}%</span>
                                                 </div>
                                             ))}
                                         </div>
