@@ -411,9 +411,9 @@ function SettleScreen() {
     const side = "text-base font-bold bg-white text-slate-700 hover:bg-amber-50 transition-colors"
 
     return (
-        <div className="h-screen flex gap-px bg-slate-300 overflow-hidden">
+        <div data-till className="h-screen flex gap-px bg-slate-300 overflow-hidden max-sm:h-dvh max-sm:flex-col max-sm:overflow-y-auto">
             {/* The rounds, and what is on them. */}
-            <aside className="w-[250px] lg:w-[340px] xl:w-[400px] bg-white flex flex-col shrink-0">
+            <aside className="w-[250px] lg:w-[340px] xl:w-[400px] bg-white flex flex-col shrink-0 max-sm:w-full max-sm:flex-1 max-sm:min-h-52">
                 <div className="px-3 py-2.5 border-b flex items-center gap-2.5 shrink-0">
                     <button
                         onClick={() => router.push(`/pos?session=${bill.id}`)}
@@ -564,7 +564,7 @@ function SettleScreen() {
 
             {/* The whole balance. The 100/500/1000 notes that sat above it went
                 (ISS-021): nobody used them. */}
-            <div className="w-[84px] lg:w-[104px] flex flex-col gap-px shrink-0">
+            <div className="w-[84px] lg:w-[104px] flex flex-col gap-px shrink-0 max-sm:w-full max-sm:h-12 max-sm:flex-row">
                 {/* Fills the field with the balance rather than clearing to it:
                     the amount has to be readable before it is taken. */}
                 <button
@@ -590,15 +590,15 @@ function SettleScreen() {
             </div>
 
             {/* Amount, pad, and the two bill actions under it. */}
-            <main className="relative flex-1 min-w-0 flex flex-col gap-px">
+            <main className="relative flex-1 min-w-0 flex flex-col gap-px max-sm:flex-none">
                 {split && (() => {
                     const left = splitShares(bill.balance, Math.max(1, split.people - split.paid.length))
                     return (
-                        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 flex items-center gap-4 shrink-0">
+                        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 flex items-center gap-4 shrink-0 max-sm:flex-wrap max-sm:px-3 max-sm:py-2 max-sm:gap-2">
                             <span className="font-extrabold text-slate-900 whitespace-nowrap">
                                 {t.split_n_ways.replace("{n}", String(split.people))}
                             </span>
-                            <div className="flex gap-2 flex-wrap flex-1 min-w-0">
+                            <div className="flex gap-2 flex-wrap flex-1 min-w-0 max-sm:basis-full max-sm:max-h-28 max-sm:overflow-y-auto">
                                 {Array.from({ length: split.people }, (_, i) => {
                                     const done = i < split.paid.length
                                     const now = i === split.paid.length
@@ -626,7 +626,7 @@ function SettleScreen() {
                     )
                 })()}
                 {choosingSplit && (
-                    <div className="absolute inset-0 z-10 bg-white flex flex-col px-7 py-5 gap-4">
+                    <div className="absolute inset-0 z-10 bg-white flex flex-col px-7 py-5 gap-4 max-sm:fixed max-sm:z-30 max-sm:px-4">
                         <h3 className="text-2xl font-bold leading-[1.5]">{t.split_how_many}</h3>
                         <p className="-mt-3 text-sm text-slate-500 leading-[1.7]">{t.split_how_many_sub.replace("{one}", formatMoney(1))}</p>
                         <div className="flex-1 grid grid-cols-3 gap-3 min-h-0">
@@ -665,8 +665,9 @@ function SettleScreen() {
                 {/* Two labelled rows, the SambaPOS shape: what the bill comes
                     to, and what is being taken right now. Reading down answers
                     "am I taking all of it?" without doing arithmetic. */}
-                <div className="bg-white px-3 lg:px-6 py-4 shrink-0">
-                    <div className="flex items-baseline gap-6">
+                <div className="bg-white px-3 lg:px-6 py-4 max-sm:py-2 shrink-0">
+                    {/* The bill above already says this on a phone. */}
+                    <div className="flex items-baseline gap-6 max-sm:hidden">
                         {/* Once part of the bill is paid, the figure the next
                             tender is measured against is what is LEFT, not what
                             the bill came to - so the top row follows the money
@@ -684,7 +685,7 @@ function SettleScreen() {
                             {t.bill_total} {formatMoney(bill.total)} · {t.amount_paid} {formatMoney(paid)}
                         </p>
                     )}
-                    <div className="flex items-baseline gap-6 mt-3">
+                    <div className="flex items-baseline gap-6 mt-3 max-sm:gap-3 max-sm:mt-2">
                         <span className="text-xl lg:text-3xl font-light text-slate-300 shrink-0 w-20 lg:w-32">
                             {t.charged}
                         </span>
@@ -712,7 +713,7 @@ function SettleScreen() {
                     </div>
                 </div>
 
-                <div className="flex-1 grid grid-cols-3 grid-rows-4 gap-px min-h-0">
+                <div className="flex-1 grid grid-cols-3 grid-rows-4 gap-px min-h-0 max-sm:flex-none max-sm:grid-rows-[repeat(4,3rem)]">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
                         <button key={n} className={digit} onClick={() => setEntry((p) => p + n)}>{n}</button>
                     ))}
@@ -731,7 +732,7 @@ function SettleScreen() {
                     </button>
                 </div>
 
-                <div className="h-16 grid grid-cols-3 gap-px shrink-0">
+                <div className="h-16 grid grid-cols-3 gap-px shrink-0 max-sm:h-12 max-sm:[&_svg]:hidden max-sm:[&>button]:text-sm max-sm:[&>button]:leading-normal">
                     <button
                         onClick={openPromo}
                         disabled={busy}
@@ -767,11 +768,11 @@ function SettleScreen() {
                 gets tapped by mistake. Same three methods, same colours, as the
                 walk-in till's dialog - a staff member who learns one has
                 learned the other. */}
-            <aside className="w-[132px] lg:w-[180px] flex flex-col gap-px shrink-0">
+            <aside className="w-[132px] lg:w-[180px] flex flex-col gap-px shrink-0 max-sm:w-full max-sm:grid max-sm:grid-cols-6 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:bg-slate-300">
                 <button
                     onClick={() => takePayment("CASH")}
                     disabled={busy || bill.balance <= 0 || untouched}
-                    className="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700 font-black text-lg flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                    className="max-sm:col-span-2 max-sm:h-16 max-sm:text-base max-sm:gap-0.5 flex-[2] bg-emerald-600 text-white hover:bg-emerald-700 font-black text-lg flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none"
                 >
                     <Banknote className="w-7 h-7" />
                     {t.pay_cash}
@@ -779,7 +780,7 @@ function SettleScreen() {
                 <button
                     onClick={() => takePayment("ONEPAY")}
                     disabled={busy || bill.balance <= 0 || untouched}
-                    className="flex-[2] bg-slate-900 text-white hover:bg-slate-800 font-black text-lg flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                    className="max-sm:col-span-2 max-sm:h-16 max-sm:text-base max-sm:gap-0.5 flex-[2] bg-slate-900 text-white hover:bg-slate-800 font-black text-lg flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none"
                 >
                     <img src="/bcel-one.png" alt="" className="w-7 h-7 rounded object-contain" />
                     {t.pay_onepay}
@@ -787,7 +788,7 @@ function SettleScreen() {
                 <button
                     onClick={() => takePayment("TRANSFER")}
                     disabled={busy || bill.balance <= 0 || untouched}
-                    className="flex-[2] bg-purple-600 text-white hover:bg-purple-700 font-black text-lg flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                    className="max-sm:col-span-2 max-sm:h-16 max-sm:text-base max-sm:gap-0.5 flex-[2] bg-purple-600 text-white hover:bg-purple-700 font-black text-lg flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none"
                 >
                     <QrCode className="w-7 h-7" />
                     {t.pay_transfer}
@@ -799,7 +800,7 @@ function SettleScreen() {
                 <button
                     onClick={() => { setApprovalError(null); setApproving("COMP") }}
                     disabled={busy || bill.balance <= 0}
-                    className={`flex-1 ${side} flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none`}
+                    className={`max-sm:col-span-3 max-sm:h-12 flex-1 ${side} flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none`}
                 >
                     <Gift className="w-4 h-4" />
                     {t.owner_vip}
@@ -821,7 +822,7 @@ function SettleScreen() {
                         setApproving("PAY_LATER")
                     }}
                     disabled={busy || bill.balance <= 0}
-                    className={`flex-1 ${side} flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none`}
+                    className={`max-sm:col-span-3 max-sm:h-12 flex-1 ${side} flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none`}
                 >
                     <Clock3 className="w-4 h-4" />
                     {t.pay_later}
@@ -831,7 +832,7 @@ function SettleScreen() {
                     owed or a void. */}
                 <button
                     onClick={() => router.push(`/pos?session=${bill.id}`)}
-                    className="h-20 bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold text-base flex items-center justify-center gap-2 transition-colors shrink-0"
+                    className="max-sm:hidden h-20 bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold text-base flex items-center justify-center gap-2 transition-colors shrink-0"
                 >
                     <ArrowLeft className="w-4 h-4" />
                     {t.back}

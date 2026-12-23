@@ -1503,7 +1503,7 @@ function POSPageInner() {
   if (!sessionIdParam) return null
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
+    <div data-till className="h-screen max-sm:h-dvh flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
       {sessionIdParam && (
         <SessionBanner
           session={session}
@@ -1516,9 +1516,9 @@ function POSPageInner() {
           onCustomerChange={loadSession}
         />
       )}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex max-sm:flex-col min-h-0">
       {/* Left Side - Menu & Header */}
-      <div className="flex-1 flex flex-col min-w-0 bg-background border-r">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-background border-r max-sm:border-r-0">
         {/* Only the walk-in counter gets a page header, and only because it
             carries the order number. On a table the banner above already says
             which table this is, so this row was the word "POS" and nothing
@@ -1534,7 +1534,7 @@ function POSPageInner() {
         )}
 
         {/* Search */}
-        <div className="p-4 border-b bg-white">
+        <div className="p-4 max-sm:p-2 border-b bg-white">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <Input
@@ -1547,14 +1547,14 @@ function POSPageInner() {
         </div>
 
         {/* Categories */}
-        <div className="p-4 border-b bg-white">
-          <div className="flex flex-wrap gap-2">
+        <div className="p-4 max-sm:p-2 border-b bg-white">
+          <div className="flex flex-wrap gap-2 max-sm:gap-1.5">
             {categories.map((category) => (
               <Button
                 key={category}
                 variant={activeCategory === category ? "default" : "outline"}
                 onClick={() => setActiveCategory(category)}
-                className={activeCategory === category ? "bg-amber-600 hover:bg-amber-700 text-lg h-11" : "text-lg h-11"}
+                className={activeCategory === category ? "bg-amber-600 hover:bg-amber-700 text-lg max-sm:text-base max-sm:px-3 h-11" : "text-lg max-sm:text-base max-sm:px-3 h-11"}
               >
                 {category}
               </Button>
@@ -1619,7 +1619,7 @@ function POSPageInner() {
           Keying off `session` showed that cart for the moment before the bill
           arrived, so every table opened on the wrong screen first. */}
       {!session && (
-        <div aria-busy="true" className="w-[440px] xl:w-[520px] flex flex-col bg-white border-l border-slate-200 shrink-0">
+        <div aria-busy="true" className="max-sm:hidden w-[440px] xl:w-[520px] flex flex-col bg-white border-l border-slate-200 shrink-0">
           <div className="flex-1 p-4 space-y-3">
             <div className="h-6 w-2/3 rounded bg-slate-100 animate-pulse" />
             <div className="h-6 w-1/2 rounded bg-slate-100 animate-pulse" />

@@ -142,11 +142,11 @@ export function SessionBanner({
 
   return (
     <>
-      <div className="bg-slate-900 text-white flex items-stretch shrink-0">
+      <div className="bg-slate-900 text-white flex max-sm:flex-wrap items-stretch shrink-0">
         <button
           onClick={() => router.push("/tables")}
           aria-label={t.back_to_floor}
-          className="px-4 grid place-items-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors duration-150 shrink-0"
+          className="px-4 max-sm:w-14 grid place-items-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors duration-150 shrink-0"
         >
           <ArrowLeft className="w-6 h-6" />
         </button>
@@ -154,14 +154,14 @@ export function SessionBanner({
         {/* The bar keeps its height and shape before the bill arrives, so it
             fills in rather than appearing and shoving the page down. The data
             takes ~25ms; the jump was what read as slow. */}
-        <div className="flex items-center gap-4 py-2.5 pe-4 min-w-0">
+        <div className="flex items-center gap-4 py-2.5 pe-4 min-w-0 max-sm:basis-[calc(100%-3.5rem)] max-sm:gap-2 max-sm:py-1.5 max-sm:pe-2">
           {/* The whole bill name, one weight and one colour. The suffix was a
               smaller amber "-b" hanging off the table name, which read as a
               rendering fault rather than part of what the bill is called. */}
-          <div className="bg-white text-slate-900 rounded-xl px-5 py-1.5 leading-none shrink-0 min-w-[76px] text-center">
+          <div className="bg-white text-slate-900 rounded-xl px-5 py-1.5 leading-none shrink-0 min-w-[76px] text-center max-sm:px-3 max-sm:min-w-14">
             {session
-              ? <span className="text-4xl font-black whitespace-nowrap">{label}</span>
-              : <span className="text-4xl font-black text-slate-200">·</span>}
+              ? <span className="text-4xl max-sm:text-2xl font-black whitespace-nowrap">{label}</span>
+              : <span className="text-4xl max-sm:text-2xl font-black text-slate-200">·</span>}
           </div>
 
           {/* Only on a split table, and it opens the same dialog the floor plan
@@ -189,10 +189,10 @@ export function SessionBanner({
           <div className="min-w-0">
             {session ? (
               <>
-                <p className="text-lg font-bold text-slate-100 leading-none truncate">
+                <p className="text-lg max-sm:text-base max-sm:leading-normal font-bold text-slate-100 leading-none truncate">
                   {session.table.area}
                 </p>
-                <p className="text-sm text-slate-400 mt-1.5 flex items-center gap-1.5 tabular-nums">
+                <p className="text-sm max-sm:text-xs text-slate-400 mt-1.5 max-sm:mt-0.5 flex max-sm:flex-wrap items-center gap-1.5 max-sm:gap-x-1 tabular-nums">
                   <Clock className="w-4 h-4" />
                   {/* The clock time the party sat down, not only how long ago.
                       "2h 40m" cannot be checked against anything; "19:00" can be
@@ -222,7 +222,7 @@ export function SessionBanner({
             settle time when they are halfway to the door. */}
         <button
           onClick={() => setNaming(true)}
-          className={`ms-auto flex items-center gap-3 px-5 shrink-0 border-s border-white/10 transition-colors duration-150 ${customerOwes > 0
+          className={`ms-auto max-sm:ms-0 max-sm:flex-1 max-sm:basis-1/2 max-sm:min-w-0 max-sm:justify-between max-sm:px-3 max-sm:py-1.5 max-sm:gap-2 max-sm:border-t flex items-center gap-3 px-5 shrink-0 border-s border-white/10 transition-colors duration-150 ${customerOwes > 0
             ? "bg-amber-500 text-slate-900 hover:bg-amber-400"
             : "hover:bg-white/10"
             }`}
@@ -235,7 +235,7 @@ export function SessionBanner({
             >
               {customerOwes > 0 ? t.outstanding : t.customer}
             </span>
-            <span className={`block text-2xl font-black mt-1.5 truncate max-w-[220px] ${customer ? "" : "text-slate-500"
+            <span className={`block text-2xl max-sm:text-base max-sm:mt-1 max-sm:leading-normal font-black mt-1.5 truncate max-w-[220px] ${customer ? "" : "text-slate-500"
               }`}>
               {customerOwes > 0
                 ? formatMoney(customerOwes)
@@ -249,7 +249,7 @@ export function SessionBanner({
             opening anything, and changing it is one tap on a name. */}
         <button
           onClick={() => setPicking(true)}
-          className={`flex items-center gap-3 px-5 shrink-0 transition-colors duration-150 ${waiterId
+          className={`flex items-center gap-3 px-5 shrink-0 max-sm:flex-1 max-sm:basis-1/2 max-sm:min-w-0 max-sm:justify-between max-sm:px-3 max-sm:py-1.5 max-sm:gap-2 max-sm:border-t max-sm:border-white/10 transition-colors duration-150 ${waiterId
             ? "hover:bg-white/10"
             : "bg-amber-500 text-slate-900 hover:bg-amber-400"
             }`}
@@ -262,7 +262,7 @@ export function SessionBanner({
             >
               {t.server_staff}
             </span>
-            <span className="block text-2xl font-black mt-1.5">
+            <span className="block text-2xl max-sm:text-base max-sm:mt-1 max-sm:leading-normal font-black mt-1.5">
               {serverName || t.select_waiter}
             </span>
           </span>

@@ -185,7 +185,7 @@ export function CustomizationDialog({
                     {hasSugarLevel && (
                         <div className="space-y-2">
                             <Label className="text-md">{t.sugar_level || "Sugar Level"}</Label>
-                            <div className="grid grid-cols-4 gap-2">
+                            <div className="grid grid-cols-4 max-sm:grid-cols-2 gap-2">
                                 {sugarOptions.map(({ label, icon: Icon, key }) => (
                                     <Button
                                         key={label}

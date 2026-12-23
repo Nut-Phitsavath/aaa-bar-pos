@@ -386,7 +386,7 @@ export default function TablesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div data-till className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
         <div className="px-4 md:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
@@ -530,7 +530,7 @@ export default function TablesPage() {
         </div>
 
         {areas.length > 2 && (
-          <div className="px-4 md:px-6 pb-2.5 flex gap-2 overflow-x-auto">
+          <div className="px-4 md:px-6 pb-2.5 flex gap-2 overflow-x-auto max-sm:flex-wrap">
             {areas.map((value) => {
               const active = area === value
               return (

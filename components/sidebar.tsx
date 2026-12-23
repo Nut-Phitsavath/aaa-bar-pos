@@ -154,7 +154,8 @@ export function Sidebar() {
             <aside
                 className={cn(
                     "h-screen bg-stone-800 text-stone-100 border-r border-stone-700 flex flex-col fixed left-0 top-0 z-50 shadow-sm transition-all duration-300",
-                    isCollapsed ? "w-[80px]" : "w-[260px]"
+                    isCollapsed ? "w-[80px]" : "w-[260px]",
+                    pathname.startsWith('/pos') && "max-sm:hidden"
                 )}
             >
                 {/* Logo Section */}

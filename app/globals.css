@@ -258,6 +258,19 @@
   }
 }
 
+/* The till on a phone (marked data-till): every control takes a thumb, and a
+   tall dialog scrolls instead of running off the screen. */
+@media (max-width: 639px) {
+  body:has([data-till]) :is(button:not([role="switch"], [role="checkbox"]), input:not([type="checkbox"], [type="radio"]), [role="combobox"]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  body:has([data-till]) [role="dialog"] { max-height: 92dvh; overflow-y: auto; }
+  body:has([data-till]) [role="dialog"] button { white-space: normal; }
+  /* Long titles stop short of the now thumb-sized close button. */
+  body:has([data-till]) [role="dialog"] h2 { padding-inline: 2rem; }
+}
+
 /* Every printout in the app - receipt, Z-report, count sheet - sits inside the
    app shell, which is min-h-screen twice over. On paper 100vh is one whole
    page, so the shell alone fills page 1 and anything after it in <body> starts

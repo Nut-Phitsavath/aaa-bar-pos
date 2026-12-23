@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,7 @@ import { SwapSummary } from "@/components/pos/swap-summary"
 import { TableOpsDialog } from "@/components/pos/table-ops-dialog"
 import { NumberPad } from "@/components/number-pad"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
 export type TicketOrder = {
     id: string
@@ -131,8 +132,16 @@ export function TicketPanel({
     const printable = hasPending ? { ok: true as const } : canPrintBill({ rounds, unsentLines: 0 })
     const thenDo = (next: () => void) => async () => { if (await flush()) next() }
 
+    const itemCount = [...cart, ...rounds.flatMap((o) => o.status === "CANCELLED" ? [] : o.items.filter((i) => !i.voidedAt))]
+        .reduce((sum, l) => sum + l.quantity, 0)
+
     return (
-        <div className="w-[440px] xl:w-[520px] flex flex-col bg-white border-l border-slate-200 shrink-0">
+        <BillShell
+            count={itemCount}
+            total={bill.balance + pendingTotal}
+            onSend={hasPending ? () => void flush() : undefined}
+            busy={busy}
+        >
             <div className="flex-1 overflow-y-auto">
                 {rounds.length === 0 && !hasPending && (
                     <p className="text-center text-sm text-slate-400 py-10">{t.no_orders_yet}</p>
@@ -173,7 +182,7 @@ export function TicketPanel({
                                 const lineVoid = Boolean(item.voidedAt)
                                 const struck = voided || lineVoid
                                 return (
-                                    <div key={item.id} className="flex items-start gap-3 px-4 py-2.5 border-b border-slate-100">
+                                    <div key={item.id} className="flex items-start gap-3 px-4 py-2.5 border-b border-slate-100 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-0">
                                         <span className="w-8 text-lg font-black text-slate-500 tabular-nums shrink-0 leading-tight">
                                             {item.quantity}
                                         </span>
@@ -217,6 +226,7 @@ export function TicketPanel({
                                         <span className={`text-base font-semibold tabular-nums shrink-0 ${struck ? "line-through text-slate-400" : "text-slate-800"}`}>
                                             {formatMoney(item.total)}
                                         </span>
+                                        {!struck && <span className="basis-full sm:hidden" />}
                                         {/* The customer wants different drinks in
                                             the set they already bought (req #8). */}
                                         {!struck && item.swappable && (
@@ -267,7 +277,7 @@ export function TicketPanel({
                             {t.state_new}
                         </div>
                         {cart.map((line) => (
-                            <div key={line.id} className="group/pending flex items-center gap-3 px-4 py-2.5 border-b border-amber-100 bg-amber-50/40">
+                            <div key={line.id} className="group/pending flex items-center gap-3 px-4 py-2.5 border-b border-amber-100 bg-amber-50/40 max-sm:flex-wrap max-sm:gap-y-1">
                                 {/* Tapping the name opens the note and takeaway
                                     for this line. Adding a drink no longer asks
                                     those questions up front, so this is where
@@ -281,7 +291,7 @@ export function TicketPanel({
                                     onClick={() => onEditLine?.(line.id)}
                                     disabled={!onEditLine}
                                     aria-label={`${t.edit} ${line.localName || line.name}`}
-                                    className="flex-1 min-w-0 text-left rounded-lg px-2 py-1 -mx-2 transition-colors duration-150
+                                    className="flex-1 max-sm:basis-full min-w-0 text-left rounded-lg px-2 py-1 -mx-2 transition-colors duration-150
                                                enabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2
                                                focus-visible:ring-amber-500 disabled:cursor-default"
                                 >
@@ -344,7 +354,7 @@ export function TicketPanel({
                                         <Trash2 className="w-4 h-4" />
                                     </button>
                                 </div>
-                                <span className="w-20 text-right text-base font-semibold tabular-nums text-slate-800 shrink-0">
+                                <span className="w-20 max-sm:ms-auto text-right text-base font-semibold tabular-nums text-slate-800 shrink-0">
                                     {formatMoney(line.price * line.quantity)}
                                 </span>
                             </div>
@@ -378,7 +388,7 @@ export function TicketPanel({
                     </p>
                 )}
 
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-3 max-sm:grid-cols-2 gap-2 pt-1">
                     {/* Move, merge and split (req #2). One door for the three,
                         because they are the same thought - "this bill is not
                         shaped like the room any more" - and the footer already
@@ -402,7 +412,7 @@ export function TicketPanel({
                         {t.print_bill}
                     </Button>
                     <Button
-                        className="h-12 bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className="h-12 max-sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white"
                         disabled={busy || bill.balance + pendingTotal <= 0}
                         onClick={thenDo(() => router.push(`/pos/settle?session=${bill.id}`))}
                     >
@@ -472,6 +482,74 @@ export function TicketPanel({
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </BillShell>
+    )
+}
+
+const PHONE = "(max-width: 639px)"
+const watchPhone = (onChange: () => void) => {
+    const query = window.matchMedia(PHONE)
+    query.addEventListener("change", onChange)
+    return () => query.removeEventListener("change", onChange)
+}
+
+/** The bill: a column beside the menu; on a phone a bar that opens it as a sheet. */
+function BillShell({ count, total, onSend, busy, children }: {
+    count: number
+    total: number
+    /** Set while there are unsent lines. */
+    onSend?: () => void
+    busy?: boolean
+    children: React.ReactNode
+}) {
+    const { t } = useTranslation()
+    const phone = useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches, () => false)
+
+    if (!phone) {
+        return (
+            <div className="w-[440px] xl:w-[520px] flex flex-col bg-white border-l border-slate-200 shrink-0">
+                {children}
+            </div>
+        )
+    }
+
+    return (
+        <Sheet>
+            <div className="flex gap-2 shrink-0 border-t border-slate-200 bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                <SheetTrigger asChild>
+                    <button className="flex-1 min-w-0 min-h-14 flex items-center justify-between gap-2 rounded-lg bg-slate-900 text-white px-3 py-1">
+                        <span className="text-left leading-normal">
+                            <span className="block text-xs text-slate-300">{t.view_bill}</span>
+                            <span className="block font-bold tabular-nums">{count} {t.items}</span>
+                        </span>
+                        <span className="text-xl font-bold tabular-nums">{formatMoney(total)}</span>
+                    </button>
+                </SheetTrigger>
+                {onSend && (
+                    <Button
+                        className="h-auto min-w-20 text-base font-bold bg-amber-600 hover:bg-amber-700 text-amber-950"
+                        disabled={busy}
+                        onClick={onSend}
+                    >
+                        {t.send_order}
+                    </Button>
+                )}
+            </div>
+            <SheetContent
+                side="bottom"
+                aria-describedby={undefined}
+                // Only its own backdrop closes it: the note editor opens above it from
+                // outside this tree, and a tap there must not take the bill away.
+                onInteractOutside={(e) => {
+                    if (!(e.target as Element).closest('[data-slot="sheet-overlay"]')) e.preventDefault()
+                }}
+                className="h-[92dvh] gap-0 rounded-t-2xl overflow-hidden [&>button]:top-1.5 [&>button]:right-2 [&>button]:grid [&>button]:place-items-center"
+            >
+                <SheetHeader className="h-14 justify-center border-b border-slate-200 py-0">
+                    <SheetTitle className="leading-[1.7]">{t.bill}</SheetTitle>
+                </SheetHeader>
+                {children}
+            </SheetContent>
+        </Sheet>
     )
 }

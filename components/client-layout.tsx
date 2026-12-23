@@ -26,7 +26,9 @@ export function ClientLayout({ children, isMonitor }: { children: React.ReactNod
                     // pushing the whole page sideways past the screen edge.
                     "flex-1 min-w-0 min-h-screen transition-all duration-300",
                     !isMonitor && "bg-slate-50/50",
-                    isSidebarVisible ? (isCollapsed ? "pl-[80px]" : "pl-[260px]") : "pl-0"
+                    isSidebarVisible ? (isCollapsed ? "pl-[80px]" : "pl-[260px]") : "pl-0",
+                    // The till takes the whole width of a phone; its back arrow leads to the floor.
+                    pathname.startsWith('/pos') && "max-sm:pl-0"
                 )}>
                     {children}
                 </main>
