@@ -244,6 +244,9 @@ test('C4h the same drink tapped again during a send: the extra one stays NEW and
     await till.getByText('Tiger', { exact: true }).first().tap() // the line goes to x2 mid-flight
     hold.release()
     await expect.poll(async () => (await bill(api, sessionId)).total).toBe(55)
+    // The till is done with the send only when it says so; the 30 s timer refuses to fire before that.
+    await till.clock.runFor(1_000)
+    await expect(till.getByText('Order sent to table').first()).toBeVisible()
     await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
     await till.clock.runFor(30_000)
     await expect.poll(async () => (await bill(api, sessionId)).total).toBe(110)
