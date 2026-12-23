@@ -33,6 +33,17 @@ test('H1 the Z slip shows no voided or refunded rows and its totals still add up
     await till.screenshot({ path: 'test-results/h1-z-slip.png', fullPage: true })
 })
 
+test('H3 on an upright tablet the settle keypad keeps finger-sized keys', async ({ api, till }) => {
+    await newNight(api, till, '2027-03-02')
+    const { sessionId } = await openTab(api, (await makeTable(api, 'H3')).tableId)
+    await sendRound(api, sessionId, 'Nok', [{ item: 'Beer Lao', qty: 1 }])
+    await till.setViewportSize({ width: 820, height: 1180 })
+    await till.goto(`/pos/settle?session=${sessionId}`)
+    const key = till.getByRole('button', { name: '7', exact: true })
+    await expect.poll(async () => (await key.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(64)
+    expect(await till.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(820)
+})
+
 test('H2 the manager receives into Big, is refused moving too much, moves, and a sale comes off Small', async ({ api, browser }) => {
     const rb = await ingredient(api, 'Red Bull (can)')
     const per = rb.purchaseMultiplier || 1
