@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { getStockMode } from '@/lib/stock-mode-server'
@@ -15,6 +16,13 @@ export async function POST(request: Request) {
 
         if (!reason) {
             return NextResponse.json({ error: 'Reason is required for adjustment' }, { status: 400 })
+        }
+
+        // Sent again after a lost answer: setting the figure again would undo
+        // whatever has sold or arrived since.
+        const requestId = requestIdOf(body)
+        if (requestId && await prisma.stockTransaction.findUnique({ where: { id: requestId } })) {
+            return NextResponse.json({ replayed: true })
         }
 
         // A two-warehouse till corrects Big or Small, with a reason from the fixed list.
@@ -57,6 +65,7 @@ export async function POST(request: Request) {
             }),
             prisma.stockTransaction.create({
                 data: {
+                    id: requestId,
                     ingredientId,
                     type: 'SHOP_ADJUST',
                     quantity: Math.abs(discrepancy),

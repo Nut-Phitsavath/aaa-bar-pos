@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { sendOnce } from "@/lib/once"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -57,20 +58,17 @@ export function ShopAdjustDialog({ open, onOpenChange, ingredient, onSuccess, st
 
         setIsLoading(true)
         try {
-            const res = await fetch('/api/inventory/shop-adjust', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const res = await sendOnce('/api/inventory/shop-adjust', {
                     ingredientId: ingredient.id,
                     actualStock: actualBase,
                     reason,
                     ...(two ? { store } : {}),
                     notes: notes || undefined
-                })
             })
 
             if (res.ok) {
-                notify.success(t.adjusted_successfully, { description: ingredient.name })
+                if ((await res.json()).replayed) notify.warn(t.once_replayed)
+                else notify.success(t.adjusted_successfully, { description: ingredient.name })
                 handleClose()
                 onSuccess()
             } else {

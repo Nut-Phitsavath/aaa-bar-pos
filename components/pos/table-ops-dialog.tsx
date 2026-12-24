@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { sendOnce } from "@/lib/once"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { ArrowRightLeft, Merge, Minus, Plus, Share2, SplitSquareHorizontal, Users } from "lucide-react"
@@ -83,14 +84,13 @@ export function TableOpsDialog({
     const run = async (url: string, body: unknown, done: (data: any) => void) => {
         setBusy(true)
         try {
-            const res = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-            })
+            const res = await sendOnce(url, body as object)
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { toast.error(errorText(data.error)); return }
-            done(data)
+            if (data.replayed) { toast.warning(t.once_replayed); onDone(); onClose() }
+            else done(data)
+        } catch {
+            toast.error(t.save_failed)
         } finally { setBusy(false) }
     }
 

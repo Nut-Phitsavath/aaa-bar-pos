@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { sendOnce } from "@/lib/once"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, Banknote, CircleCheck, CreditCard, Phone } from "lucide-react"
@@ -241,20 +242,19 @@ export default function TabsPage() {
                                 onClick={async () => {
                                     setBusy(true)
                                     try {
-                                        const res = await fetch(`/api/customers/${paying.customer.id}/settle-tab`, {
-                                            method: "POST",
-                                            headers: { "Content-Type": "application/json" },
-                                            body: JSON.stringify({ amount: Number(amount) }),
-                                        })
+                                        const res = await sendOnce(`/api/customers/${paying.customer.id}/settle-tab`, { amount: Number(amount) })
                                         const data = await res.json().catch(() => ({}))
                                         if (!res.ok) { toast.error(data.error || "Failed"); return }
-                                        toast.success(
+                                        if (data.replayed) toast.warning(t.once_replayed)
+                                        else toast.success(
                                             data.change > 0
                                                 ? `${t.payment_confirmed} · ${t.change} ${formatMoney(data.change)}`
                                                 : t.payment_confirmed
                                         )
                                         setPaying(null)
                                         await Promise.all([load(), checkShiftStatus()])
+                                    } catch {
+                                        toast.error(t.error)
                                     } finally { setBusy(false) }
                                 }}
                             >

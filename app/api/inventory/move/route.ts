@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { getStockMode } from '@/lib/stock-mode-server'
@@ -25,6 +26,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'BAD_REQUEST' }, { status: 400 })
     }
 
+    const requestId = requestIdOf(body)
+    if (requestId && await prisma.stockTransaction.findUnique({ where: { id: requestId } })) {
+        return NextResponse.json({ replayed: true })
+    }
+
     try {
         const result = await prisma.$transaction(async (tx) => {
             const item = await tx.ingredient.findUnique({ where: { id: ingredientId } })
@@ -39,6 +45,7 @@ export async function POST(request: Request) {
             })
             const transaction = await tx.stockTransaction.create({
                 data: {
+                    id: requestId,
                     ingredientId,
                     type: 'MOVE',
                     quantity,

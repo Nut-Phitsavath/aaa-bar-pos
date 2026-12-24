@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { now as clockNow } from '@/lib/clock'
@@ -55,6 +56,23 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'NO_COUNTS' }, { status: 400 })
         }
 
+        // Sent again after a lost answer: writing the shelf again would undo
+        // whatever has sold or arrived since. Each line's row carries the till's id.
+        const requestId = requestIdOf(body)
+        if (requestId) {
+            const earlier = await prisma.stockCount.findMany({
+                where: { id: { startsWith: `${requestId}_` } },
+                select: { theoreticalStock: true, actualStock: true },
+            })
+            if (earlier.length) {
+                return NextResponse.json({
+                    counted: earlier.length,
+                    discrepancies: earlier.filter((c) => c.actualStock !== c.theoreticalStock).length,
+                    replayed: true,
+                })
+            }
+        }
+
         // A count of zero is a real and serious reading - the shelf is empty -
         // so it has to survive validation that a missing value must not. The
         // screen never sends a blank line, and this is the backstop.
@@ -101,12 +119,13 @@ export async function POST(request: Request) {
             const shelf = new Map(ingredients.map((i) => [i.id, i[field]]))
 
             const written = []
-            for (const c of clean) {
+            for (const [i, c] of clean.entries()) {
                 const theoretical = shelf.get(c.ingredientId)!
                 const difference = c.actualStock - theoretical
 
                 const count = await tx.stockCount.create({
                     data: {
+                        id: requestId ? `${requestId}_${i}` : undefined,
                         ingredientId: c.ingredientId,
                         theoreticalStock: theoretical,
                         actualStock: c.actualStock,

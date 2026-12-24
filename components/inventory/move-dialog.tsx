@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { sendOnce } from "@/lib/once"
 import { Button } from "@/components/ui/button"
 import { FormattedNumberInput } from "@/components/ui/formatted-number-input"
 import { ArrowRightLeft } from "lucide-react"
@@ -62,12 +63,12 @@ export function MoveDialog({ open, onOpenChange, items, focus, onDone }: MoveDia
         let moved = 0
         try {
             for (const i of toSend) {
-                const res = await fetch('/api/inventory/move', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ingredientId: i.id, quantity: base(i), direction }),
-                })
-                if (res.ok) { moved++; continue }
+                const res = await sendOnce('/api/inventory/move', { ingredientId: i.id, quantity: base(i), direction })
+                if (res.ok) {
+                    if ((await res.json()).replayed) notify.warn(t.once_replayed, { description: i.name })
+                    moved++
+                    continue
+                }
                 const body = await res.json().catch(() => ({}))
                 notify.error(
                     body.error === 'NOT_ENOUGH_BIG' ? t.not_enough_big

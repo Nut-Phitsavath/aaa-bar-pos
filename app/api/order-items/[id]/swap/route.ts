@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { decrementStock } from '@/lib/stock'
@@ -124,6 +125,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const removing: { menuId: string; quantity: number }[] = Array.isArray(body.removing) ? body.removing : []
         const adding: { menuId: string; quantity: number }[] = Array.isArray(body.adding) ? body.adding : []
 
+        // Sent again after a lost answer: a bucket with bottles to spare would
+        // pass every check and swap a second one.
+        const requestId = requestIdOf(body)
+        const earlier = requestId ? await prisma.packageSwap.findUnique({ where: { id: requestId } }) : null
+        if (earlier && earlier.orderItemId === id) {
+            return NextResponse.json({ charged: earlier.charged, replayed: true })
+        }
+
         const item = await prisma.orderItem.findUnique({
             where: { id },
             include: {
@@ -225,6 +234,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
             const created = await tx.packageSwap.create({
                 data: {
+                    id: requestId,
                     orderItemId: item.id,
                     sessionId: item.order.sessionId,
                     userId: user.id,

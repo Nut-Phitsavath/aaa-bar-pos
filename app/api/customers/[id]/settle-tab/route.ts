@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { outstandingForCustomer } from '@/lib/customer-tabs'
@@ -21,7 +22,8 @@ export const dynamic = 'force-dynamic'
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
-        const { amount } = await request.json()
+        const body = await request.json()
+        const { amount } = body
 
         const user = await getSessionUser()
         if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -34,6 +36,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const customer = await prisma.customer.findUnique({ where: { id } })
         if (!customer) return NextResponse.json({ error: 'Customer not found' }, { status: 404 })
 
+        // Sent again after a lost answer: each bill's share carries the till's id.
+        const requestId = requestIdOf(body)
+        if (requestId) {
+            const earlier = await prisma.payment.findMany({
+                where: { id: { startsWith: `${requestId}_` }, session: { customerId: id } },
+            })
+            if (earlier.length) {
+                return NextResponse.json({
+                    applied: earlier.reduce((sum, p) => sum + p.amount, 0),
+                    outstanding: (await outstandingForCustomer(id)).total,
+                    customer: customer.name,
+                    replayed: true,
+                })
+            }
+        }
+
         const { total, bills } = await outstandingForCustomer(id)
         if (total <= 0) {
             return NextResponse.json({ error: 'NOTHING_OUTSTANDING' }, { status: 409 })
@@ -43,9 +61,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
 
         await prisma.$transaction(async (tx) => {
-            for (const part of plan.parts) {
+            for (const [i, part] of plan.parts.entries()) {
                 await tx.payment.create({
                     data: {
+                        id: requestId ? `${requestId}_${i}` : undefined,
                         session: { connect: { id: part.sessionId } },
                         method: 'CASH',
                         amount: part.amount,

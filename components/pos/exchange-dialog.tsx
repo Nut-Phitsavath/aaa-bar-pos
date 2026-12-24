@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "@/hooks/use-translation"
+import { sendOnce } from "@/lib/once"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -158,22 +159,21 @@ export function ExchangeDialog({
         if (!itemId || !ready) return
         setBusy(true)
         try {
-            const res = await fetch(`/api/order-items/${itemId}/swap`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const res = await sendOnce(`/api/order-items/${itemId}/swap`, {
                     removing: outLines.map((l) => ({ menuId: l.menuId, quantity: l.quantity })),
                     adding: Object.entries(inn).filter(([, q]) => q > 0).map(([menuId, quantity]) => ({ menuId, quantity })),
-                }),
             })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) {
                 toast.error(errorText(data.error))
                 return
             }
-            toast.success(data.charged > 0 ? `${t.exchange_done} · ${formatMoney(data.charged)}` : t.exchange_done)
+            if (data.replayed) toast.warning(t.once_replayed)
+            else toast.success(data.charged > 0 ? `${t.exchange_done} · ${formatMoney(data.charged)}` : t.exchange_done)
             onDone()
             onClose()
+        } catch {
+            toast.error(t.save_failed)
         } finally { setBusy(false) }
     }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { isConfirmed } from '@/lib/payments'
@@ -38,6 +39,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const moving: MovingLine[] = Array.isArray(body?.items)
             ? body.items.map((i: any) => ({ itemId: String(i?.itemId), quantity: Number(i?.quantity) }))
             : []
+
+        // Sent again after a lost answer: the round is already on the other bill.
+        const requestId = requestIdOf(body)
+        const earlier = requestId ? await prisma.order.findUnique({
+            where: { id: requestId },
+            include: { session: { include: { table: { select: { name: true } } } } },
+        }) : null
+        if (earlier && earlier.sessionId === toSessionId) {
+            return NextResponse.json({ sent: true, table: earlier.session!.table.name, replayed: true })
+        }
 
         const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
 
@@ -114,6 +125,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
             const order = await tx.order.create({
                 data: {
+                    id: requestId,
                     orderNumber: `No. ${String(todaysOrders + 1).padStart(2, '0')}`,
                     status: 'SENT',
                     total: 0,

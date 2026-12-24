@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { requireOpenShift } from '@/lib/shift-guard'
 import { getSessionUser } from '@/lib/auth'
@@ -34,7 +35,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
-        const { method, amount } = await request.json()
+        const body = await request.json()
+        const { method, amount } = body
+
+        // Sent again after a lost answer: it is already on the bill. Asked before
+        // any check, since that payment may have closed the bill.
+        const requestId = requestIdOf(body)
+        const earlier = requestId ? await prisma.payment.findUnique({ where: { id: requestId } }) : null
+        if (earlier && earlier.sessionId === id) {
+            const { closed } = await closeSessionIfSettled(id)
+            return NextResponse.json({ payment: earlier, closed, replayed: true })
+        }
 
         // Money taken outside a shift lands in no drawer count.
         const currentShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
@@ -86,6 +97,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
             const created = await tx.payment.create({
                 data: {
+                    id: requestId,
                     session: { connect: { id } },
                     method,
                     amount: applied,

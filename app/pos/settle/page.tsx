@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { sendOnce, seenSaved } from "@/lib/once"
 import { useCustomerDisplay } from "@/hooks/use-customer-display"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -174,10 +175,22 @@ function SettleScreen() {
         if (!sessionId) { router.push("/tables"); return }
         const res = await fetch(`/api/table-sessions/${sessionId}`)
         if (!res.ok) { router.push("/tables"); return }
-        setBill(await res.json())
+        const data: SettleBill = await res.json()
+        setBill(data)
+        // A payment whose answer was lost is on the bill after all.
+        if (!seenSaved((data.payments ?? []).map((p: { id?: string }) => p.id!))) return
+        setFoundSaved(true)
+        return data
     }, [sessionId, router])
 
     useEffect(() => { load() }, [load])
+    // Its own effect: `t` is new on every render, so `load` must not depend on it.
+    const [foundSaved, setFoundSaved] = useState(false)
+    useEffect(() => {
+        if (!foundSaved) return
+        setFoundSaved(false)
+        toast.success(t.once_saved)
+    }, [foundSaved, t])
     useCustomerDisplay(bill as any)
 
     // What the room is still owed, from the same rule the route charges on.
@@ -284,11 +297,14 @@ function SettleScreen() {
         }
         setBusy(true)
         try {
-            const res = await fetch(`/api/table-sessions/${bill.id}/payments`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ method, amount: tendering }),
-            })
+            const url = `/api/table-sessions/${bill.id}/payments`
+            const res = method === "CASH"
+                ? await sendOnce(url, { method, amount: tendering })
+                : await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ method, amount: tendering }),
+                })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { toast.error(data.error || "Failed"); return }
             setEntry("")
@@ -296,7 +312,8 @@ function SettleScreen() {
             if (method === "CASH") {
                 void checkShiftStatus()
                 if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
-                toast.success(t.payment_confirmed)
+                if (data.replayed) toast.warning(t.once_replayed)
+                else toast.success(t.payment_confirmed)
                 splitPaid(tendering)
                 await load()
                 return
@@ -310,7 +327,20 @@ function SettleScreen() {
             const genData = await gen.json().catch(() => ({}))
             if (!gen.ok) { toast.error(genData.error || "Failed"); await load(); return }
             setPendingQr({ paymentId: data.payment.id, qr: genData.qrCode, amount: tendering })
+        } catch {
+            await recheck(tendering)
         } finally { setBusy(false) }
+    }
+
+    /** No answer: the bill says whether the money was recorded. */
+    const recheck = async (amount: number) => {
+        toast.error(t.error)
+        const saved = await load().catch(() => undefined)
+        if (!saved) return
+        closeTransfer()
+        setEntry("")
+        if (saved.status === "CLOSED") { setReturnAfterReceipt(true); printSettled(); return }
+        splitPaid(amount)
     }
 
     /** The staff member has seen the money arrive; write it as a tender. */
@@ -318,19 +348,18 @@ function SettleScreen() {
         if (transferAmount === null) return
         setBusy(true)
         try {
-            const res = await fetch(`/api/table-sessions/${bill.id}/payments`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ method: "TRANSFER", amount: transferAmount }),
-            })
+            const res = await sendOnce(`/api/table-sessions/${bill.id}/payments`, { method: "TRANSFER", amount: transferAmount })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { toast.error(data.error || "Failed"); return }
             closeTransfer()
             setEntry("")
             if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
-            toast.success(t.payment_confirmed)
+            if (data.replayed) toast.warning(t.once_replayed)
+            else toast.success(t.payment_confirmed)
             splitPaid(transferAmount)
             await load()
+        } catch {
+            await recheck(transferAmount)
         } finally { setBusy(false) }
     }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requestIdOf } from '@/lib/once'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { getStockMode } from '@/lib/stock-mode-server'
@@ -10,6 +11,11 @@ export async function POST(request: Request) {
 
         if (!ingredientId || !quantity || quantity <= 0) {
             return NextResponse.json({ error: 'Invalid ingredient ID or quantity' }, { status: 400 })
+        }
+
+        const requestId = requestIdOf(body)
+        if (requestId && await prisma.stockTransaction.findUnique({ where: { id: requestId } })) {
+            return NextResponse.json({ replayed: true })
         }
 
         // Get current ingredient
@@ -38,6 +44,7 @@ export async function POST(request: Request) {
             }),
             prisma.stockTransaction.create({
                 data: {
+                    id: requestId,
                     ingredientId,
                     type: 'DEPOSIT',
                     quantity,

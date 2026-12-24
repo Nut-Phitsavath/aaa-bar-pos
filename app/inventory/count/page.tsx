@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { sendOnce } from "@/lib/once"
 import { Input } from "@/components/ui/input"
 import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -149,15 +150,12 @@ export default function StockCountPage() {
                 return [{ ingredientId: r.id, actualStock: line.actual, notes: notes[r.id]?.trim() || undefined, reason: reasons[r.id] }]
             })
 
-            const res = await fetch("/api/inventory/stock-count", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(two ? { counts, store } : { counts }),
-            })
+            const res = await sendOnce("/api/inventory/stock-count", two ? { counts, store } : { counts })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) { notify.error(t.count_failed); return }
 
-            notify.success(t.count_submitted, {
+            if (data.replayed) notify.warn(t.once_replayed)
+            else notify.success(t.count_submitted, {
                 description: t.count_submitted_desc
                     .replace("{counted}", String(data.counted ?? counts.length))
                     .replace("{discrepancies}", String(data.discrepancies ?? 0)),

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { sendOnce } from "@/lib/once"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -43,13 +44,10 @@ export function DeductDialog({ open, onOpenChange, ingredient, onSuccess }: Dedu
     const handleSubmit = async () => {
         setIsLoading(true)
         try {
-            const res = await fetch('/api/inventory/deduct', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ingredientId: ingredient.id, quantity: qtyBase, reason, notes }),
-            })
+            const res = await sendOnce('/api/inventory/deduct', { ingredientId: ingredient.id, quantity: qtyBase, reason, notes })
             if (res.ok) {
-                notify.success(t.deducted, { description: ingredient.name })
+                if ((await res.json()).replayed) notify.warn(t.once_replayed)
+                else notify.success(t.deducted, { description: ingredient.name })
                 handleClose()
                 onSuccess()
             } else {

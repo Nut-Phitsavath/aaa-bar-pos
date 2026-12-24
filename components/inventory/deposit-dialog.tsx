@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { sendOnce } from "@/lib/once"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -41,10 +42,7 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess, intoB
 
         setIsLoading(true)
         try {
-            const res = await fetch('/api/inventory/deposit', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const res = await sendOnce('/api/inventory/deposit', {
                     ingredientId: ingredient.id,
                     // Typed in purchase units, stored in base units. Without
                     // this a delivery of 12 bottles booked in 12 millilitres.
@@ -52,11 +50,11 @@ export function DepositDialog({ open, onOpenChange, ingredient, onSuccess, intoB
                     // Cost stays per purchase unit - it is what the invoice says.
                     cost: cost ? parseFloat(cost) : undefined,
                     notes: notes || undefined
-                })
             })
 
             if (res.ok) {
-                notify.success(t.deposited_successfully, { description: `${quantity} ${ingredient.purchaseUnit} — ${ingredient.name}` })
+                if ((await res.json()).replayed) notify.warn(t.once_replayed)
+                else notify.success(t.deposited_successfully, { description: `${quantity} ${ingredient.purchaseUnit} — ${ingredient.name}` })
                 handleClose()
                 onSuccess()
             } else {
