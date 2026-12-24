@@ -514,6 +514,8 @@ export async function POST(request: Request) {
                 // Same single-tier lookup as the deduction above, so a void
                 // gives back exactly what the sale took.
                 for (const item of oldItems) {
+                    // Voiding this line already gave its stock back.
+                    if (item.voidedAt) continue
                     // Delete this line and voiding one line credits stock the
                     // bar never sold: an undefined menuId filters nothing, so
                     // findMany returns every recipe. Not defensive - load-bearing.

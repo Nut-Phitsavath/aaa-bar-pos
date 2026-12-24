@@ -507,3 +507,13 @@ test('L35 the till that was second is told another till got there first', async 
     await button.tap()
     await expect(till.getByText(/another till/i)).toBeVisible()
 })
+
+test('L36 cancelling a round with one drink already voided gives back only the rest', async ({ api }) => {
+    await newNight(api, null, '2027-05-23')
+    const before = [await stock(api, HK), await stock(api, BL)]
+    const t = await tab(api, 'L36', [{ item: 'Heineken', qty: 2 }, { item: 'Beer Lao', qty: 1 }])
+    const items = (await bill(api, t.sessionId)).orders[0].items
+    await expectStatus(await voidLines(api, t.orderId, [items[0].id]), 200)
+    await expectStatus(await api.post('/api/orders', { data: { id: t.orderId, items, total: 0, subtotal: 0, status: 'CANCELLED', cancellationReason: 'x' } }), 200)
+    expect([await stock(api, HK), await stock(api, BL)]).toEqual(before)
+})
