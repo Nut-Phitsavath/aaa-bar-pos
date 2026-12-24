@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { sendOnce } from "@/lib/once"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
@@ -244,7 +245,7 @@ export default function TabsPage() {
                                     try {
                                         const res = await sendOnce(`/api/customers/${paying.customer.id}/settle-tab`, { amount: Number(amount) })
                                         const data = await res.json().catch(() => ({}))
-                                        if (!res.ok) { toast.error(data.error || "Failed"); return }
+                                        if (!res.ok) { toast.error(refusalText(data.error, t) || "Failed"); return }
                                         if (data.replayed) toast.warning(t.once_replayed)
                                         else toast.success(
                                             data.change > 0

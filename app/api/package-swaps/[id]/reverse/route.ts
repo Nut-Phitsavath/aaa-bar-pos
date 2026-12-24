@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { requireOpenShift } from '@/lib/shift-guard'
 import { decrementStock } from '@/lib/stock'
 import { recomputeOrderTotal, reverseSwap } from '@/lib/swap-charge'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export const dynamic = 'force-dynamic'
  * nothing explaining it. The bill's charge line is struck the same way a void
  * strikes a line, so a round's total is always the sum of what survived.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const user = await getSessionUser()
@@ -64,3 +65,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to reverse' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

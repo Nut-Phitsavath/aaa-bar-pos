@@ -9,6 +9,7 @@ import { placeLinesOnOrder, dropEmptiedRounds } from '@/lib/line-moves'
 // Splitting changes the line count a deal is measured against.
 import { refreshSessionPromo } from '@/lib/session-promo'
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,7 @@ export const dynamic = 'force-dynamic'
  * Refused once money has been taken: a tender belongs to the bill it was taken
  * against, and there is no honest answer to which half of a split it follows.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const user = await getSessionUser()
@@ -233,3 +234,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to split bill' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

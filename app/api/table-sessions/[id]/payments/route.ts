@@ -6,6 +6,7 @@ import { getSessionUser } from '@/lib/auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf, canAcceptPayment } from '@/lib/payments'
 import { closeSessionIfSettled } from '@/lib/settle'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
  * and only counts once BCEL confirms it via the status poll - the same
  * mechanism the walk-in till already uses, untouched.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const body = await request.json()
@@ -137,3 +138,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

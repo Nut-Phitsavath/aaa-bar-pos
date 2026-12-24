@@ -4,8 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { getStockMode } from '@/lib/stock-mode-server'
 import { isAdjustReason } from '@/lib/stock-mode'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
-export async function POST(request: Request) {
+async function post(request: Request) {
     try {
         const body = await request.json()
         const { ingredientId, actualStock, reason, notes } = body
@@ -88,3 +89,5 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Failed to adjust shop stock' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

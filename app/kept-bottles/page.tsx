@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -87,7 +88,7 @@ export default function KeptBottlesPage() {
                 body: JSON.stringify({ sessionId: billId, level }),
             })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) { toast.error(data.error || t.error); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || t.error); return }
             const table = bills.find((x) => x.id === billId)?.label ?? data.table
             toast.success(data.finished ? t.kept_finished_toast.replace("{tag}", pouring.tag) : t.kept_poured_toast.replace("{table}", table))
             setPouring(null)
@@ -103,7 +104,7 @@ export default function KeptBottlesPage() {
             body: JSON.stringify({ action }),
         })
         const data = await res.json().catch(() => ({}))
-        if (!res.ok) { toast.error(data.error || t.error); return }
+        if (!res.ok) { toast.error(refusalText(data.error, t) || t.error); return }
         toast.success(action === "finish"
             ? t.kept_finished_toast.replace("{tag}", b.tag)
             : t.kept_extended_toast.replace("{tag}", b.tag).replace("{date}", day(data.expiresAt)))

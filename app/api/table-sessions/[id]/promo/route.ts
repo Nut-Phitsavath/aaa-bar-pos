@@ -5,6 +5,7 @@ import { refreshSessionPromo } from '@/lib/session-promo'
 import { sessionTotal, sessionBillTotal, canRepricePromo } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { promoWindowBlocker, isStaffPickable } from '@/lib/promotions'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic'
  * money off. The manual discount is the one that needs a name against it,
  * because it is a decision made at the table.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function putOn(request: Request, { params }: { params: Promise<{ id: string }> }) {
     const user = await getSessionUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -95,7 +96,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 /** Take the promotion back off. The bill re-prices to its full amount. */
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function takeOff(request: Request, { params }: { params: Promise<{ id: string }> }) {
     const user = await getSessionUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -133,3 +134,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         return NextResponse.json({ error: 'Failed to remove promotion' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(putOn)
+export const DELETE = oneAtATime(takeOff)

@@ -8,6 +8,7 @@ import { balanceOf } from '@/lib/payments'
 import { DEFAULT_RATE_LAK } from '@/lib/currency'
 import { closeOutTable } from '@/lib/close-out'
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +24,7 @@ export const dynamic = 'force-dynamic'
  * Manager-authorised: letting someone walk out without paying is the same class
  * of decision as comping them.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const { customerId, managerUsername, managerPin } = await request.json()
@@ -128,3 +129,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to open tab' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

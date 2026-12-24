@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
@@ -88,7 +89,7 @@ export function VoidDialog({
                 setApprovalError(data.error === "TOO_MANY_ATTEMPTS" ? t.too_many_attempts : t.invalid_approval)
                 return
             }
-            if (!res.ok) { toast.error(data.error || t.error); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || t.error); return }
             setApproving(false)
             onClose()
             // The last live round went: the server closed the empty bill, so

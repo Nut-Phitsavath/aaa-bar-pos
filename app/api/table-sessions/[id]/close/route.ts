@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { sessionTotal, canCloseSession, sessionBillTotal, isEmptyBill } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { closeSessionIfSettled } from '@/lib/settle'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic'
  * this endpoint took a paymentMethod and closed regardless, which would now
  * mean a table freed with an unpaid balance.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         // ifEmpty: the order screen freeing a table left with nothing on it
@@ -77,3 +78,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to close session' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

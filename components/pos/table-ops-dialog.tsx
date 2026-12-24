@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { sendOnce } from "@/lib/once"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -79,7 +80,7 @@ export function TableOpsDialog({
                     : code === "DESTINATION_NOT_OPEN" ? t.op_destination_closed
                     : code === "DESTINATION_ALREADY_PAID" ? t.op_destination_paid
                     : code === "NO_OPEN_SHIFT" ? t.no_open_shift_exchange
-                        : t.save_failed
+                        : refusalText(code, t) === t.other_till_first ? t.other_till_first : t.save_failed
 
     const run = async (url: string, body: unknown, done: (data: any) => void) => {
         setBusy(true)

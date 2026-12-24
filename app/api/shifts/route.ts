@@ -10,6 +10,7 @@ import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { spawn } from "child_process"
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 // GET /api/shifts?status=OPEN - Get current open shift or all shifts
 export async function GET(request: Request) {
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
 }
 
 // POST /api/shifts - Start a new shift
-export async function POST(request: Request) {
+async function post(request: Request) {
     try {
         const body = await request.json()
 
@@ -92,7 +93,7 @@ function backupAfterShiftClose() {
 }
 
 // PUT /api/shifts - End shift
-export async function PUT(request: Request) {
+async function put(request: Request) {
     try {
         const body = await request.json()
         const { id, actualCash, responsiblePerson, managerUsername, managerPin } = body
@@ -168,3 +169,6 @@ export async function PUT(request: Request) {
         return NextResponse.json({ error: "Error closing shift" }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)
+export const PUT = oneAtATime(put)

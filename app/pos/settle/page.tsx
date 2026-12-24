@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { sendOnce, seenSaved } from "@/lib/once"
 import { useCustomerDisplay } from "@/hooks/use-customer-display"
 import { Button } from "@/components/ui/button"
@@ -133,7 +134,7 @@ function SettleScreen() {
                 ...(promoId ? { body: JSON.stringify({ promoId }) } : {}),
             })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) { toast.error(data.error || t.error); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || t.error); return }
             // A deal can be on and worth nothing yet - the round that meets its
             // minimum may not be rung in - so say which happened rather than
             // letting a £0 saving read as a failure.
@@ -210,7 +211,7 @@ function SettleScreen() {
         try {
             const res = await fetch(`/api/table-sessions/${bill!.id}/min-spend`, { method: "POST" })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) { toast.error(data.error || t.error); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || t.error); return }
             toast.success(t.min_spend_added.replace("{amount}", formatMoney(data.shortfall)))
             await load()
         } finally { setBusy(false) }
@@ -306,7 +307,7 @@ function SettleScreen() {
                     body: JSON.stringify({ method, amount: tendering }),
                 })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) { toast.error(data.error || "Failed"); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || "Failed"); if (res.status === 409) await load(); return }
             setEntry("")
 
             if (method === "CASH") {
@@ -350,7 +351,7 @@ function SettleScreen() {
         try {
             const res = await sendOnce(`/api/table-sessions/${bill.id}/payments`, { method: "TRANSFER", amount: transferAmount })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) { toast.error(data.error || "Failed"); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || "Failed"); if (res.status === 409) await load(); return }
             closeTransfer()
             setEntry("")
             if (data.closed) { setReturnAfterReceipt(true); printSettled(); toast.success(t.session_closed); return }
@@ -395,7 +396,7 @@ function SettleScreen() {
             if (!res.ok) {
                 if (res.status === 403 || res.status === 429) {
                     setApprovalError(data.error === "TOO_MANY_ATTEMPTS" ? t.too_many_attempts : t.invalid_approval)
-                } else { setApproving(null); toast.error(data.error || "Failed") }
+                } else { setApproving(null); toast.error(refusalText(data.error, t) || "Failed"); if (res.status === 409) await load() }
                 return
             }
             setApproving(null); setDiscountOpen(false); setTabCustomerId("")

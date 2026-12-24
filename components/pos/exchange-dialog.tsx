@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { sendOnce } from "@/lib/once"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -184,7 +185,7 @@ export function ExchangeDialog({
                     : code === "NO_OPEN_SHIFT" ? t.no_open_shift_exchange
                             : code === "REPLACEMENT_REQUIRED" ? t.replacement_required
                                 : code === "UNPRICED_ITEM" ? t.set_price_before_selling
-                        : t.save_failed
+                        : refusalText(code, t) === t.other_till_first ? t.other_till_first : t.save_failed
 
     const visible = query
         ? menu.filter((m) =>

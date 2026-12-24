@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { isConfirmed } from '@/lib/payments'
 import { canMerge } from '@/lib/table-ops'
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic'
  * taken against, and moving rounds out from under it would leave a payment
  * explaining a total that no longer exists.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const user = await getSessionUser()
@@ -99,3 +100,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to merge tables' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

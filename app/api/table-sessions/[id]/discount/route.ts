@@ -5,6 +5,7 @@ import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { billTotalOf, balanceOf, canDiscount } from '@/lib/payments'
 import { closeSessionIfSettled } from '@/lib/settle'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic'
  * the approving manager's id stays on the session so the report can name who
  * signed it off.
  */
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function put(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const { discountType, discountValue, managerUsername, managerPin } = await request.json()
@@ -101,3 +102,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         return NextResponse.json({ error: 'Failed to apply discount' }, { status: 500 })
     }
 }
+
+export const PUT = oneAtATime(put)

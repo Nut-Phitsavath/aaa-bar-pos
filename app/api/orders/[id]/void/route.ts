@@ -10,6 +10,7 @@ import { refreshSessionPromo } from '@/lib/session-promo'
 import { now as clockNow } from '@/lib/clock'
 import { isEmptyBill } from '@/lib/sessions'
 import { closeSessionIfSettled } from '@/lib/settle'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +30,7 @@ export const dynamic = 'force-dynamic'
  * Settings (lib/voids voidNeedsManager). Either way every void carries the name
  * of who struck it, which is what makes the report worth reading.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const { itemIds, reason, note, managerUsername, managerPin } = await request.json()
@@ -177,3 +178,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to void' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

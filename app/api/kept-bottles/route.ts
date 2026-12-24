@@ -5,6 +5,7 @@ import { holdsWholeBottle, nextTag, KEEP_DAYS } from '@/lib/kept-bottles'
 import { now as clockNow } from '@/lib/clock'
 import { componentIndex } from '@/lib/packages'
 import { sellableMenus } from '@/lib/packages-db'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,7 @@ export async function GET() {
  * line that holds no whole bottle, was voided, or is already on the shelf, so
  * one bottle can never be kept twice.
  */
-export async function POST(request: Request) {
+async function post(request: Request) {
     try {
         const user = await getSessionUser()
         if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -86,3 +87,5 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Failed to keep bottle' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

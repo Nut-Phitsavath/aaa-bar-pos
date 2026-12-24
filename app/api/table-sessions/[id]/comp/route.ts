@@ -6,6 +6,7 @@ import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
 import { closeSessionIfSettled } from '@/lib/settle'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic'
  *
  * Manager-authorised, and the approving manager's id stays on the payment.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const { managerUsername, managerPin } = await request.json()
@@ -94,3 +95,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to comp bill' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

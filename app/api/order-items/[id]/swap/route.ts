@@ -10,6 +10,7 @@ import {
 import { sellableMenus } from '@/lib/packages-db'
 import { requireOpenShift } from '@/lib/shift-guard'
 import { EXCHANGE_CHARGE, recomputeOrderTotal } from '@/lib/swap-charge'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -106,7 +107,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
  * replacement arrives as its own charged line rather than by quietly editing
  * the price of something the customer already agreed to.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const user = await getSessionUser()
@@ -284,3 +285,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to swap' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

@@ -9,6 +9,7 @@ import { ManagerApproval } from "@/components/manager-approval"
 import { NumberPad } from "@/components/number-pad"
 import { useShift } from "@/components/shift-provider"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { notify } from "@/components/ui/sonner"
 
 interface ShiftDialogProps {
@@ -78,7 +79,7 @@ export function ShiftDialog({ open, onOpenChange }: ShiftDialogProps) {
                 return
             }
             setApproving(false)
-            notify.error(err.error || t.open_shift_failed)
+            notify.error(refusalText(err.error, t) || t.open_shift_failed)
         } catch (e) {
             setApproving(false)
             notify.error(t.open_shift_error)

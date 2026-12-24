@@ -12,6 +12,7 @@ import { printRound } from '@/lib/printers'
 import { isCounter } from '@/lib/counter'
 import { now as clockNow } from '@/lib/clock'
 import { recipeCost } from '@/lib/pour-cost'
+import { queued } from '@/lib/one-at-a-time'
 
 // Force dynamic to prevent caching issues with Orders
 export const dynamic = 'force-dynamic'
@@ -251,7 +252,12 @@ export async function POST(request: Request) {
 
         // --- EXECUTION PHASE (Transaction) ---
 
-        const result = await prisma.$transaction(async (tx) => {
+        const result = await queued(() => prisma.$transaction(async (tx) => {
+            if (sessionId && status !== 'CANCELLED') {
+                const now = await tx.tableSession.findUnique({ where: { id: sessionId }, select: { status: true } })
+                if (now?.status === 'CLOSED') return null
+            }
+
             // 1. Determine Order Number
             let orderNumber = ""
             let tableOrderNumber: number | null = null
@@ -580,7 +586,8 @@ export async function POST(request: Request) {
             if (sessionId) await refreshSessionPromo(tx as any, sessionId)
 
             return savedOrder
-        })
+        }))
+        if (!result) return NextResponse.json({ error: 'SESSION_ALREADY_CLOSED' }, { status: 409 })
 
         // The paper, once the round is safely saved (req #11).
         //

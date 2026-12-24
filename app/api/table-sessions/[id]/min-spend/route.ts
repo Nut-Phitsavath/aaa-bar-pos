@@ -5,6 +5,7 @@ import { sessionBillTotal } from '@/lib/sessions'
 import { minSpendShortfall, hasMinSpendCharge, MIN_SPEND_LINE } from '@/lib/min-spend'
 import { recomputeOrderTotal } from '@/lib/swap-charge'
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic'
  * Recomputed from the bill rather than trusted from the request: the screen
  * that asked may have been looking at a total another device has since moved.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const user = await getSessionUser()
@@ -116,3 +117,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to charge minimum spend' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

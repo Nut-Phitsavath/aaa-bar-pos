@@ -9,6 +9,7 @@ import { placeLinesOnOrder, dropEmptiedRounds } from '@/lib/line-moves'
 // Moving drinks changes the line count a deal is measured against, on BOTH bills.
 import { refreshSessionPromo } from '@/lib/session-promo'
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +27,7 @@ export const dynamic = 'force-dynamic'
  * the operation that closes the emptied bill rather than leaving an open one
  * worth nothing on the floor.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const user = await getSessionUser()
@@ -191,3 +192,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to send items' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

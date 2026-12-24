@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { outstandingForCustomer } from '@/lib/customer-tabs'
 import { allocateOldestFirst } from '@/lib/tabs'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic'
  * payment row, and a tab payment spanning four bills is four rows; that is
  * worth doing, but it is a different shape and not what is being asked for.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const body = await request.json()
@@ -104,3 +105,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to take payment' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)

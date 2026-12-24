@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useTranslation } from "@/hooks/use-translation"
+import { refusalText } from "@/lib/other-till"
 import { Header } from "@/components/header"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -223,7 +224,7 @@ export default function BillsPage() {
                 return
             }
             setPending(null)
-            if (!res.ok) { toast.error(data.error || t.error); return }
+            if (!res.ok) { toast.error(refusalText(data.error, t) || t.error); return }
             toast.success(pending.kind === "REOPEN" ? t.reopen_bill : t.refunded)
             setReasonText(""); setRefundReason(null)
             await Promise.all([load(), checkShiftStatus()])

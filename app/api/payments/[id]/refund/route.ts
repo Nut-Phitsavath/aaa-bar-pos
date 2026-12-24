@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { verifyManager } from '@/lib/manager-auth'
 import { canRefund } from '@/lib/bill-operations'
 import { now as clockNow } from '@/lib/clock'
+import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic'
  * that money, and pretending otherwise in the drawer count would make the
  * reconciliation disagree with the bank.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function post(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
         const { managerUsername, managerPin, reason } = await request.json()
@@ -96,3 +97,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Failed to refund' }, { status: 500 })
     }
 }
+
+export const POST = oneAtATime(post)
