@@ -77,8 +77,8 @@ export async function keypad(page: Page, digits: string): Promise<void> {
 }
 
 /** Nothing reaches past the screen, and every control is at least 44px. Only the top dialog when one is open.
-    With cutOff, a control below the fold
-    must be in something that scrolls, and no button's text may spill out of it. */
+    No button's text spills out of
+    it. With cutOff, a control below the fold must be in something that scrolls. */
 export async function fitsTill(page: Page, name: string, cutOff = false) {
     // Let sheets and dialogs finish sliding in. Bounded: the floor has animations that never settle.
     await page.evaluate(() => Promise.race([new Promise((r) => setTimeout(r, 1500)), Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))]))
@@ -100,7 +100,7 @@ export async function fitsTill(page: Page, name: string, cutOff = false) {
                 while (p && !(/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1)) p = p.parentElement
                 if (!p) out.push(`cut off: ${label(el)}`)
             }
-            if (cutOff && el.matches('button') && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY === 'visible') out.push(`text spills: ${label(el)}`)
+            if (el.matches('button') && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY === 'visible') out.push(`text spills: ${label(el)}`)
         }
         if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways')
         return out

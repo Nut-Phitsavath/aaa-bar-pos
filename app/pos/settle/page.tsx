@@ -580,7 +580,7 @@ function SettleScreen() {
                 <button
                     onClick={() => { setSplit(null); setEntry(""); setChoosingSplit(true) }}
                     disabled={busy || bill.balance <= 0}
-                    className={`flex-1 ${side} flex flex-col items-center justify-center gap-1.5 px-2 leading-[1.4] disabled:opacity-40 ${split || choosingSplit
+                    className={`flex-1 ${side} flex flex-col max-sm:flex-row items-center justify-center gap-1.5 px-2 leading-[1.4] disabled:opacity-40 ${split || choosingSplit
                         ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
                         : ""}`}
                 >
