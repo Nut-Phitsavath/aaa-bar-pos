@@ -24,8 +24,8 @@ export async function sendOnce(url: string, body: object): Promise<Response> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, requestId: id }),
     })
-    // A 5xx may have saved, so its id stays.
-    if (res.status < 500) localStorage.removeItem(slot)
+    // A 5xx may have saved, and a refused sign-in says nothing about an earlier try, so the id stays.
+    if (res.status < 500 && res.status !== 401 && res.status !== 403) localStorage.removeItem(slot)
     return res
 }
 

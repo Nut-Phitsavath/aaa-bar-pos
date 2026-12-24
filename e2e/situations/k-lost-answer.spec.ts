@@ -53,6 +53,31 @@ test('K1 cash: a repeated tap is recorded once, the next guest paying the same s
     await expect.poll(() => amounts(api, sessionId)).toEqual([60, 60])
 })
 
+test('K11 cash: a retry answered "signed out" does not make the next press a new payment', async ({ api, till }) => {
+    const { sessionId } = await tableWith(api, 'K11', '2027-03-11', [{ item: 'Heineken', qty: 4 }])
+    await till.goto(`/pos/settle?session=${sessionId}`)
+    const cash = till.getByRole('button', { name: 'Cash', exact: true })
+    await keypad(till, '60')
+    let posts = 0
+    await till.route('**/payments', async (r: any) => {
+        if (r.request().method() !== 'POST') return r.continue()
+        posts++
+        if (posts === 1) { await r.fetch(); return r.abort() }
+        if (posts === 2) return r.fulfill({ status: 401, json: { error: 'Not signed in' } })
+        return r.continue()
+    })
+    const online = await offline(till, sessionId)
+    await cash.tap()
+    await online()
+    await expect(cash).toBeEnabled()
+    await cash.tap()
+    await expect.poll(() => posts).toBe(2)
+    await expect(cash).toBeEnabled()
+    await cash.tap()
+    await expect(till.getByText(AGAIN)).toBeVisible()
+    expect(await amounts(api, sessionId)).toEqual([60])
+})
+
 test('K2 cash: after a lost answer the bill shows the payment, after a reload too', async ({ api, till }) => {
     const { sessionId } = await tableWith(api, 'K2', '2027-03-02', [{ item: 'Heineken', qty: 4 }])
     await till.goto(`/pos/settle?session=${sessionId}`)
