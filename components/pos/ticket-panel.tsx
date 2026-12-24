@@ -142,7 +142,7 @@ export function TicketPanel({
             onSend={hasPending ? () => void flush() : undefined}
             busy={busy}
         >
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto">
                 {rounds.length === 0 && !hasPending && (
                     <p className="text-center text-sm text-slate-400 py-10">{t.no_orders_yet}</p>
                 )}
@@ -363,7 +363,7 @@ export function TicketPanel({
                 )}
             </div>
 
-            <footer className="border-t border-slate-200 p-3 space-y-2">
+            <footer className="border-t border-slate-200 p-3 space-y-2 till-side:min-h-0 till-side:overflow-y-auto till-side:border-t-0 till-side:border-l">
                 {bill.discount > 0 && (
                     <div className="flex justify-between text-xs text-rose-600">
                         <span>{t.apply_discount}</span>
@@ -388,7 +388,7 @@ export function TicketPanel({
                     </p>
                 )}
 
-                <div className="grid grid-cols-3 max-sm:grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-3 max-sm:grid-cols-2 till-side:grid-cols-2 gap-2 pt-1">
                     {/* Move, merge and split (req #2). One door for the three,
                         because they are the same thought - "this bill is not
                         shaped like the room any more" - and the footer already
@@ -412,7 +412,7 @@ export function TicketPanel({
                         {t.print_bill}
                     </Button>
                     <Button
-                        className="h-12 max-sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className="h-12 max-sm:col-span-2 till-side:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white"
                         disabled={busy || bill.balance + pendingTotal <= 0}
                         onClick={thenDo(() => router.push(`/pos/settle?session=${bill.id}`))}
                     >
@@ -486,14 +486,25 @@ export function TicketPanel({
     )
 }
 
-const PHONE = "(max-width: 639px)"
-const watchPhone = (onChange: () => void) => {
-    const query = window.matchMedia(PHONE)
-    query.addEventListener("change", onChange)
-    return () => query.removeEventListener("change", onChange)
+/** Narrower or shorter than a desktop till. Keep in step with the till-* variants in globals.css. */
+const SHELLS = {
+    phone: "(max-width: 639px)",
+    side: "(min-width: 640px) and (max-width: 1023px) and (max-height: 500px) and (orientation: landscape)",
+    mid: "(min-width: 640px) and (max-width: 819px)",
+}
+type Shell = keyof typeof SHELLS | "column"
+/** The first match wins, so a short landscape screen is "side" before it is "mid". */
+const readShell = (): Shell =>
+    (Object.keys(SHELLS) as (keyof typeof SHELLS)[]).find((k) => window.matchMedia(SHELLS[k]).matches) ?? "column"
+const watchShell = (onChange: () => void) => {
+    const queries = Object.values(SHELLS).map((q) => window.matchMedia(q))
+    queries.forEach((q) => q.addEventListener("change", onChange))
+    return () => queries.forEach((q) => q.removeEventListener("change", onChange))
 }
 
-/** The bill: a column beside the menu; on a phone a bar that opens it as a sheet. */
+/** The bill: a column beside the menu. Smaller screens get a button that opens it
+    as a sheet: from the bottom on a phone, from the right on a small tablet, and
+    over the whole screen in two columns on a phone held sideways. */
 function BillShell({ count, total, onSend, busy, children }: {
     count: number
     total: number
@@ -503,9 +514,9 @@ function BillShell({ count, total, onSend, busy, children }: {
     children: React.ReactNode
 }) {
     const { t } = useTranslation()
-    const phone = useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches, () => false)
+    const shell = useSyncExternalStore(watchShell, readShell, () => "column" as Shell)
 
-    if (!phone) {
+    if (shell === "column") {
         return (
             <div className="w-[440px] xl:w-[520px] flex flex-col bg-white border-l border-slate-200 shrink-0">
                 {children}
@@ -515,10 +526,10 @@ function BillShell({ count, total, onSend, busy, children }: {
 
     return (
         <Sheet>
-            <div className="flex gap-2 shrink-0 border-t border-slate-200 bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="flex gap-2 shrink-0 border-t border-slate-200 bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] till-side:w-40 till-side:flex-col till-side:border-t-0">
                 <SheetTrigger asChild>
-                    <button className="flex-1 min-w-0 min-h-14 flex items-center justify-between gap-2 rounded-lg bg-slate-900 text-white px-3 py-1">
-                        <span className="text-left leading-normal">
+                    <button className="flex-1 min-w-0 min-h-14 flex items-center justify-between gap-2 rounded-lg bg-slate-900 text-white px-3 py-1 till-side:flex-col till-side:justify-center">
+                        <span className="text-left till-side:text-center leading-normal">
                             <span className="block text-xs text-slate-300">{t.view_bill}</span>
                             <span className="block font-bold tabular-nums">{count} {t.items}</span>
                         </span>
@@ -527,7 +538,7 @@ function BillShell({ count, total, onSend, busy, children }: {
                 </SheetTrigger>
                 {onSend && (
                     <Button
-                        className="h-auto min-w-20 text-base font-bold bg-amber-600 hover:bg-amber-700 text-amber-950"
+                        className="h-auto min-w-20 till-side:h-16 text-base font-bold bg-amber-600 hover:bg-amber-700 text-amber-950"
                         disabled={busy}
                         onClick={onSend}
                     >
@@ -536,20 +547,27 @@ function BillShell({ count, total, onSend, busy, children }: {
                 )}
             </div>
             <SheetContent
-                side="bottom"
+                side={shell === "phone" ? "bottom" : "right"}
+                data-side={shell === "phone" ? "bottom" : "right"}
                 aria-describedby={undefined}
                 // Only its own backdrop closes it: the note editor opens above it from
                 // outside this tree, and a tap there must not take the bill away.
                 onInteractOutside={(e) => {
                     if (!(e.target as Element).closest('[data-slot="sheet-overlay"]')) e.preventDefault()
                 }}
-                className="h-[92dvh] gap-0 rounded-t-2xl overflow-hidden [&>button]:top-1.5 [&>button]:right-2 [&>button]:grid [&>button]:place-items-center"
+                className={`${SHEET[shell]} gap-0 overflow-hidden [&>button]:top-1.5 [&>button]:right-2 [&>button]:grid [&>button]:place-items-center`}
             >
-                <SheetHeader className="h-14 justify-center border-b border-slate-200 py-0">
+                <SheetHeader className="h-14 shrink-0 justify-center border-b border-slate-200 py-0 till-side:col-span-2">
                     <SheetTitle className="leading-[1.7]">{t.bill}</SheetTitle>
                 </SheetHeader>
                 {children}
             </SheetContent>
         </Sheet>
     )
+}
+
+const SHEET = {
+    phone: "h-[92dvh] rounded-t-2xl",
+    mid: "w-[26rem] sm:max-w-none",
+    side: "w-full sm:max-w-none grid grid-cols-[minmax(0,1fr)_18rem] grid-rows-[3.5rem_minmax(0,1fr)]",
 }

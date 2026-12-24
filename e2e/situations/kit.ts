@@ -76,6 +76,39 @@ export async function keypad(page: Page, digits: string): Promise<void> {
     for (const d of digits) await page.getByRole('button', { name: d, exact: true }).first().tap()
 }
 
+/** Nothing reaches past the screen, and every control is at least 44px. Only the top dialog when one is open.
+    With cutOff, a control below the fold
+    must be in something that scrolls, and no button's text may spill out of it. */
+export async function fitsTill(page: Page, name: string, cutOff = false) {
+    // Let sheets and dialogs finish sliding in. Bounded: the floor has animations that never settle.
+    await page.evaluate(() => Promise.race([new Promise((r) => setTimeout(r, 1500)), Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))]))
+    const faults = await page.evaluate((cutOff) => {
+        const out: string[] = []
+        const label = (el: Element) => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || el.textContent || (el as HTMLInputElement).placeholder || '').trim().slice(0, 30)}"`
+        const root = [...document.querySelectorAll('[role=dialog]')].pop() ?? document.body
+        for (const el of root.querySelectorAll<HTMLElement>('*')) {
+            if (el.closest('[data-sonner-toaster], nextjs-portal, .sr-only')) continue
+            const r = el.getBoundingClientRect()
+            if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue
+            if (r.right > innerWidth + 1 || r.left < -1) out.push(`off the side: ${label(el)}`)
+            const x = getComputedStyle(el).overflowX
+            if ((x === 'auto' || x === 'scroll') && el.scrollWidth > el.clientWidth + 1) out.push(`scrolls sideways: ${label(el)}`)
+            if (el.matches('button:not([role=switch], [role=checkbox]), input:not([type=checkbox], [type=radio]), [role=combobox]') && (r.width < 43.5 || r.height < 43.5))
+                out.push(`small: ${label(el)} ${Math.round(r.width)}x${Math.round(r.height)}`)
+            if (cutOff && el.matches('button, input') && (r.bottom > innerHeight + 1 || r.top < -1)) {
+                let p = el.parentElement
+                while (p && !(/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1)) p = p.parentElement
+                if (!p) out.push(`cut off: ${label(el)}`)
+            }
+            if (cutOff && el.matches('button') && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY === 'visible') out.push(`text spills: ${label(el)}`)
+        }
+        if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways')
+        return out
+    }, cutOff)
+    await page.screenshot({ path: `test-results/till-${name}-${page.viewportSize()!.width}x${page.viewportSize()!.height}.png` })
+    expect.soft(faults, name).toEqual([])
+}
+
 // --- the night ------------------------------------------------------------
 
 /** Opens the night's shift (manager PIN). Reuses one that is already open. */
