@@ -101,12 +101,26 @@ const MenuCard = memo(function MenuCard({ item, index, onClick }: {
 const SEND_AFTER_IDLE_MS = 30_000
 
 /** The cart minus what was just sent, by quantity per line. */
-function takeSent<L extends { id: string; quantity: number }>(cart: L[], sent: L[]): L[] {
+function takeSent<L extends { id: string; quantity: number }>(cart: L[], sent: { id: string; quantity: number }[]): L[] {
   const gone = new Map(sent.map((l) => [l.id, l.quantity]))
   return cart.flatMap((l) => {
     const left = l.quantity - (gone.get(l.id) ?? 0)
     return left > 0 ? [left === l.quantity ? l : { ...l, quantity: left }] : []
   })
+}
+
+/* A send that got no answer may still have saved. Its order id and lines stay
+   here until the bill shows whether it did, so they never go a second time. */
+type Unanswered = { id: string; lines: { id: string; quantity: number }[] }
+const unansweredKey = (sessionId: string) => `pos_unanswered:${sessionId}`
+const unanswered = (sessionId: string): Unanswered | null =>
+  JSON.parse(localStorage.getItem(unansweredKey(sessionId)) ?? "null")
+
+/** True once per send: whoever claims it takes its lines off the cart. */
+function claim(sessionId: string, orderId: string) {
+  if (unanswered(sessionId)?.id !== orderId) return false
+  localStorage.removeItem(unansweredKey(sessionId))
+  return true
 }
 
 const pendingEmptyClose = new Map<string, ReturnType<typeof setTimeout>>()
@@ -566,6 +580,20 @@ function POSPageInner() {
   }, [sessionIdParam])
   const sendingRef = useRef(false)
 
+  /** Take sent lines off the bill they came from, on screen or not. */
+  const dropSent = useCallback((sessionId: string, sent: Unanswered["lines"]) => {
+    // The screen only if this bill is still on it: after a bill switch the
+    // screen holds the other bill, whose lines can share these ids.
+    if (sessionId === onScreenRef.current) {
+      setCart((prev) => takeSent(prev, sent))
+      return
+    }
+    const stored = localStorage.getItem(cartKey(sessionId))
+    const rest = stored ? takeSent(JSON.parse(stored) as CartItem[], sent) : []
+    if (rest.length) localStorage.setItem(cartKey(sessionId), JSON.stringify(rest))
+    else localStorage.removeItem(cartKey(sessionId))
+  }, [])
+
   /** Send these lines to that bill as one round. True when saved or nothing to send. */
   const sendLines = useCallback(async (sessionId: string, lines: CartItem[]): Promise<boolean> => {
     if (lines.length === 0) return true
@@ -575,15 +603,31 @@ function POSPageInner() {
     const waiter = waiterRef.current
     if (!waiter) { toast.error(t.waiter_required); return false }
 
-    // The server reprices every line; a table round carries no promo or loyalty.
-    const subtotal = Math.round(lines.reduce((sum, i) => sum + i.price * i.quantity, 0))
     sendingRef.current = true
     setIsProcessing(true)
     try {
+      const earlier = unanswered(sessionId)
+      if (earlier) {
+        const check = await fetch(`/api/table-sessions/${sessionId}`)
+        if (!check.ok) throw new Error("cannot read the bill")
+        const saved = ((await check.json()).orders as { id: string }[]).some((o) => o.id === earlier.id)
+        if (claim(sessionId, earlier.id) && saved) {
+          dropSent(sessionId, earlier.lines)
+          lines = takeSent(lines, earlier.lines)
+          if (lines.length === 0) return true
+        }
+      }
+
+      // The server reprices every line; a table round carries no promo or loyalty.
+      const subtotal = Math.round(lines.reduce((sum, i) => sum + i.price * i.quantity, 0))
+      // Not randomUUID: a till on plain http over the LAN does not have it.
+      const orderId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+      localStorage.setItem(unansweredKey(sessionId), JSON.stringify({ id: orderId, lines: lines.map(({ id, quantity }) => ({ id, quantity })) }))
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: orderId,
           sessionId,
           waiterId: waiter,
           status: "SENT",
@@ -610,19 +654,10 @@ function POSPageInner() {
         // these came from may no longer be the one on screen.
         // By quantity, not by line: a line id is drink + options, so a second
         // Tiger tapped mid-flight is the same line at x2 and one of them is unsent.
-        // The screen only if this bill is still on it: after a bill switch the
-        // screen holds the other bill, whose lines can share these ids.
-        if (sessionId === onScreenRef.current) {
-          setCart((prev) => takeSent(prev, lines))
-          await loadSession()
-        } else {
-          const stored = localStorage.getItem(cartKey(sessionId))
-          const rest = stored ? takeSent(JSON.parse(stored) as CartItem[], lines) : []
-          if (rest.length) localStorage.setItem(cartKey(sessionId), JSON.stringify(rest))
-          else localStorage.removeItem(cartKey(sessionId))
-          // The floor read this table before the round landed; have it re-read now.
-          window.dispatchEvent(new Event(TABLES_CHANGED_EVENT))
-        }
+        if (claim(sessionId, orderId)) dropSent(sessionId, lines)
+        if (sessionId === onScreenRef.current) await loadSession()
+        // The floor read this table before the round landed; have it re-read now.
+        else window.dispatchEvent(new Event(TABLES_CHANGED_EVENT))
         toast.success(t.order_sent)
 
         // A docket that never printed is food nobody is making. The round is
@@ -634,6 +669,8 @@ function POSPageInner() {
         }
         return true
       }
+      // A refusal saved nothing. A 5xx may have, so that one stays to be checked.
+      if (res.status < 500) claim(sessionId, orderId)
       const err = await res.json().catch(() => ({}))
       toast.error(err.error || "Failed to send order")
       return false
@@ -644,13 +681,22 @@ function POSPageInner() {
       sendingRef.current = false
       setIsProcessing(false)
     }
-  }, [loadSession, t])
+  }, [loadSession, dropSent, t])
 
   /** Send the new lines on the bill on screen; Print, Settle and Table call this first. */
   const flush = useCallback(
     () => (sessionIdParam ? sendLines(sessionIdParam, cart) : Promise.resolve(true)),
     [sessionIdParam, cart, sendLines]
   )
+
+  // The bill shows a round whose send got no answer: it did go.
+  useEffect(() => {
+    if (!sessionIdParam || session?.id !== sessionIdParam || cartOwner !== sessionIdParam) return
+    const lost = unanswered(sessionIdParam)
+    if (lost && session.orders.some((o) => o.id === lost.id) && claim(sessionIdParam, lost.id)) {
+      dropSent(sessionIdParam, lost.lines)
+    }
+  }, [session, sessionIdParam, cartOwner, dropSent])
 
   // Samba-style: leaving the bill sends what was tapped on it. Declared after
   // the empty-close effect on purpose - cleanups run in order, so that check

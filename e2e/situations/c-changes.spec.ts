@@ -180,8 +180,12 @@ test('C4e the send fails on leaving: the lines are still there on return', async
     const sessionId = await onTable(api, till, 'C4e', '2026-12-30')
     await tapItem(till, 'Tiger')
     await till.route('**/api/orders', (r: any) => r.request().method() === 'POST' ? r.abort() : r.continue())
+    // The floor is on screen before the send has failed; unblocking then would let it through.
+    const failed = till.waitForEvent('requestfailed', (r: any) => r.url().endsWith('/api/orders') && r.method() === 'POST')
     await leave(till)
     await expect(till).toHaveURL(/\/tables/)
+    await failed
+    await expect(till.getByText('Failed to send order')).toBeVisible()
     await till.unroute('**/api/orders')
     await till.goto(`/pos?session=${sessionId}`)
     await expect(till.getByText('NEW', { exact: true }).first()).toBeVisible()
@@ -437,4 +441,48 @@ test('C11 Table > Send and Merge name each half of a split table (S-C11a-a, S-C1
         await expect(till.getByRole('dialog').getByText('S-C11a-a', { exact: true })).toBeVisible()
         await expect(till.getByRole('dialog').getByText('S-C11a-b', { exact: true })).toBeVisible()
     }
+})
+
+/** The next send reaches the server, and the till never hears back. */
+async function loseOneAnswer(till: any) {
+    let lost = false
+    await till.route('**/api/orders', async (r: any) => {
+        if (lost || r.request().method() !== 'POST') return r.continue()
+        lost = true
+        await r.fetch()
+        await r.abort()
+    })
+}
+
+test('C4j a round saved without an answer is not sent again on return', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4j', '2026-12-30')
+    await tapItem(till, 'Tiger')
+    await loseOneAnswer(till)
+    await leave(till)
+    await expect(till.getByText('Failed to send order')).toBeVisible()
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(55)
+    await till.goto(`/pos?session=${sessionId}`)
+    await expect(till.getByRole('button', { name: /Settle/ })).toBeEnabled() // the bill has loaded
+    await expect(till.getByText('NEW', { exact: true })).toHaveCount(0)
+    await till.clock.runFor(30_000)
+    await till.waitForTimeout(1500)
+    expect((await liveRounds(api, sessionId)).length).toBe(1)
+    expect((await bill(api, sessionId)).total).toBe(55)
+})
+
+test('C4k a tap after a lost answer sends only the new drink', async ({ api, till }) => {
+    const sessionId = await onTable(api, till, 'C4k', '2026-12-30')
+    await tapItem(till, 'Tiger')
+    await loseOneAnswer(till)
+    // Leave before the till has re-read the bill, so the send itself has to notice.
+    await till.route('**/api/table-sessions/*', (r: any) => r.abort())
+    await till.clock.runFor(30_000)
+    await expect(till.getByText('Failed to send order')).toBeVisible()
+    await till.unroute('**/api/table-sessions/*')
+    await tapItem(till, 'Tiger')
+    await leave(till)
+    await expect.poll(async () => (await bill(api, sessionId)).total).toBe(110)
+    await till.waitForTimeout(1500)
+    expect((await bill(api, sessionId)).total).toBe(110)
+    expect((await liveRounds(api, sessionId)).length).toBe(2)
 })
