@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react"
+import { useRefresh } from "@/hooks/use-refresh"
 
 // Types
 export type ShiftStatus = "OPEN" | "CLOSED" | "LOADING"
@@ -57,15 +58,18 @@ export function ShiftProvider({ children }: { children: ReactNode }) {
                     setTransferPayments(null)
                     setTransferCount(null)
                 }
-            } else {
+            } else if (res.status === 401) {
                 setStatus("CLOSED")
                 setActiveShiftId(null)
             }
+            // Anything else says nothing about the shift: keep the last answer.
         } catch (e) {
             console.error("Failed to check shift status", e)
-            setStatus("CLOSED")
         }
     }
+
+    // Another device may open or close the shift.
+    useRefresh(checkShiftStatus, 10000)
 
     useEffect(() => {
         checkShiftStatus()
