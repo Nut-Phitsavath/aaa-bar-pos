@@ -7,6 +7,8 @@ import { TicketPanel, type TicketBill } from "@/components/pos/ticket-panel"
 import { BillQrPicker, useBillQrChoices, type BillQrPick } from "@/components/pos/bill-qr-picker"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { cartKey, COUNTER_CART_KEY } from "@/lib/cart-storage"
+import { useRefresh } from "@/hooks/use-refresh"
+import { refusalText } from "@/lib/other-till"
 import { isLeftEmpty, TABLES_CHANGED_EVENT, freeingBills } from "@/lib/empty-bill"
 import { SessionBanner, type Waiter } from "@/components/session-banner"
 import { Card } from "@/components/ui/card"
@@ -224,6 +226,13 @@ function POSPageInner() {
     if (!sessionIdParam) router.replace("/tables")
   }, [sessionIdParam, router])
   const [session, setSession] = useState<TicketBill | null>(null)
+  // Its own effect below: `t` is new on every render, so `loadSession` must not depend on it.
+  const [lostLines, setLostLines] = useState("")
+  useEffect(() => {
+    if (!lostLines) return
+    setLostLines("")
+    toast.warning(t.bill_closed_unsent.replace("{items}", lostLines), { duration: Infinity, closeButton: true })
+  }, [lostLines, t])
   /** Lines this table was already served minutes ago, pending a yes or no. */
   const [receiptSrc, setReceiptSrc] = useState<string | null>(null)
   const [waiters, setWaiters] = useState<Waiter[]>([])
@@ -233,10 +242,17 @@ function POSPageInner() {
     if (!sessionIdParam) { setSession(null); return }
     try {
       const res = await fetch(`/api/table-sessions/${sessionIdParam}`)
-      if (!res.ok) { router.push("/tables"); return }
+      // A busy or restarting server is not a reason to leave the table.
+      if (!res.ok) { if (res.status < 500) router.push("/tables"); return }
       const data = await res.json()
       // Someone settled this bill on another device while we were standing here.
-      if (data.status === "CLOSED") { router.push("/tables"); return }
+      if (data.status === "CLOSED") {
+        // Drinks still unsent on this device never reached it: name them.
+        const unsent: CartItem[] = JSON.parse(localStorage.getItem(cartKey(sessionIdParam)) || "[]")
+        if (unsent.length) setLostLines(unsent.map((i) => `${i.quantity} x ${i.localName || i.name}`).join(", "))
+        router.push("/tables")
+        return
+      }
       // The whole bill, not a summary: the ticket panel shows every submitted
       // round on this screen so ordering and checking are one place.
       setSession(data)
@@ -267,11 +283,7 @@ function POSPageInner() {
   // navigated away and back. Harmless with one till, wrong the moment there are
   // three - and unsent lines live in the local cart, so a refresh cannot
   // disturb what the person at this till is halfway through typing.
-  useEffect(() => {
-    if (!sessionIdParam) return
-    const poll = setInterval(() => { loadSession() }, 5000)
-    return () => clearInterval(poll)
-  }, [sessionIdParam, loadSession])
+  useRefresh(() => { if (sessionIdParam) loadSession() }, 5000)
 
   useEffect(() => {
     if (!sessionIdParam) return
@@ -672,7 +684,7 @@ function POSPageInner() {
       // A refusal saved nothing. A 5xx may have, so that one stays to be checked.
       if (res.status < 500) claim(sessionId, orderId)
       const err = await res.json().catch(() => ({}))
-      toast.error(err.error || "Failed to send order")
+      toast.error(refusalText(err.error, t) || "Failed to send order")
       return false
     } catch {
       toast.error("Failed to send order")
@@ -867,6 +879,16 @@ function POSPageInner() {
   useEffect(() => {
     fetchMenuItems()
   }, [])
+
+  // Another device may switch a drink off or change a price. Only the cards are
+  // re-read: a drink already tapped into the cart is never dropped unasked.
+  useRefresh(async () => {
+    const res = await fetch('/api/menu?availableOnly=true').catch(() => null)
+    if (!res?.ok) return
+    const data = await res.json()
+    setMenuItems((prev) => JSON.stringify(prev) === JSON.stringify(data) ? prev : data)
+    setCategories(["All", ...Array.from(new Set(data.map((i: any) => i.category))) as string[]])
+  }, 30000)
 
   const fetchMenuItems = async () => {
     try {
