@@ -214,7 +214,8 @@ export async function sendRound(
 }
 
 export async function bill(api: APIRequestContext, sessionId: string): Promise<any> {
-    return expectStatus(await api.get(`/api/table-sessions/${sessionId}`), 200)
+    // This read follows a long idle gap: a server busy past 5 s resets the socket, and unlike a browser this client does not send again.
+    return expectStatus(await api.get(`/api/table-sessions/${sessionId}`, { maxRetries: 2 }), 200)
 }
 
 export async function pay(
