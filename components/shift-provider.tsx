@@ -59,7 +59,8 @@ export function ShiftProvider({ children }: { children: ReactNode }) {
                     setTransferCount(null)
                 }
             } else if (res.status === 401) {
-                setStatus("CLOSED")
+                // Not signed in (a customer screen on another device): the shop may well be open.
+                setStatus("LOADING")
                 setActiveShiftId(null)
             }
             // Anything else says nothing about the shift: keep the last answer.
