@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
 import { refusalText } from "@/lib/other-till"
@@ -190,7 +190,20 @@ function SettleScreen() {
     useEffect(() => { load() }, [load])
     // Another device may add a round, discount or pay while this screen is open,
     // and change worked out from an old total is money lost.
-    useRefresh(() => load().catch(() => {}), 5000)
+    // Not while this device's own payment is on its way: its answer says what happened.
+    useRefresh(() => { if (!busy) load().catch(() => {}) }, 5000)
+    // Settled or merged from another device while this screen was open: a bill of
+    // nothing is no place to stand holding the customer's cash.
+    const wasOpen = useRef(false)
+    const voidedHere = useRef(false)
+    useEffect(() => {
+        if (!bill) return
+        if (bill.status !== "CLOSED") { wasOpen.current = true; return }
+        if (!wasOpen.current || voidedHere.current || busy || voiding || returnAfterReceipt || receiptSrc) return
+        wasOpen.current = false
+        toast.error(t.other_till_first)
+        router.push("/tables")
+    }, [bill, busy, voiding, returnAfterReceipt, receiptSrc, t, router])
     // Its own effect: `t` is new on every render, so `load` must not depend on it.
     const [foundSaved, setFoundSaved] = useState(false)
     useEffect(() => {
@@ -903,7 +916,7 @@ function SettleScreen() {
                 busy={busy}
             />
 
-            <VoidDialog target={voiding} onClose={() => setVoiding(null)} onVoided={load} />
+            <VoidDialog target={voiding} onClose={() => setVoiding(null)} onVoided={() => { voidedHere.current = true; return load() }} />
 
             <Dialog open={transferAmount !== null} onOpenChange={(o) => { if (!o) closeTransfer() }}>
                 <DialogContent className="max-w-sm">
