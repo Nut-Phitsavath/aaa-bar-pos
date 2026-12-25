@@ -188,3 +188,116 @@ test('N9 signing out on one device leaves the other signed in, even as the same 
     await expect(second).toHaveURL(/\/tables/)
     await other.context().close()
 })
+
+/** Closes the open shift, comping whatever earlier situations left owing. */
+async function closeNight(api: Parameters<typeof makeTable>[0], actualCash = 0): Promise<string> {
+    const shift = await currentShift(api)
+    let res = await closeShift(api, shift.id, actualCash)
+    if (res.status() === 409) {
+        for (const t of (await res.json()).tables ?? []) {
+            await api.post(`/api/table-sessions/${t.id}/comp`, { data: MGR })
+            await api.post(`/api/table-sessions/${t.id}/close`)
+        }
+        res = await closeShift(api, shift.id, actualCash)
+    }
+    await expectStatus(res, 200)
+    return shift.id
+}
+
+test('N10 a customer screen on a device nobody signed in to does not call the shop closed', async ({ api, browser }) => {
+    const ctx = await browser.newContext({ baseURL: LAN })
+    const page = await ctx.newPage()
+    await page.goto('/customer-view')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText('Store is Currently Closed')).toBeHidden()
+    await ctx.close()
+})
+
+test('N11 a shift already closed cannot be counted again from a screen that is behind', async ({ api }) => {
+    const id = await closeNight(api, 500)
+    const again = await closeShift(api, id, 999)
+    expect(again.status()).toBe(409)
+    const shifts = (await expectStatus(await api.get('/api/shifts'), 200)) as { id: string; actualCash: number }[]
+    expect(shifts.find((s) => s.id === id)!.actualCash).toBe(500)
+})
+
+test('N11b the close dialog left open goes away when the other device has closed the shift', async ({ api, second }) => {
+    await second.setViewportSize({ width: 1366, height: 768 })
+    await second.goto('/tables')
+    await second.getByRole('button', { name: /Shift Open/ }).tap()
+    const dialog = second.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await closeNight(api)
+    // Even with the next night already opened: the figures counted belong to the old one.
+    await openShift(api)
+    await expect(dialog).toBeHidden({ timeout: 15_000 })
+    await expect(second.getByText(/Another till got there first/)).toBeVisible()
+})
+
+test('N12 the Pay screen leaves a bill the other device has already settled', async ({ api, second }) => {
+    const { sessionId } = await tableOnSecond(api, second, 'N12')
+    await second.goto(`/pos/settle?session=${sessionId}`)
+    await second.waitForLoadState('networkidle')
+    const total = (await bill(api, sessionId)).balance
+    await expectStatus(await api.post(`/api/table-sessions/${sessionId}/payments`, { data: { method: 'CASH', amount: total } }), 200)
+    await second.waitForURL(/\/tables/, { timeout: 12_000 })
+    await expect(second.getByText(/Another till got there first/)).toBeVisible()
+})
+
+test('N13 a slow answer to a payment is not announced as a lost one', async ({ api, second }) => {
+    const { sessionId } = await tableOnSecond(api, second, 'N13')
+    await second.goto(`/pos/settle?session=${sessionId}`)
+    await second.getByRole('button', { name: '5', exact: true }).tap()
+    await second.route('**/payments', async (route) => {
+        // Node does not know till2.lan; the server saves now and the device hears of it later.
+        const response = await route.fetch({ url: route.request().url().replace('till2.lan', 'localhost') })
+        await new Promise((r) => setTimeout(r, 8000))
+        await route.fulfill({ response })
+    })
+    await second.getByRole('button', { name: 'Cash', exact: true }).tap()
+    await expect(second.getByText('Payment received')).toBeVisible({ timeout: 15_000 })
+    await expect(second.getByText('The payment was saved')).toBeHidden()
+    expect((await bill(api, sessionId)).payments.length).toBe(1)
+})
+
+test('N14 the refreshes leave a typed amount, an open dialog and the scroll position alone', async ({ api, second }) => {
+    const { sessionId } = await tableOnSecond(api, second, 'N14')
+    await second.goto(`/pos/settle?session=${sessionId}`)
+    for (const d of '777') await second.getByRole('button', { name: d, exact: true }).tap()
+    await second.getByRole('button', { name: 'Apply Discount' }).tap()
+    const input = second.getByRole('dialog').locator('input')
+    await input.fill('12')
+    await sendRound(api, sessionId, 'Nok', [{ item: 'Coke', qty: 1 }])
+    await second.waitForTimeout(11_000)
+    await expect(input).toHaveValue('12')
+    await expect(input).toBeFocused()
+    await second.keyboard.press('Escape')
+    await expect(second.getByText('777', { exact: false }).first()).toBeVisible()
+
+    await second.setViewportSize({ width: 390, height: 700 })
+    await second.goto(`/pos?session=${sessionId}`)
+    await second.locator('h3:visible').last().scrollIntoViewIfNeeded()
+    const top = () => second.locator('h3').first().evaluate((h) => h.closest('.overflow-y-auto')!.scrollTop)
+    const before = await top()
+    expect(before).toBeGreaterThan(0)
+    await second.waitForTimeout(32_000) // past the menu, shift and bill refreshes
+    expect(await top()).toBe(before)
+})
+
+test('N15 a device with a slow clock in another time zone takes the money, and the server dates it', async ({ api, browser }) => {
+    const ctx = await browser.newContext({ baseURL: LAN, viewport: { width: 820, height: 1180 }, hasTouch: true, locale: 'en-US', timezoneId: 'Europe/London' })
+    await ctx.addInitScript(noPrintDialog)
+    const page = await ctx.newPage()
+    await page.clock.install({ time: new Date(Date.now() - 10 * 60_000) })
+    await openTill(page, STAFF)
+    const { sessionId } = await tableOnSecond(api, page, 'N15')
+    await page.goto('/tables')
+    await expect(page.getByRole('button', { name: /S-N15/ })).toContainText('0m')
+    await page.goto(`/pos/settle?session=${sessionId}`)
+    await page.getByRole('button', { name: 'Full balance' }).tap()
+    await page.getByRole('button', { name: 'Cash', exact: true }).tap()
+    await expect.poll(async () => (await bill(api, sessionId)).status).toBe('CLOSED')
+    const paid = (await bill(api, sessionId)).payments[0]
+    expect(Math.abs(Date.now() - new Date(paid.createdAt).getTime())).toBeLessThan(60_000)
+    await ctx.close()
+})
