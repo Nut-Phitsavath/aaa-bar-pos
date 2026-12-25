@@ -26,6 +26,7 @@ import { isCounter } from "@/lib/counter"
 import { nextSlots, nudge } from "@/lib/reserve-time"
 import { billLabel, orderBills } from "@/lib/table-ops"
 import { TABLES_CHANGED_EVENT, freeingBills } from "@/lib/empty-bill"
+import { useRefresh } from "@/hooks/use-refresh"
 
 type TableBill = {
   id: string
@@ -147,15 +148,12 @@ export default function TablesPage() {
 
   useEffect(() => {
     reload()
-    const poll = setInterval(reload, POLL_MS)
     // The order screen just freed a table left empty: show it now, not at
     // the next poll.
     window.addEventListener(TABLES_CHANGED_EVENT, reload)
-    return () => {
-      clearInterval(poll)
-      window.removeEventListener(TABLES_CHANGED_EVENT, reload)
-    }
+    return () => window.removeEventListener(TABLES_CHANGED_EVENT, reload)
   }, [reload])
+  useRefresh(reload, POLL_MS)
 
   useEffect(() => {
     const tick = setInterval(() => setNow(new Date()), 30000)

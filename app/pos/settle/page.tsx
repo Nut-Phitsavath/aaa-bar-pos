@@ -21,6 +21,7 @@ import { canDiscount, discountAmount, splitShares } from "@/lib/payments"
 import { billLabel, type BillIdentity } from "@/lib/table-ops"
 import { toast } from "sonner"
 import { useShift } from "@/components/shift-provider"
+import { useRefresh } from "@/hooks/use-refresh"
 
 type SettleOrder = {
     id: string
@@ -175,9 +176,11 @@ function SettleScreen() {
     const load = useCallback(async () => {
         if (!sessionId) { router.push("/tables"); return }
         const res = await fetch(`/api/table-sessions/${sessionId}`)
-        if (!res.ok) { router.push("/tables"); return }
+        // A busy or restarting server is not a reason to leave the bill.
+        if (!res.ok) { if (res.status < 500) router.push("/tables"); return }
         const data: SettleBill = await res.json()
-        setBill(data)
+        // Unchanged, the old object stays, so the customer display is not re-sent.
+        setBill((prev) => JSON.stringify(prev) === JSON.stringify(data) ? prev : data)
         // A payment whose answer was lost is on the bill after all.
         if (!seenSaved((data.payments ?? []).map((p: { id?: string }) => p.id!))) return
         setFoundSaved(true)
@@ -185,6 +188,9 @@ function SettleScreen() {
     }, [sessionId, router])
 
     useEffect(() => { load() }, [load])
+    // Another device may add a round, discount or pay while this screen is open,
+    // and change worked out from an old total is money lost.
+    useRefresh(() => load().catch(() => {}), 5000)
     // Its own effect: `t` is new on every render, so `load` must not depend on it.
     const [foundSaved, setFoundSaved] = useState(false)
     useEffect(() => {
