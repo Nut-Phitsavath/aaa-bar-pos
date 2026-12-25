@@ -11,9 +11,7 @@ import { formatMoney } from "@/lib/currency"
 import { canOpen } from "@/lib/access"
 import { useShift } from "@/components/shift-provider"
 import { ShiftDialog } from "@/components/shift-dialog"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Input as ShiftInput } from "@/components/ui/input"
-import { Label as ShiftLabel } from "@/components/ui/label"
+import { CloseShiftDialog } from "@/components/close-shift-dialog"
 import {
   BarChart,
   Bar,
@@ -33,7 +31,7 @@ const STOCK_TILES = new Set(["Low Stock Items", "Reorder (Big)", "To move (Small
 export default function DashboardPage() {
   const { t, lang } = useTranslation()
   const router = useRouter()
-  const { status: shiftStatus, startCash, cashPayments, onePayPayments, onePayCount, transferPayments, activeShiftId, checkShiftStatus } = useShift()
+  const { status: shiftStatus, startCash, cashPayments, onePayPayments, onePayCount, transferPayments } = useShift()
 
   const [data, setData] = useState<any>(null)
   const [analytics, setAnalytics] = useState<any>(null)
@@ -45,8 +43,6 @@ export default function DashboardPage() {
   // Shift Management States
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false)
   const [isEndShiftOpen, setIsEndShiftOpen] = useState(false)
-  const [actualCash, setActualCash] = useState("")
-  const [isProcessing, setIsProcessing] = useState(false)
 
   useEffect(() => {
     document.title = `Dashboard | ${APP_NAME}`
@@ -80,33 +76,6 @@ export default function DashboardPage() {
 
     initDashboard()
   }, [router])
-
-  const handleEndShift = async () => {
-    if (!activeShiftId || !actualCash) return
-    setIsProcessing(true)
-    try {
-      const res = await fetch('/api/shifts', {
-        method: 'PUT',
-        body: JSON.stringify({
-          id: activeShiftId,
-          actualCash: parseFloat(actualCash)
-        }),
-        headers: { 'Content-Type': 'application/json' }
-      })
-      if (res.ok) {
-        setIsEndShiftOpen(false)
-        setActualCash("")
-        await checkShiftStatus()
-        // Refresh dashboard data
-        const statsRes = await fetch('/api/dashboard/stats')
-        if (statsRes.ok) setData(await statsRes.json())
-      }
-    } catch (error) {
-      console.error('Failed to end shift:', error)
-    } finally {
-      setIsProcessing(false)
-    }
-  }
 
   if (isLoading) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -379,66 +348,7 @@ export default function DashboardPage() {
       </div>
 
       <ShiftDialog open={isShiftDialogOpen} onOpenChange={setIsShiftDialogOpen} />
-
-      <Dialog open={isEndShiftOpen} onOpenChange={setIsEndShiftOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t.end_current_shift}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="p-4 bg-muted rounded-lg space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>{t.starting_cash_with_colon || "Starting Cash:"}</span>
-                <span>{formatMoney(startCash || 0)}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>{t.cash_sales_with_colon || "Cash Sales:"}</span>
-                <span>{formatMoney(cashPayments || 0)}</span>
-              </div>
-              <div className="flex justify-between font-bold border-t pt-2">
-                <span>{t.expected_cash_with_colon || "Expected Cash:"}</span>
-                <span className="text-amber-800">
-                  {formatMoney((startCash || 0) + (cashPayments || 0))}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <ShiftLabel htmlFor="actualCash">{t.actual_cash_counted || "Actual Cash Counted"}</ShiftLabel>
-              <ShiftInput
-                id="actualCash"
-                type="number"
-                placeholder={t.enter_cash_drawer || "Enter cash amount"}
-                value={actualCash}
-                onChange={e => setActualCash(e.target.value)}
-                className="text-lg font-bold"
-              />
-            </div>
-
-            {actualCash && (
-              <div className={cn(
-                "p-3 rounded-md text-sm font-medium",
-                parseFloat(actualCash) - ((startCash || 0) + (cashPayments || 0)) >= 0
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-red-50 text-red-700'
-              )}>
-                {t.difference_label || "Difference"}: {formatMoney(parseFloat(actualCash) - ((startCash || 0) + (cashPayments || 0)))}
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEndShiftOpen(false)}>{t.cancel}</Button>
-            <Button
-              variant="destructive"
-              className="font-bold"
-              disabled={!actualCash || isProcessing}
-              onClick={handleEndShift}
-            >
-              {isProcessing ? t.ending_shift_status || "Ending..." : t.confirm_close_shift || "Confirm & Close Shift"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CloseShiftDialog open={isEndShiftOpen} onOpenChange={setIsEndShiftOpen} />
     </div>
   )
 }

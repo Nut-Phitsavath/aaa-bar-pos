@@ -127,7 +127,7 @@ export default function ShiftsPage() {
                                 <tbody>
                                     {shifts.map((shift) => {
                                         const expected = shift.startCash + shift.cashPayments
-                                        const difference = shift.actualCash ? shift.actualCash - expected : null
+                                        const difference = shift.actualCash !== null ? shift.actualCash - expected : null
 
                                         return (
                                             <tr key={shift.id} className="border-b hover:bg-muted/50">

@@ -4,7 +4,7 @@
 // Gin Tonic 160, Mixed Nuts 80, Fried Squid 120, Beer Lao Bucket (5) 210. Kip rate 680.
 import {
     test, expect, finding, soft, newNight, makeTable, openTab, sendRound, bill, pay, zReport,
-    setClock, setLanguage, closeShift, expectStatus, tap, keypad, pickWaiter, MGR,
+    setClock, setLanguage, closeShift, currentShift, expectStatus, tap, keypad, pickWaiter, MGR,
 } from './kit.ts'
 
 const settle = (page: any, sessionId: string) => page.goto(`/pos/settle?session=${sessionId}`)
@@ -369,6 +369,21 @@ test('A9b closing is refused for an open table; once it is settled, End Shift no
         await expect(stillOpenNote).toHaveCount(0)
     })
     await till.keyboard.press('Escape')
+})
+
+test('A9c the Dashboard ends the shift with a manager PIN, and a drawer counted as empty shows what is missing', async ({ api, till }) => {
+    await newNight(api, till, '2027-02-13', 1000)
+    await till.goto('/dashboard')
+    await till.getByRole('main').getByText('Shift Opened', { exact: true }).tap()
+    await till.getByLabel('Actual Cash Counted').first().fill('0')
+    await tap(till, 'Confirm & Close Shift')
+    await till.getByRole('combobox').last().tap({ timeout: 15_000 })
+    await till.getByRole('option', { name: /manager/i }).first().tap()
+    await keypad(till.getByRole('dialog').last() as any, MGR.managerPin)
+    await tap(till, 'Approve')
+    await expect.poll(async () => (await currentShift(api).catch(() => null))?.id ?? null).toBeNull()
+    await till.goto('/shifts')
+    await expect(till.getByRole('row', { name: /13\/02\/2027/ }).first().getByRole('cell').nth(8)).toContainText(/-.*1,000/)
 })
 
 test('A10 a VIP table with a minimum spend comes in under it', async ({ api, till }) => {
