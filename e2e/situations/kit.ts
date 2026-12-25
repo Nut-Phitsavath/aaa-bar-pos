@@ -114,7 +114,7 @@ export async function fitsTill(page: Page, name: string, cutOff = false) {
 /** Opens the night's shift (manager PIN). Reuses one that is already open. */
 export async function openShift(api: APIRequestContext, startCash = 0): Promise<{ id: string }> {
     const res = await api.post('/api/shifts', {
-        data: { managerUsername: MANAGER.username, managerPin: MANAGER.pin, startCash, responsiblePerson: 'Kee' },
+        data: { managerUsername: MANAGER.username, managerPin: MANAGER.pin, startCash },
     })
     if (res.status() === 400) return { id: (await currentShift(api)).id }
     return expectStatus(res, 200)
@@ -129,7 +129,7 @@ export async function currentShift(api: APIRequestContext): Promise<any> {
 
 export async function closeShift(api: APIRequestContext, id: string, actualCash: number): Promise<APIResponse> {
     return api.put('/api/shifts', {
-        data: { id, actualCash, responsiblePerson: 'Kee', managerUsername: MANAGER.username, managerPin: MANAGER.pin },
+        data: { id, actualCash, managerUsername: MANAGER.username, managerPin: MANAGER.pin },
     })
 }
 

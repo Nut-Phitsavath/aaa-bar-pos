@@ -5,6 +5,7 @@ import { existsSync } from "fs"
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canCloseShift } from '@/lib/shift-guard'
+import { getSessionUser } from '@/lib/auth'
 import { verifyManager } from '@/lib/manager-auth'
 import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 import { balanceOf } from '@/lib/payments'
@@ -56,11 +57,15 @@ async function post(request: Request) {
             )
         }
 
+        // The opener is whoever is signed in, never a name the request carries.
+        const user = await getSessionUser()
+        if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
         const shift = await prisma.shift.create({
             data: {
-                userId: body.userId ? (await prisma.user.findUnique({ where: { id: body.userId } }) ? body.userId : null) : null,
+                userId: user.id,
                 startCash: parseFloat(body.startCash?.toString()) || 0,
-                responsiblePerson: body.responsiblePerson || null,
+                responsiblePerson: user.name,
                 status: 'OPEN'
             }
         })
@@ -96,7 +101,7 @@ function backupAfterShiftClose() {
 async function put(request: Request) {
     try {
         const body = await request.json()
-        const { id, actualCash, responsiblePerson, managerUsername, managerPin } = body
+        const { id, actualCash, managerUsername, managerPin } = body
 
         if (!id) return NextResponse.json({ error: "Shift ID required" }, { status: 400 })
 
@@ -158,7 +163,6 @@ async function put(request: Request) {
                 endCash: expectedCash,
                 actualCash: parseFloat(actualCash.toString()) || 0,
                 difference,
-                responsiblePerson: responsiblePerson || shift.responsiblePerson,
                 status: 'CLOSED'
             }
         })

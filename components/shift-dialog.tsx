@@ -24,7 +24,6 @@ export function ShiftDialog({ open, onOpenChange }: ShiftDialogProps) {
     const [approving, setApproving] = useState(false)
     const [approvalError, setApprovalError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
-    const [userId, setUserId] = useState<string | null>(null)
     const { checkShiftStatus } = useShift()
     const { t } = useTranslation()
     const [responsiblePerson, setResponsiblePerson] = useState("Staff")
@@ -36,7 +35,6 @@ export function ShiftDialog({ open, onOpenChange }: ShiftDialogProps) {
                 .then(res => res.json())
                 .then(data => {
                     if (data.user) {
-                        setUserId(data.user.id)
                         setResponsiblePerson(data.user.name || "Staff")
                     }
                 })
@@ -60,8 +58,6 @@ export function ShiftDialog({ open, onOpenChange }: ShiftDialogProps) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     startCash: Number(startCash),
-                    userId: userId,
-                    responsiblePerson: responsiblePerson,
                     ...creds,
                 })
             })
