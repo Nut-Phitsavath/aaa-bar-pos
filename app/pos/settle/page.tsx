@@ -199,11 +199,11 @@ function SettleScreen() {
     useEffect(() => {
         if (!bill) return
         if (bill.status !== "CLOSED") { wasOpen.current = true; return }
-        if (!wasOpen.current || voidedHere.current || busy || voiding || returnAfterReceipt || receiptSrc) return
+        if (!wasOpen.current || voidedHere.current || busy || pendingQr || voiding || returnAfterReceipt || receiptSrc) return
         wasOpen.current = false
         toast.error(t.other_till_first)
         router.push("/tables")
-    }, [bill, busy, voiding, returnAfterReceipt, receiptSrc, t, router])
+    }, [bill, busy, pendingQr, voiding, returnAfterReceipt, receiptSrc, t, router])
     // Its own effect: `t` is new on every render, so `load` must not depend on it.
     const [foundSaved, setFoundSaved] = useState(false)
     useEffect(() => {

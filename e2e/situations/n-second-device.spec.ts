@@ -5,7 +5,7 @@
 import { test as base, expect, type Browser, type Page } from '@playwright/test'
 import {
     signIn, openTill, openShift, closeShift, currentShift, makeTable, openTab, sendRound, menuItem, pickWaiter,
-    bill, expectStatus, noPrintDialog, MANAGER, MGR, STAFF,
+    bill, expectStatus, noPrintDialog, keypad, MANAGER, MGR, STAFF,
 } from './kit.ts'
 
 const PORT = Number(process.env.E2E_PORT) || 3100
@@ -300,4 +300,24 @@ test('N15 a device with a slow clock in another time zone takes the money, and t
     const paid = (await bill(api, sessionId)).payments[0]
     expect(Math.abs(Date.now() - new Date(paid.createdAt).getTime())).toBeLessThan(60_000)
     await ctx.close()
+})
+
+test('N16 a bill its own bank QR has just closed gets its receipt, not "another till"', async ({ api, second }) => {
+    const { sessionId } = await tableOnSecond(api, second, 'N16')
+    await second.goto(`/pos/settle?session=${sessionId}`)
+    // No bank is called: the code and its answers are made up here.
+    let paid = false
+    await second.route('**/api/payments/onepay/session-generate', (r) => r.fulfill({ json: { qrCode: 'made-up' } }))
+    await second.route('**/api/payments/onepay/session-status/*', (r) => r.fulfill({ json: paid ? { status: 'PAID', closed: true } : { status: 'PENDING' } }))
+    await keypad(second, String((await bill(api, sessionId)).balance))
+    await second.getByRole('button', { name: 'BCEL QR' }).tap()
+    await expect(second.getByRole('dialog')).toBeVisible()
+    // The bill reads as closed before the till has heard from the bank.
+    const closed = { ...(await bill(api, sessionId)), status: 'CLOSED', balance: 0 }
+    await second.route(`**/api/table-sessions/${sessionId}`, (r) => r.fulfill({ json: closed }))
+    await second.waitForTimeout(7000)
+    expect(new URL(second.url()).pathname).toBe('/pos/settle')
+    paid = true
+    await expect(second.locator('iframe[src*="/receipt?session="]').first()).toBeAttached({ timeout: 10_000 })
+    await expect(second.getByText(/Another till got there first/)).toBeHidden()
 })
