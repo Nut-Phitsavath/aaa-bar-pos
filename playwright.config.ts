@@ -23,7 +23,7 @@ export default defineConfig({
         launchOptions: { slowMo: Number(process.env.SLOWMO) || 0 },
     },
     webServer: {
-        command: 'npx cross-env DATABASE_URL=file:./e2e.db SITUATIONS_CLOCK=1 SESSION_SECRET=situations-only-secret-0123456789abcdef next dev -H 127.0.0.1 -p ' + PORT,
+        command: 'npx cross-env DATABASE_URL=file:./e2e.db SITUATIONS_CLOCK=1 SESSION_SECRET=situations-only-secret-0123456789abcdef ' + (process.env.E2E_PROD ? 'next start' : 'next dev') + ' -H 127.0.0.1 -p ' + PORT,
         // A static file, not a page: every page's layout reads Settings (the
         // shop currency), which would open e2e.db before globalSetup deletes it.
         url: `http://localhost:${PORT}/icon.svg`,

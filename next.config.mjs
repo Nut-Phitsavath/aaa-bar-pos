@@ -11,6 +11,8 @@ const nextConfig = {
       },
     ],
   },
+  // next dev only: lets the second-device tests open it under a name of their own.
+  allowedDevOrigins: ['till2.lan'],
   serverExternalPackages: ["@libsql/client", "libsql"],
   experimental: {
     // next dev only (tills run next build). The on-disk dev cache in .next/dev
