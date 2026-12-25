@@ -113,6 +113,8 @@ async function put(request: Request) {
 
         const shift = await prisma.shift.findUnique({ where: { id } })
         if (!shift) return NextResponse.json({ error: "Shift not found" }, { status: 404 })
+        // A screen that is behind must not recount a night already signed off.
+        if (shift.status !== 'OPEN') return NextResponse.json({ error: 'SHIFT_ALREADY_CLOSED' }, { status: 409 })
 
         // A live table cannot be closed out from under. SambaPOS refuses a work
         // period the same way: settle the ticket, or move it to a customer's

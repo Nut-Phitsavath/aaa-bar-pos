@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/hooks/use-translation"
 import { useShift } from "@/components/shift-provider"
@@ -12,6 +12,7 @@ import { ManagerApproval } from "@/components/manager-approval"
 import { ReceiptDialog } from "@/components/receipt-dialog"
 import { NumberPad } from "@/components/number-pad"
 import { formatMoney } from "@/lib/currency"
+import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
 /**
@@ -49,6 +50,21 @@ export function CloseShiftDialog({ open, onOpenChange }: { open: boolean; onOpen
     }
     const [zSrc, setZSrc] = useState<string | null>(null)
 
+    // The count belongs to the night this dialog was opened on. If another device
+    // closes it, even opening the next, what is typed here must not go to that one.
+    const [countingFor, setCountingFor] = useState<string | null>(null)
+    if (open && !countingFor && activeShiftId) setCountingFor(activeShiftId)
+    if (!open && countingFor) setCountingFor(null)
+    const behind = () => {
+        setApproving(false)
+        setActualCash("")
+        onOpenChange(false)
+        toast.error(t.other_till_first)
+    }
+    useEffect(() => {
+        if (open && !busy && countingFor && activeShiftId !== countingFor) behind()
+    }, [open, busy, countingFor, activeShiftId])
+
     const expected = (startCash || 0) + (cashPayments || 0)
 
     const close = async (creds: { managerUsername: string; managerPin: string }) => {
@@ -70,6 +86,7 @@ export function CloseShiftDialog({ open, onOpenChange }: { open: boolean; onOpen
                 // what is holding the close is what the manager looks at.
                 setApproving(false)
                 const data = await res.json().catch(() => ({}))
+                if (data.error === "SHIFT_ALREADY_CLOSED") { behind(); await checkShiftStatus(); return }
                 setBlocking(Array.isArray(data.tables) ? data.tables : [])
                 return
             }
