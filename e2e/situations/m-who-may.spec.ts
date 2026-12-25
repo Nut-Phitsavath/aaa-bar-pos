@@ -210,7 +210,18 @@ test('M2 a shift names the person signed in, not the one in the request', async 
     const users = (await expectStatus(await api.get('/api/users'), 200)) as { id: string; username: string }[]
     const id = (username: string) => users.find((u) => u.username === username)!.id
     const open = await currentShift(api).catch(() => null)
-    if (open) await expectStatus(await closeShift(api, open.id, 0), 200)
+    if (open) {
+        let res = await closeShift(api, open.id, 0)
+        // Tables an earlier situation left open block the close, paid up or not.
+        if (res.status() === 409) {
+            for (const t of (await res.json()).tables ?? []) {
+                if (t.balance > 0) await api.post(`/api/table-sessions/${t.id}/comp`, { data: MGR })
+                await api.post(`/api/table-sessions/${t.id}/close`)
+            }
+            res = await closeShift(api, open.id, 0)
+        }
+        await expectStatus(res, 200)
+    }
 
     const till = await signIn(STAFF.username, STAFF.pin)
     const opened = await expectStatus(await till.post('/api/shifts', {
