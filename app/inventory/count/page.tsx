@@ -160,10 +160,7 @@ export default function StockCountPage() {
                     .replace("{counted}", String(data.counted ?? counts.length))
                     .replace("{discrepancies}", String(data.discrepancies ?? 0)),
             })
-            // Straight to the report the count was taken for. Landing back on
-            // the inventory list would leave the person who just walked the
-            // room to go and find the thing they did it for.
-            router.push("/reports")
+            router.push("/inventory")
         } catch {
             notify.error(t.count_failed)
         } finally {

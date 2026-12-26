@@ -48,8 +48,17 @@ test('Manager default opens exactly what MANAGER opened before', () => {
 
 test('Staff default opens what STAFF opened before, plus dashboard and shifts', () => {
     for (const p of OLD_STAFF_DENIED.filter((p) => p !== '/dashboard')) assert.equal(canOpen(staff, p), false, p)
-    for (const p of ['/dashboard', '/shifts', '/api/dashboard/stats', '/tables', '/orders', '/tabs', '/kept-bottles', '/pos']) {
+    for (const p of ['/dashboard', '/shifts', '/api/dashboard/stats', '/tables', '/api/orders', '/tabs', '/kept-bottles', '/pos']) {
         assert.equal(canOpen(staff, p), true, p)
+    }
+})
+
+test('Bill history needs its own tick, which Staff does not have', () => {
+    const ticked = accessFor('STAFF', { pages: ['orders'], canApprove: false, canManageStaff: false })
+    for (const p of ['/orders', '/api/bills']) {
+        assert.equal(canOpen(staff, p), false, p)
+        assert.equal(canOpen(ticked, p), true, p)
+        assert.equal(canOpen(manager, p), true, p)
     }
 })
 

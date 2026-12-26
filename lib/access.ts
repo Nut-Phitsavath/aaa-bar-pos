@@ -12,7 +12,7 @@
  * and "Staff" roles below, so a shop that updates opens what it opened before.
  */
 
-export const PAGE_KEYS = ['dashboard', 'reports', 'menu', 'warehouse', 'promotions', 'settings'] as const
+export const PAGE_KEYS = ['dashboard', 'orders', 'reports', 'menu', 'warehouse', 'promotions', 'settings'] as const
 export type PageKey = (typeof PAGE_KEYS)[number]
 
 export type RoleGrant = { pages: PageKey[]; canApprove: boolean; canManageStaff: boolean }
@@ -30,6 +30,8 @@ export const MANAGER_DEFAULT: RoleGrant = { pages: [...PAGE_KEYS], canApprove: t
  */
 const PAGE_PATHS: Record<PageKey, string[]> = {
     dashboard: ['/dashboard', '/shifts'],
+    // Bill history. Taking orders is /pos and /api/orders, which no tick closes.
+    orders: ['/orders', '/api/bills'],
     reports: ['/reports'],
     menu: ['/menu', '/api/menu'],
     warehouse: [

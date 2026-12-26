@@ -29,7 +29,7 @@ export type StockOutRow = {
 }
 
 /** Till movements (lib/stock.ts): positive quantity, direction in from/to. */
-const SALE_TYPES = new Set(['SALE', 'SALE_VOID', 'EXCHANGE', 'EXCHANGE_REVERSE', 'RETURN_UNOPENED_STOCK'])
+export const SALE_TYPES = new Set(['SALE', 'SALE_VOID', 'EXCHANGE', 'EXCHANGE_REVERSE', 'RETURN_UNOPENED_STOCK'])
 
 const r = (n: number) => Math.round(n * 10 ** STOCK_DP) / 10 ** STOCK_DP
 

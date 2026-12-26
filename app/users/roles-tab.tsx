@@ -40,7 +40,7 @@ export function RolesTab() {
     useEffect(() => { load() }, [])
 
     const pageLabel: Record<PageKey, string> = {
-        dashboard: t.dashboard, reports: t.reports, menu: t.menu,
+        dashboard: t.dashboard, orders: t.bill_history, reports: t.reports, menu: t.menu,
         warehouse: t.inventory, promotions: t.promotions, settings: t.settings,
     }
 

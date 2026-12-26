@@ -26,6 +26,7 @@ import {
 } from "recharts"
 import { cn } from "@/lib/utils"
 import { formatLongDate } from "@/lib/date"
+import { shiftLabel } from "@/hooks/use-shift-window"
 
 /** Stock tiles: Accounting (no inventory tick) sees none of them. */
 const STOCK_TILES = new Set(["Low Stock Items", "Reorder (Big)", "To move (Small)"])
@@ -61,13 +62,12 @@ export default function DashboardPage() {
 
         // 2. Fetch stats
         const statsRes = await fetch('/api/dashboard/stats')
-        if (statsRes.ok) {
-          setData(await statsRes.json())
-        }
+        const stats = statsRes.ok ? await statsRes.json() : null
+        if (stats) setData(stats)
+        if (!stats?.shift) return
 
-        // 3. Fetch analytics for peak hours (today)
-        const today = new Date().toISOString().split('T')[0]
-        const analyticsRes = await fetch(`/api/reports/analytics?startDate=${today}&endDate=${today}`)
+        // 3. Peak hours of the same shift
+        const analyticsRes = await fetch(`/api/reports/analytics?startDate=${stats.shift.startTime}&endDate=${stats.shift.until}`)
         if (analyticsRes.ok) {
           setAnalytics(await analyticsRes.json())
         }
@@ -162,6 +162,9 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-3xl font-bold text-slate-900">{t.dashboard}</h1>
             <p className="text-slate-500 mt-1">{t.dashboard_welcome || "Welcome back! Here's what's happening today."}</p>
+            {data?.shift && (
+              <p className="text-slate-600 mt-1 text-sm font-semibold">{data.shift.endTime ? t.last_shift : t.active_shift} · {shiftLabel(data.shift)}</p>
+            )}
           </div>
           <div className="items-center align-center justify-center">
             <Button
@@ -205,13 +208,13 @@ export default function DashboardPage() {
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm font-semibold text-slate-500 mb-1">
-                    {stat.title === "Today's Sales" ? t.today_sales :
+                    {stat.title === "Today's Sales" ? t.shift_sales :
                       stat.title === "Orders" ? t.orders :
                         stat.title === "Avg Order Value" ? t.avg_order_value :
                           stat.title === "Low Stock Items" ? t.low_stock_items :
                           stat.title === "Reorder (Big)" ? t.reorder_big :
                           stat.title === "To move (Small)" ? t.to_move_small :
-                            stat.title === "Debt" ? t.debt_today : stat.title}
+                            stat.title === "Debt" ? t.debt_shift : stat.title}
                   </p>
                   <p className="text-2xl font-black text-slate-900 mb-1">
                     {stat.type === "currency" ? formatMoney(stat.value) : stat.value}
@@ -225,7 +228,7 @@ export default function DashboardPage() {
                     )}>
                       {stat.change}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-medium">{stat.title === "Debt" ? t.tabs : t.vs_yesterday}</span>
+                    <span className="text-[10px] text-slate-400 font-medium">{stat.title === "Debt" ? t.tabs : t.vs_last_shift}</span>
                   </div>
                 </div>
                 <div className={cn(statBgs[stat.title], "p-3 rounded-2xl shadow-inner")}>
@@ -237,13 +240,27 @@ export default function DashboardPage() {
         })}
       </div>
 
+      <Card className="p-6 border-none shadow-sm bg-white">
+        <h2 className="text-xl font-bold text-slate-900 mb-4 leading-[1.7]">{t.products_sold}</h2>
+        {data?.topItems?.length ? (
+          <ul className="grid gap-x-10 sm:grid-cols-2 xl:grid-cols-3">
+            {data.topItems.map((p: any) => (
+              <li key={p.name} className="flex items-baseline justify-between gap-3 border-b border-slate-100 py-2.5">
+                <span className="min-w-0 truncate font-medium text-slate-700 leading-[1.7]">{p.name}</span>
+                <span className="shrink-0 tabular-nums"><b className="text-slate-900">{p.sold}</b> <span className="text-sm text-slate-600">· {formatMoney(p.revenue)}</span></span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-slate-600">{t.nothing_sold_yet}</p>}
+      </Card>
+
       <div className="grid xl:grid-cols-3 gap-8">
         {/* Hourly Sales / Peak Hours Chart */}
         <Card className="xl:col-span-2 p-6 border-none shadow-sm bg-white">
           <div className="flex items-center justify-between mb-8">
             <div>
               <h2 className="text-xl font-bold text-slate-900">{t.hourly_sales || "Hourly Sales (Peak Hours)"}</h2>
-              <p className="text-sm text-slate-500 font-medium">{t.busiest_hours_today} <span className="text-amber-800 font-bold">{peakHour?.hour}:00</span></p>
+              <p className="text-sm text-slate-500 font-medium">{t.busiest_hours_shift} <span className="text-amber-800 font-bold">{peakHour?.hour}:00</span></p>
             </div>
             <div className="p-3 bg-amber-50 rounded-xl text-center min-w-[100px]">
               <p className="text-[10px] text-amber-800 font-bold uppercase tracking-wider">{t.peak_revenue}</p>
@@ -341,6 +358,7 @@ export default function DashboardPage() {
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{order.status}</span>
                 </div>
               ))}
+              {user?.access && canOpen(user.access, '/orders') && (
               <Button
                 variant="ghost"
                 className="w-full text-blue-600 font-bold text-xs hover:bg-blue-50"
@@ -348,6 +366,7 @@ export default function DashboardPage() {
               >
                 {t.view_all_orders || "View All Orders"}
               </Button>
+              )}
             </div>
           </Card>
 

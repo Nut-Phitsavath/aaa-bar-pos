@@ -142,7 +142,7 @@ export function StaffTab({ actorAccess }: { actorAccess?: Access }) {
     }
 
     const pageLabel: Record<PageKey, string> = {
-        dashboard: t.dashboard, reports: t.reports, menu: t.menu,
+        dashboard: t.dashboard, orders: t.bill_history, reports: t.reports, menu: t.menu,
         warehouse: t.inventory, promotions: t.promotions, settings: t.settings,
     }
     const roleDescription = (role: string, accessRoleId: string | null = null) => {

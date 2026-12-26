@@ -16,7 +16,7 @@ import {
   Line, LineChart, Pie, PieChart, Cell
 } from "recharts"
 import {
-  Calendar as CalendarIcon, Download, TrendingUp, DollarSign, ShoppingBag,
+  Download, TrendingUp, DollarSign, ShoppingBag,
   CreditCard, TrendingDown, Clock, Tag, Package, AlertTriangle, Search, Filter, Target, ArrowRightLeft, ShoppingCart, History, ChevronRight,
   RotateCcw, Banknote, QrCode, Wallet,
   SlidersHorizontal,
@@ -28,11 +28,9 @@ import { formatMoney } from "@/lib/currency"
 import { canOpen } from "@/lib/access"
 import { paymentSummary } from "@/lib/payment-summary"
 import { formatStockOf } from "@/lib/units"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Calendar } from "@/components/ui/calendar"
-import { format, subDays, startOfDay, endOfDay, isSameDay, startOfToday, endOfToday } from "date-fns"
-import { nightStart, nightEnd } from "@/lib/trading-day"
-import { DateRange } from "react-day-picker"
+import { ShiftPicker } from "@/components/shift-picker"
+import { useShiftWindow } from "@/hooks/use-shift-window"
+import { format } from "date-fns"
 import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
 import { Badge } from "@/components/ui/badge"
@@ -51,10 +49,9 @@ export default function ReportsPage() {
   // Rows shown in the stock movements log; 0 = all in the period.
   const [invRows, setInvRows] = useState(20)
   const [isLoading, setIsLoading] = useState(true)
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: subDays(new Date(), 30),
-    to: new Date()
-  })
+  // Opens on the whole of today; one tap shows the open shift, without closing it.
+  const picker = useShiftWindow('all')
+  const period = picker.period
 
   useEffect(() => {
     document.title = `Reports | ${APP_NAME}`
@@ -73,17 +70,17 @@ export default function ReportsPage() {
   }, [])
 
   useEffect(() => {
-    if (dateRange?.from && dateRange?.to) {
+    if (period) {
       fetchReports()
+      if (refundsOpened) fetchRefunds()
     }
-  }, [dateRange])
+  }, [period])
 
   const fetchReports = async () => {
-    if (!dateRange?.from || !dateRange?.to) return
+    if (!period) return
     setIsLoading(true)
     try {
-      const start = nightStart(dateRange.from).toISOString()
-      const end = nightEnd(dateRange.to).toISOString()
+      const { start, end } = period
       const res = await fetch(`/api/reports/analytics?startDate=${start}&endDate=${end}`)
       if (res.ok) {
         setData(await res.json())
@@ -106,17 +103,17 @@ export default function ReportsPage() {
   const [windowTo, setWindowTo] = useState<number | null>(null)
 
   const [refunds, setRefunds] = useState<any>(null)
+  const [refundsOpened, setRefundsOpened] = useState(false)
   const [isStaff, setIsStaff] = useState(false)
   // The Stock out tab only means something on a two-warehouse till.
   const [twoWarehouses, setTwoWarehouses] = useState(false)
   const [isLoadingRefunds, setIsLoadingRefunds] = useState(false)
 
   const fetchRefunds = async () => {
-    if (!dateRange?.from || !dateRange?.to) return
+    if (!period) return
     setIsLoadingRefunds(true)
     try {
-      const start = nightStart(dateRange.from).toISOString()
-      const end = nightEnd(dateRange.to).toISOString()
+      const { start, end } = period
       const res = await fetch(`/api/reports/refunds?startDate=${start}&endDate=${end}`)
       if (res.ok) {
         setRefunds(await res.json())
@@ -129,39 +126,20 @@ export default function ReportsPage() {
   }
 
   const handleExport = async () => {
-    if (!dateRange?.from || !dateRange?.to) return
-    const start = nightStart(dateRange.from).toISOString()
-    const end = nightEnd(dateRange.to).toISOString()
+    if (!period) return
+    const { start, end } = period
     const url = `/api/reports/export?startDate=${start}&endDate=${end}`
     window.open(url, '_blank')
   }
 
   const handleExportInventory = async () => {
-    if (!dateRange?.from || !dateRange?.to) return
-    const start = nightStart(dateRange.from).toISOString()
-    const end = nightEnd(dateRange.to).toISOString()
+    if (!period) return
+    const { start, end } = period
     const url = `/api/reports/export-inventory?startDate=${start}&endDate=${end}`
     window.open(url, '_blank')
   }
 
-  const getSalesTitle = () => {
-    if (!dateRange?.from || !dateRange?.to) return t.today_sales
-
-    const from = startOfToday()
-    const isToday = isSameDay(dateRange.from, from) && isSameDay(dateRange.to, endOfToday())
-    if (isToday) return t.today_sales_text
-
-    const is7Days = isSameDay(dateRange.from, startOfDay(subDays(new Date(), 7)))
-    if (is7Days) return t.this_week_sales
-
-    const is30Days = isSameDay(dateRange.from, startOfDay(subDays(new Date(), 30)))
-    if (is30Days) return t.in_30_days_sales
-
-    const is90Days = isSameDay(dateRange.from, startOfDay(subDays(new Date(), 90)))
-    if (is90Days) return t.this_quarter_sales
-
-    return t.selected_period_sales
-  }
+  const getSalesTitle = () => (picker.choice !== 'all' ? t.shift_sales : picker.showsNights(0) ? t.today_sales_text : t.selected_period_sales)
 
   /**
    * Did the deal work?
@@ -223,73 +201,7 @@ export default function ReportsPage() {
       <div className="p-6 space-y-6">
         {/* Controls */}
         <div className="flex flex-col md:flex-row md:flex-wrap justify-between items-center gap-4 bg-white p-4 rounded-xl border shadow-sm">
-          <div className="flex flex-wrap items-center justify-center gap-4 w-full md:w-auto">
-            <p className="text-sm font-medium hidden md:block">{t.timeframe}:</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                variant={dateRange?.from && isSameDay(dateRange.from, startOfDay(new Date())) && dateRange?.to && isSameDay(dateRange.to, endOfDay(new Date())) ? "default" : "outline"}
-                size="sm"
-                onClick={() => setDateRange({ from: startOfDay(new Date()), to: endOfDay(new Date()) })}
-                className={dateRange?.from && isSameDay(dateRange.from, startOfDay(new Date())) && dateRange?.to && isSameDay(dateRange.to, endOfDay(new Date())) ? "bg-amber-600 text-amber-950 hover:bg-amber-700" : ""}
-              >
-                {t.today_caps}
-              </Button>
-              <Button
-                variant={dateRange?.from && isSameDay(dateRange.from, startOfDay(subDays(new Date(), 7))) ? "default" : "outline"}
-                size="sm"
-                onClick={() => setDateRange({ from: startOfDay(subDays(new Date(), 7)), to: new Date() })}
-                className={dateRange?.from && isSameDay(dateRange.from, startOfDay(subDays(new Date(), 7))) ? "bg-amber-600 text-amber-950 hover:bg-amber-700" : ""}
-              >
-                7 {t.days}
-              </Button>
-              <Button
-                variant={dateRange?.from && isSameDay(dateRange.from, startOfDay(subDays(new Date(), 30))) ? "default" : "outline"}
-                size="sm"
-                onClick={() => setDateRange({ from: startOfDay(subDays(new Date(), 30)), to: new Date() })}
-                className={dateRange?.from && isSameDay(dateRange.from, startOfDay(subDays(new Date(), 30))) ? "bg-amber-600 text-amber-950 hover:bg-amber-700" : ""}
-              >
-                30 {t.days}
-              </Button>
-              <Button
-                variant={dateRange?.from && isSameDay(dateRange.from, startOfDay(subDays(new Date(), 90))) ? "default" : "outline"}
-                size="sm"
-                onClick={() => setDateRange({ from: startOfDay(subDays(new Date(), 90)), to: new Date() })}
-                className={dateRange?.from && isSameDay(dateRange.from, startOfDay(subDays(new Date(), 90))) ? "bg-amber-600 text-amber-950 hover:bg-amber-700" : ""}
-              >
-                90 {t.days}
-              </Button>
-            </div>
-
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="flex items-center gap-2">
-                  <CalendarIcon className="w-4 h-4" />
-                  {dateRange?.from ? (
-                    dateRange.to ? (
-                      <>
-                        {format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}
-                      </>
-                    ) : (
-                      format(dateRange.from, "LLL dd, y")
-                    )
-                  ) : (
-                    <span>{t.select_date_range}</span>
-                  )}
-
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  initialFocus
-                  mode="range"
-                  defaultMonth={dateRange?.from}
-                  selected={dateRange}
-                  onSelect={setDateRange}
-                  numberOfMonths={2}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
+          <ShiftPicker value={picker} />
           <Button variant="outline" size="sm" onClick={handleExport} className="bg-amber-600 text-amber-950 hover:bg-amber-700 hover:text-white border-amber-600">
             <Download className="w-4 h-4 mr-2" />
             {t.export_report}
@@ -404,7 +316,7 @@ export default function ReportsPage() {
             <TabsTrigger value="products">{t.product_performance}</TabsTrigger>
             {/* Accounting: no warehouse or stock reports (lib/access canOpen). */}
             {!isStaff && <TabsTrigger value="inventory">{t.inventory}</TabsTrigger>}
-            <TabsTrigger value="advanced" onClick={fetchRefunds}>{t.advanced_and_refunds}</TabsTrigger>
+            <TabsTrigger value="advanced" onClick={() => { setRefundsOpened(true); fetchRefunds() }}>{t.advanced_and_refunds}</TabsTrigger>
             <TabsTrigger value="operations">{t.operations_payments}</TabsTrigger>
             <TabsTrigger value="promotions">{t.promotions_roi}</TabsTrigger>
             <TabsTrigger value="servers">{t.server_staff}</TabsTrigger>
@@ -427,10 +339,10 @@ export default function ReportsPage() {
           <div className="min-h-[calc(100vh-10rem)]">
 
           <TabsContent value="servers">
-            {dateRange?.from && dateRange?.to && (
+            {period && (
               <ServerPerformance
-                startDate={nightStart(dateRange.from).toISOString()}
-                endDate={nightEnd(dateRange.to).toISOString()}
+                startDate={period.start}
+                endDate={period.end}
               />
             )}
           </TabsContent>
@@ -440,43 +352,43 @@ export default function ReportsPage() {
               them doing? One is a line struck off, the other a line annotated,
               and both are read the morning after rather than at the till. */}
           <TabsContent value="voids" className="space-y-6">
-            {dateRange?.from && dateRange?.to && (
+            {period && (
               <>
                 <VoidAudit
-                  startDate={nightStart(dateRange.from).toISOString()}
-                  endDate={nightEnd(dateRange.to).toISOString()}
+                  startDate={period.start}
+                  endDate={period.end}
                 />
                 <NotesReport
-                  startDate={nightStart(dateRange.from).toISOString()}
-                  endDate={nightEnd(dateRange.to).toISOString()}
+                  startDate={period.start}
+                  endDate={period.end}
                 />
               </>
             )}
           </TabsContent>
 
           <TabsContent value="variance">
-            {dateRange?.from && dateRange?.to && (
+            {period && (
               <VarianceReport
-                startDate={nightStart(dateRange.from).toISOString()}
-                endDate={nightEnd(dateRange.to).toISOString()}
+                startDate={period.start}
+                endDate={period.countsEnd}
               />
             )}
           </TabsContent>
 
           <TabsContent value="stock-out">
-            {dateRange?.from && dateRange?.to && (
+            {period && (
               <StockOutReport
-                startDate={nightStart(dateRange.from).toISOString()}
-                endDate={nightEnd(dateRange.to).toISOString()}
+                startDate={period.start}
+                endDate={period.end}
               />
             )}
           </TabsContent>
 
           <TabsContent value="exchanges">
-            {dateRange?.from && dateRange?.to && (
+            {period && (
               <ExchangeAudit
-                startDate={nightStart(dateRange.from).toISOString()}
-                endDate={nightEnd(dateRange.to).toISOString()}
+                startDate={period.start}
+                endDate={period.end}
               />
             )}
           </TabsContent>

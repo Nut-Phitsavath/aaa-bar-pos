@@ -2,7 +2,7 @@ import { canOpen } from '@/lib/access'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { owedIn } from '@/lib/z-report'
-import { tradingDayStart } from '@/lib/trading-day'
+import { COUNTED_LINE, COUNTED_ORDER } from '@/lib/reporting'
 import { getSessionUser } from '@/lib/auth'
 import { now as clockNow } from '@/lib/clock'
 import { getStockMode } from '@/lib/stock-mode-server'
@@ -15,31 +15,27 @@ export async function GET() {
         const user = await getSessionUser()
         const isStaff = !user || !canOpen(user.access, '/inventory')
 
-        // Use local dates for Today and Yesterday to match user's physical day
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-        const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-        const endOfYesterday = startOfToday
+        // The open shift, or the last one closed; compared with the one before it.
+        const [shift, before] = await prisma.shift.findMany({ orderBy: { startTime: 'desc' }, take: 2 })
+        const shiftStart = shift?.startTime ?? now
+        const shiftEnd = shift?.endTime ?? now
+        const inShift = { gte: shiftStart, lte: shiftEnd }
 
-        // 2. Today's Stats
         const todayStats = await prisma.order.aggregate({
             _sum: { total: true },
             _count: { id: true },
             where: {
-                createdAt: { gte: startOfToday },
+                createdAt: inShift,
                 status: 'COMPLETED',
                 isReportable: true
             }
         })
 
-        // 3. Yesterday's Stats
         const yesterdayStats = await prisma.order.aggregate({
             _sum: { total: true },
             _count: { id: true },
             where: {
-                createdAt: {
-                    gte: startOfYesterday,
-                    lt: endOfYesterday
-                },
+                createdAt: { gte: before?.startTime ?? shiftStart, lt: before?.endTime ?? shiftStart },
                 status: 'COMPLETED',
                 isReportable: true
             }
@@ -54,12 +50,10 @@ export async function GET() {
         const lowStockCountNum = lowStockItemsDetailed.length
         const toMoveCount = allIngredients.filter(i => suggestMove(i.maxStockSub, i.subStock, i.mainStock) > 0).length
 
-        // Debt (ໜີ້) run up today: the Z report's rule (lib/z-report owedIn), so
-        // the dashboard, the reports page and the Z agree on the figure. From
-        // 06:00 at the bar, like the Z's night, so a 01:00 tab stays tonight's.
-        const nightStart = tradingDayStart(now)
+        // Debt (ໜີ້) run up this shift: the Z report's rule (lib/z-report owedIn), so
+        // the dashboard, the reports page and the Z agree on the figure.
         const tabSessions = await prisma.tableSession.findMany({
-            where: { closedAt: { gte: nightStart }, customerId: { not: null } },
+            where: { closedAt: inShift, customerId: { not: null } },
             include: {
                 table: { select: { name: true } },
                 customer: { select: { name: true } },
@@ -67,7 +61,7 @@ export async function GET() {
                 payments: true,
             },
         })
-        const owedToday = owedIn(tabSessions, nightStart, now)
+        const owedToday = owedIn(tabSessions, shiftStart, shiftEnd)
 
         // 5. Active Orders
         const activeOrders = await prisma.order.findMany({
@@ -80,14 +74,9 @@ export async function GET() {
             take: 5
         })
 
-        // 6. Top Selling Items (Grouped by Menu)
+        // 6. Every product sold this shift, counted as the reports page counts them
         const topItemsRaw = await prisma.orderItem.findMany({
-            where: {
-                order: {
-                    createdAt: { gte: startOfToday },
-                    status: 'COMPLETED'
-                }
-            },
+            where: { ...COUNTED_LINE, order: { createdAt: inShift, ...COUNTED_ORDER } },
             include: {
                 menu: true
             }
@@ -107,7 +96,6 @@ export async function GET() {
 
         const formattedTopItems = Array.from(itemMap.values())
             .sort((a, b) => b.sold - a.sold)
-            .slice(0, 5)
 
         // Calculate changes
         const todayRevenue = todayStats._sum.total || 0
@@ -129,6 +117,7 @@ export async function GET() {
         const aovChangeNum = calculateChange(aovToday, aovYesterday)
 
         return NextResponse.json({
+            shift: shift ? { startTime: shift.startTime, endTime: shift.endTime, until: shiftEnd } : null,
             summary: [
                 {
                     title: "Today's Sales",

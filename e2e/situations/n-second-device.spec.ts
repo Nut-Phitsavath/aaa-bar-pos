@@ -56,7 +56,7 @@ test('N1 the plain-http address opens every till screen without errors, at phone
     const { sessionId } = await tableOnSecond(api, second, 'N1')
     for (const [width, height] of [[390, 844], [820, 1180], [1366, 768]]) {
         await second.setViewportSize({ width, height })
-        for (const path of ['/tables', `/pos?session=${sessionId}`, `/pos/settle?session=${sessionId}`, '/tabs', '/kept-bottles', '/orders']) {
+        for (const path of ['/tables', `/pos?session=${sessionId}`, `/pos/settle?session=${sessionId}`, '/tabs', '/kept-bottles']) {
             await second.goto(path)
             await second.waitForLoadState('networkidle')
             expect(new URL(second.url()).pathname, path).toBe(path.split('?')[0])

@@ -14,7 +14,7 @@ import type { Access } from "@/lib/access"
 import { formatStock } from "@/lib/stock"
 import { formatStockOf, toBase, fromBase } from "@/lib/units"
 import { UnitFields } from "@/components/inventory/unit-fields"
-import { ItemHistoryRow } from "@/components/inventory/item-history"
+import { ItemShiftRow, ShiftStockHistory } from "@/components/inventory/shift-stock"
 import { canEditUnits } from "@/lib/ingredient-form"
 import type { MeasureType } from "@/lib/units"
 import { Header } from "@/components/header"
@@ -87,6 +87,8 @@ export default function InventoryPage() {
   const [renameSaving, setRenameSaving] = useState(false)
   const [editingItem, setEditingItem] = useState<Ingredient | null>(null)
   const [activeTab, setActiveTab] = useState<"SUB" | "MAIN">("SUB")
+  // Current stock, or what each past shift started with, sold and left.
+  const [showShifts, setShowShifts] = useState(false)
   const [isDepositOpen, setIsDepositOpen] = useState(false)
   const [depositItem, setDepositItem] = useState<Ingredient | null>(null)
   const [shopAdjustItem, setShopAdjustItem] = useState<Ingredient | null>(null)
@@ -461,6 +463,20 @@ export default function InventoryPage() {
       <Header title={t.inventory_management} />
 
       <div className="p-6 space-y-6">
+        <div className="inline-flex rounded-lg bg-muted p-1">
+          {([[false, t.current_stock], [true, t.stock_by_shift]] as const).map(([on, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={showShifts === on}
+              onClick={() => setShowShifts(on)}
+              className={`h-11 px-5 rounded-md text-sm font-bold leading-[1.7] ${showShifts === on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Inventory View Tabs */}
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "SUB" | "MAIN")} className="w-full">
           {two && (
@@ -478,6 +494,10 @@ export default function InventoryPage() {
               </Button>
             </div>
           )}
+          {showShifts && (
+            <ShiftStockHistory items={sortedIngredients} two={two} big={view === "MAIN"} search={searchQuery} onSearch={setSearchQuery} />
+          )}
+          <div className={showShifts ? "hidden" : undefined}>
           <div className="flex justify-between items-center mb-6">
 
             {/* Wraps on a 1366 till screen instead of pushing Add past the edge. */}
@@ -907,7 +927,7 @@ export default function InventoryPage() {
                           </TableCell>
                         </TableRow>
                         {/* Keyed on the stock: an In or Adjust while it is open reloads it. */}
-                        {historyId === item.id && <ItemHistoryRow key={`${item.mainStock}:${item.subStock}`} item={item} colSpan={9} />}
+                        {historyId === item.id && <ItemShiftRow key={`${item.mainStock}:${item.subStock}`} item={item} colSpan={9} two={two} big={view === "MAIN"} />}
                         </Fragment>
                       )
                     })
@@ -922,7 +942,7 @@ export default function InventoryPage() {
               </Table>
             </div>
           </Card>
-
+          </div>
 
           {/* New Transaction Dialogs */}
           <DepositDialog
