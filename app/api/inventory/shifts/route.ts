@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 /**
  * GET /api/inventory/shifts?startDate=&endDate=&ingredientId=
- * Start, transfer, sold and left for each item in each shift that began in the period.
+ * Start, transfer, sold, left and each move for each item in each shift that began in the period.
  */
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
@@ -25,6 +25,12 @@ export async function GET(request: Request) {
         })
         if (!shifts.length) return NextResponse.json({ shifts, items: {} })
 
+        const before = await prisma.shift.findFirst({
+            where: { startTime: { lt: shifts[0].startTime } },
+            orderBy: { startTime: 'desc' },
+            select: { endTime: true },
+        })
+        const since = before ? before.endTime ?? shifts[0].startTime : undefined
         const two = (await getStockMode()) === 'two'
         // Together, so a sale between the two reads cannot be in one and not the other.
         const [items, txs] = await prisma.$transaction([
@@ -33,7 +39,7 @@ export async function GET(request: Request) {
                 select: { id: true, mainStock: true, subStock: true },
             }),
             prisma.stockTransaction.findMany({
-                where: { createdAt: { gte: shifts[0].startTime }, ...(ingredientId ? { ingredientId } : {}) },
+                where: { createdAt: { gt: since }, ...(ingredientId ? { ingredientId } : {}) },
                 select: { ingredientId: true, type: true, quantity: true, fromStore: true, toStore: true, createdAt: true },
             }),
         ])

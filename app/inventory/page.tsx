@@ -495,7 +495,7 @@ export default function InventoryPage() {
             </div>
           )}
           {showShifts && (
-            <ShiftStockHistory items={sortedIngredients} two={two} big={view === "MAIN"} search={searchQuery} onSearch={setSearchQuery} />
+            <ShiftStockHistory items={sortedIngredients} two={two} big={view === "MAIN"} search={searchQuery} onSearch={setSearchQuery} version={ingredients} />
           )}
           <div className={showShifts ? "hidden" : undefined}>
           <div className="flex justify-between items-center mb-6">

@@ -19,7 +19,9 @@ export type ShiftStockTx = {
 }
 export type ShiftWindow = { id: string; startTime: Date; endTime: Date | null }
 export type StockLine = { start: number; transfer: number; sold: number; left: number }
-export type ShiftStockRow = { small: StockLine; big: StockLine }
+/** One move between the warehouses, oldest first; `small` is what it did to Small. */
+export type StockMove = { at: Date | string; small: number }
+export type ShiftStockRow = { small: StockLine; big: StockLine; moves: StockMove[] }
 
 const r = (n: number) => Math.round(n * 10 ** STOCK_DP) / 10 ** STOCK_DP
 
@@ -36,7 +38,11 @@ function effect(t: ShiftStockTx, two: boolean) {
     return d
 }
 
-/** `txs` is one item's movements from the earliest shift's start until now. */
+/**
+ * `txs` is one item's movements from the end of the shift before the earliest
+ * one until now. A move made while closed is never refused: it is the next
+ * shift's transfer, so stocking up before opening still shows (Dec 2026).
+ */
 export function shiftStock(
     now: { mainStock: number; subStock: number },
     txs: ShiftStockTx[],
@@ -57,19 +63,34 @@ export function shiftStock(
     }
 
     const out: Record<string, ShiftStockRow> = {}
-    for (const s of latestFirst) {
+    for (const [n, s] of latestFirst.entries()) {
         while (i < moves.length && s.endTime && moves[i].createdAt > s.endTime) undo()
         const left = { small, big }
         let sold = 0
         const transfer = { small: 0, big: 0 }
+        const listed: StockMove[] = []
+        const moved = (t: ShiftStockTx, d: { small: number; big: number }) => {
+            transfer.small += d.small
+            transfer.big += d.big
+            if (two) listed.unshift({ at: t.createdAt, small: r(d.small) })
+        }
         while (i < moves.length && moves[i].createdAt >= s.startTime) {
             const { t, d } = undo()
             if (SALE_TYPES.has(t.type)) sold -= d.small
-            if (t.type === 'MOVE') { transfer.small += d.small; transfer.big += d.big }
+            if (t.type === 'MOVE') moved(t, d)
+        }
+        const early = { small: 0, big: 0 }
+        const older = latestFirst[n + 1]
+        const closedFrom = older && (older.endTime ?? s.startTime)
+        while (i < moves.length && (!closedFrom || moves[i].createdAt > closedFrom)) {
+            const { t, d } = undo()
+            if (t.type === 'MOVE') moved(t, d)
+            else { early.small += d.small; early.big += d.big }
         }
         out[s.id] = {
-            small: { start: r(small), transfer: r(transfer.small), sold: r(sold), left: r(left.small) },
-            big: { start: r(big), transfer: r(transfer.big), sold: 0, left: r(left.big) },
+            small: { start: r(small + early.small), transfer: r(transfer.small), sold: r(sold), left: r(left.small) },
+            big: { start: r(big + early.big), transfer: r(transfer.big), sold: 0, left: r(left.big) },
+            moves: listed,
         }
     }
     return out

@@ -9,8 +9,8 @@ import {
 const mode = async (api: any, stock_mode: string) => expectStatus(await api.post('/api/settings', { data: { stock_mode } }), 200)
 const setStore = async (api: any, id: string, store: 'MAIN' | 'SUB', actualStock: number) =>
     expectStatus(await api.post('/api/inventory/shop-adjust', { data: { ingredientId: id, actualStock, store, reason: 'OTHER' } }), 200)
-const move = async (api: any, id: string, quantity: number) =>
-    expectStatus(await api.post('/api/inventory/move', { data: { ingredientId: id, quantity, direction: 'TO_SMALL' } }), 200)
+const move = async (api: any, id: string, quantity: number, direction = 'TO_SMALL') =>
+    expectStatus(await api.post('/api/inventory/move', { data: { ingredientId: id, quantity, direction } }), 200)
 /** A table served and paid in cash, so nothing holds the shift open. */
 async function sell(api: any, name: string, item: string, qty: number) {
     const { sessionId } = await openTab(api, (await makeTable(api, name)).tableId)
@@ -38,11 +38,12 @@ test('O1 Inventory by shift: start, transfer, sold, left; a range adds them up a
         await sell(api, 'O1a', 'Red Bull', 3)
         await endShift(api)
 
-        // Moved while closed: already there when the next shift opens.
+        // Moved while closed: the next shift's first move.
         await setClock(api, page, '2028-03-02T15:00')
         await move(api, rb.id, 5 * per)
         await newNight(api, page, '2028-03-02')
         await move(api, rb.id, 4 * per)
+        await move(api, rb.id, per, 'TO_BIG')
         await sell(api, 'O1b', 'Red Bull', 2)
         // A delivery is in what is left, but is not one of the figures.
         await expectStatus(await api.post('/api/inventory/deposit', { data: { ingredientId: rb.id, quantity: 6 * per } }), 200)
@@ -52,12 +53,14 @@ test('O1 Inventory by shift: start, transfer, sold, left; a range adds them up a
         await page.goto('/inventory')
         await page.getByRole('button', { name: 'By shift', exact: true }).tap()
         await expect(row(page, 'Red Bull (can)')).toBeVisible()
-        expect(await figures(row(page, 'Red Bull (can)'))).toEqual(['12', '+4', '−2', '14'])
+        expect(await figures(row(page, 'Red Bull (can)'))).toEqual(['7', '+8', '−2', '13'])
+        const moves = page.getByRole('row', { name: / → / })
+        await expect(moves).toHaveText([/^15:00 · Big warehouse → Small warehouse\+5 /, /Big warehouse → Small warehouse\+4 /, /Small warehouse → Big warehouse−1 /])
         await page.screenshot({ path: 'test-results/o1-shift.png' })
 
         await page.getByRole('tab', { name: 'Big warehouse' }).tap()
         await expect(page.getByRole('columnheader', { name: 'To Small warehouse' })).toBeVisible()
-        expect(await figures(row(page, 'Red Bull (can)'))).toEqual(['35', '−4', '37'])
+        expect(await figures(row(page, 'Red Bull (can)'))).toEqual(['40', '−8', '38'])
         await page.getByRole('tab', { name: 'Small warehouse' }).tap()
 
         // Both nights.
@@ -66,10 +69,11 @@ test('O1 Inventory by shift: start, transfer, sold, left; a range adds them up a
         await page.keyboard.press('Escape')
         const total = row(page, 'Red Bull (can)')
         await expect(total.getByRole('button')).toBeVisible()
-        expect(await figures(total)).toEqual([startOfFirst, '+4', '−5', '14'])
+        expect(await figures(total)).toEqual([startOfFirst, '+8', '−5', '13'])
         await total.getByRole('button').tap()
         expect(await figures(page.getByRole('row', { name: /^01\/03/ }))).toEqual([startOfFirst, '-', '−3', '7'])
-        expect(await figures(page.getByRole('row', { name: /^02\/03/ }))).toEqual(['12', '+4', '−2', '14'])
+        expect(await figures(page.getByRole('row', { name: /^02\/03/ }))).toEqual(['7', '+8', '−2', '13'])
+        await expect(moves).toHaveCount(3)
 
         // One of them, from the list.
         await page.getByRole('group', { name: 'Shift' }).getByRole('button', { name: /^01\/03/ }).tap()

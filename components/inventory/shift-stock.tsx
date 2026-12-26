@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ShiftPicker } from "@/components/shift-picker"
 import { useTranslation } from "@/hooks/use-translation"
-import { shiftLabel, useShiftWindow } from "@/hooks/use-shift-window"
+import { shiftLabel, timeInShift, useShiftWindow } from "@/hooks/use-shift-window"
 import { formatStockOf, type UnitBearing } from "@/lib/units"
 import { totalOf, type ShiftStockRow, type StockLine } from "@/lib/shift-stock"
 
@@ -16,20 +16,21 @@ type Payload = {
     items: Record<string, Record<string, ShiftStockRow>>
 }
 
-function useShiftStock(query: string | null) {
+/** `version` changes when stock did: the figures reload in place. */
+function useShiftStock(query: string | null, version?: unknown) {
     const [data, setData] = useState<Payload | null>(null)
     const [failed, setFailed] = useState(false)
+    useEffect(() => setData(null), [query])
     useEffect(() => {
         if (!query) return
         let live = true
         setFailed(false)
-        setData(null)
         fetch(`/api/inventory/shifts?${query}`)
             .then((r) => (r.ok ? r.json() : Promise.reject()))
             .then((d) => { if (live) setData(d) })
             .catch(() => { if (live) setFailed(true) })
         return () => { live = false }
-    }, [query])
+    }, [query, version])
     return { data, failed }
 }
 
@@ -68,6 +69,22 @@ function Figures({ line, item, two, big }: { line: StockLine; item: Item; two: b
     )
 }
 
+/** When a shift had several moves, each on its own row under the shift's figures. */
+function MoveRows({ row, startTime, item, big }: { row: ShiftStockRow; startTime: string; item: Item; big: boolean }) {
+    const { t } = useTranslation()
+    if (row.moves.length < 2) return null
+    return row.moves.map((m, n) => (
+        <TableRow key={n} className="bg-slate-50 text-slate-600">
+            <TableCell className="pl-8 whitespace-nowrap leading-[1.7]">
+                {timeInShift(String(m.at), startTime)} · {m.small > 0 ? `${t.big_warehouse} → ${t.small_warehouse}` : `${t.small_warehouse} → ${t.big_warehouse}`}
+            </TableCell>
+            <TableCell />
+            <TableCell className="tabular-nums text-right whitespace-nowrap"><Change n={big ? -m.small : m.small} item={item} /></TableCell>
+            <TableCell colSpan={big ? 1 : 2} />
+        </TableRow>
+    ))
+}
+
 function FigureHeads({ two, big }: { two: boolean; big: boolean }) {
     const { t } = useTranslation()
     return (
@@ -81,8 +98,8 @@ function FigureHeads({ two, big }: { two: boolean; big: boolean }) {
 }
 
 /** Inventory's shift history: the four figures per item, for one shift or every shift in the dates. */
-export function ShiftStockHistory({ items, two, big, search, onSearch }: {
-    items: Item[]; two: boolean; big: boolean; search: string; onSearch: (v: string) => void
+export function ShiftStockHistory({ items, two, big, search, onSearch, version }: {
+    items: Item[]; two: boolean; big: boolean; search: string; onSearch: (v: string) => void; version: unknown
 }) {
     const { t } = useTranslation()
     const picker = useShiftWindow()
@@ -91,7 +108,7 @@ export function ShiftStockHistory({ items, two, big, search, onSearch }: {
     const query = picked.length
         ? `startDate=${picked[0].startTime}&endDate=${picked[picked.length - 1].startTime}`
         : null
-    const { data, failed } = useShiftStock(query)
+    const { data, failed } = useShiftStock(query, version)
     const shifts = data?.shifts ?? []
     const many = shifts.length > 1
     const line = (itemId: string, shiftId: string) => data?.items[itemId]?.[shiftId]?.[big ? "big" : "small"]
@@ -135,11 +152,15 @@ export function ShiftStockHistory({ items, two, big, search, onSearch }: {
                                         </TableCell>
                                         <Figures line={total} item={item} two={two} big={big} />
                                     </TableRow>
+                                    {!many && <MoveRows row={data.items[item.id][shifts[0].id]} startTime={shifts[0].startTime} item={item} big={big} />}
                                     {open && [...shifts].reverse().map((s) => (
-                                        <TableRow key={s.id} className="bg-slate-50">
-                                            <TableCell className="pl-8 text-slate-600 whitespace-nowrap">{shiftLabel(s, t.until_now)}</TableCell>
-                                            <Figures line={line(item.id, s.id)!} item={item} two={two} big={big} />
-                                        </TableRow>
+                                        <Fragment key={s.id}>
+                                            <TableRow className="bg-slate-50">
+                                                <TableCell className="pl-8 font-semibold whitespace-nowrap">{shiftLabel(s, t.until_now)}</TableCell>
+                                                <Figures line={line(item.id, s.id)!} item={item} two={two} big={big} />
+                                            </TableRow>
+                                            <MoveRows row={data.items[item.id][s.id]} startTime={s.startTime} item={item} big={big} />
+                                        </Fragment>
                                     ))}
                                 </Fragment>
                             )
@@ -183,10 +204,13 @@ export function ItemShiftRow({ item, colSpan, two, big }: { item: Item; colSpan:
                         <TableHeader><TableRow><TableHead>{t.shift_word}</TableHead><FigureHeads two={two} big={big} /></TableRow></TableHeader>
                         <TableBody>
                             {(all ? [...data.shifts].reverse() : data.shifts.slice(-1)).map((s) => (
-                                <TableRow key={s.id}>
-                                    <TableCell className="whitespace-nowrap">{shiftLabel(s, t.until_now)}</TableCell>
-                                    <Figures line={data.items[item.id][s.id][big ? "big" : "small"]} item={item} two={two} big={big} />
-                                </TableRow>
+                                <Fragment key={s.id}>
+                                    <TableRow>
+                                        <TableCell className="whitespace-nowrap">{shiftLabel(s, t.until_now)}</TableCell>
+                                        <Figures line={data.items[item.id][s.id][big ? "big" : "small"]} item={item} two={two} big={big} />
+                                    </TableRow>
+                                    <MoveRows row={data.items[item.id][s.id]} startTime={s.startTime} item={item} big={big} />
+                                </Fragment>
                             ))}
                         </TableBody>
                     </Table>
