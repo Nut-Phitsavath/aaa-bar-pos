@@ -81,7 +81,8 @@ export function shiftStock(
         }
         const early = { small: 0, big: 0 }
         const older = latestFirst[n + 1]
-        const closedFrom = older && (older.endTime ?? s.startTime)
+        // A till whose clock was put back can hold a shift that ended before it began.
+        const closedFrom = older && new Date(Math.max(+older.startTime, +(older.endTime ?? s.startTime)))
         while (i < moves.length && (!closedFrom || moves[i].createdAt > closedFrom)) {
             const { t, d } = undo()
             if (t.type === 'MOVE') moved(t, d)

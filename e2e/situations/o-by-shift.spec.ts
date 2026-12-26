@@ -31,7 +31,7 @@ test('O1 Inventory by shift: start, transfer, sold, left; a range adds them up a
     const per = rb.purchaseMultiplier || 1
     await mode(api, 'two')
     // What the first shift opened with, before this test sets its own.
-    const startOfFirst = String(Math.round(rb.subStock / per))
+    const startOfFirst = String(Math.round((rb.subStock / per) * 100) / 100).replace('.', '')
     try {
         await setStore(api, rb.id, 'MAIN', 40 * per)
         await setStore(api, rb.id, 'SUB', 10 * per)
@@ -190,6 +190,46 @@ test('O4 the Dashboard counts this shift only, and lists every product it sold',
         await page.setViewportSize({ width, height })
         await page.screenshot({ path: `test-results/o4-dashboard-${width}.png`, fullPage: true })
     }
+})
+
+test('O6 Reports: each product once, and a stock move says which warehouse it left; a one-warehouse till has no such column', async ({ api, page }) => {
+    await newNight(api, page, '2028-03-11')
+    const rb = await ingredient(api, 'Red Bull (can)')
+    const per = rb.purchaseMultiplier || 1
+    await sell(api, 'O6a', 'Tiger', 3)
+    await sell(api, 'O6b', 'Heineken', 1)
+    await mode(api, 'two')
+    try {
+        await setStore(api, rb.id, 'MAIN', 40 * per)
+        await move(api, rb.id, 5 * per)
+        await move(api, rb.id, 2 * per, 'TO_BIG')
+
+        await openTill(page, MANAGER)
+        await page.setViewportSize({ width: 1366, height: 768 })
+        await page.goto('/reports')
+        await page.getByRole('tab', { name: 'Product Performance' }).tap()
+        const list = page.getByRole('row').filter({ hasText: /Tiger|Heineken/ })
+        await expect(list).toHaveText([/^Tiger[^]*\s3\s+165 ฿\s+73\.3%$/, /^Heineken[^]*\s1\s+60 ฿\s+26\.7%$/], { useInnerText: true })
+        await page.getByRole('button', { name: 'Low Performance' }).tap()
+        await expect(list).toHaveText([/^Heineken/, /^Tiger/])
+        await page.getByRole('button', { name: /^Trash Items/ }).tap()
+        const mojito = page.getByRole('listitem').filter({ hasText: 'Mojito' })
+        await expect(mojito).toContainText('150')
+        await expect(page.getByRole('listitem').filter({ hasText: 'Tiger' })).toHaveCount(0)
+
+        await page.getByRole('tab', { name: 'Inventory' }).tap()
+        const cans = page.getByRole('row').filter({ hasText: 'Red Bull (can)' })
+        await expect(cans.filter({ hasText: 'Small warehouse → Big warehouse' })).toHaveCount(1)
+        await expect(cans.filter({ hasText: 'Big warehouse → Small warehouse' })).toHaveCount(1)
+        await expect(page.getByRole('table').getByText(/^(MOVE|SALE|SHOP_ADJUST)$|order [0-9a-f]{8}-/)).toHaveCount(0)
+    } finally {
+        await setStore(api, rb.id, 'MAIN', 0)
+        await mode(api, 'single')
+    }
+    await page.reload()
+    await page.getByRole('tab', { name: 'Inventory' }).tap()
+    await expect(page.getByRole('row').filter({ hasText: 'Tiger' }).first()).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Warehouse' })).toHaveCount(0)
 })
 
 test('O5 Staff has no Bill history until the owner ticks it on the roles page', async ({ page, browser }) => {

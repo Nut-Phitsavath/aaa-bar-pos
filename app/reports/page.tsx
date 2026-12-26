@@ -10,6 +10,8 @@ import { VoidAudit } from "@/components/reports/void-audit"
 import { NotesReport } from "@/components/reports/notes-report"
 import { VarianceReport } from "@/components/reports/variance"
 import { StockOutReport } from "@/components/reports/stock-out"
+import { ProductPerformance } from "@/components/reports/product-performance"
+import { StockMovements } from "@/components/reports/stock-movements"
 import { ExchangeAudit } from "@/components/reports/exchange-audit"
 import {
   Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend,
@@ -17,7 +19,7 @@ import {
 } from "recharts"
 import {
   Download, TrendingUp, DollarSign, ShoppingBag,
-  CreditCard, TrendingDown, Clock, Tag, Package, AlertTriangle, Search, Filter, Target, ArrowRightLeft, ShoppingCart, History, ChevronRight,
+  CreditCard, TrendingDown, Clock, Tag, Package, AlertTriangle, Filter, Target, ArrowRightLeft, ShoppingCart, History, ChevronRight,
   RotateCcw, Banknote, QrCode, Wallet,
   SlidersHorizontal,
   PackageMinus,
@@ -34,13 +36,11 @@ import { format } from "date-fns"
 import { useTranslation } from "@/hooks/use-translation"
 import { APP_NAME } from "@/lib/shop"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 
 const COLORS = ['#d39d40', '#2563eb', '#16a34a', '#7c3aed', '#db2777', '#4b5563']
 
 export default function ReportsPage() {
   const { t } = useTranslation()
-  const [productSearch, setProductSearch] = useState("")
   // By area: which areas are opened out to their tables. Opening one keeps
   // the others as they were and never moves the page.
   const [openAreas, setOpenAreas] = useState<Set<string>>(new Set())
@@ -661,122 +661,7 @@ export default function ReportsPage() {
           </TabsContent>
 
           <TabsContent value="products" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="lg:col-span-1">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <div>
-                    <CardTitle className="text-green-700">{t.best_sellers_caps}</CardTitle>
-                    <CardDescription>{t.top_performing_items}</CardDescription>
-                  </div>
-                  <TrendingUp className="w-5 h-5 text-emerald-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {data?.topProducts.map((p: any, i: number) => (
-                      <div key={i} className="flex justify-between items-center p-4 rounded-xl border bg-white shadow-sm hover:shadow-md transition-shadow">
-                        <div className="flex items-center gap-4">
-                          <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center font-bold text-amber-900 border border-amber-200 text-xs">
-                            {i + 1}
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900 leading-tight">{p.productName}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-lg text-emerald-600 leading-none">{p.sold} <span className="text-[10px] text-muted-foreground uppercase font-normal">{t.sold}</span></p>
-                          <p className="text-sm font-semibold text-slate-500 mt-1">{formatMoney(p.revenue)}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="lg:col-span-1 border-amber-200">
-                <CardHeader>
-                  <div className="flex items-center justify-between mb-2">
-                    <CardTitle className="text-amber-800 flex items-center gap-2">
-                      <Search className="w-5 h-5" />
-                      {t.all_menu_performance}
-                    </CardTitle>
-                    <Badge className="bg-amber-100 text-amber-800 border-amber-200">{data?.productPerformance?.length || 0} {t.items}</Badge>
-                  </div>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <Input 
-                      placeholder={t.search_menu_items} 
-                      className="pl-9 bg-slate-50 border-slate-200"
-                      value={productSearch}
-                      onChange={(e) => setProductSearch(e.target.value)}
-                    />
-                  </div>
-                </CardHeader>
-                <CardContent className="max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-                  <div className="space-y-2">
-                    {data?.productPerformance
-                      ?.filter((p: any) => p.productName.toLowerCase().includes(productSearch.toLowerCase()))
-                      .map((p: any, i: number) => (
-                      <div key={i} className="flex justify-between items-center p-3 rounded-lg border bg-white hover:bg-slate-50 transition-colors">
-                        <p className="font-bold text-sm text-slate-800 leading-tight">{p.productName}</p>
-                        <div className="text-right">
-                          <p className="font-black text-amber-800">{p.sold}</p>
-                          <p className="text-[10px] font-bold text-slate-400">{formatMoney(p.revenue)}</p>
-                        </div>
-                      </div>
-                    ))}
-                    {data?.productPerformance?.filter((p: any) => p.productName.toLowerCase().includes(productSearch.toLowerCase())).length === 0 && (
-                      <div className="text-center py-12 text-slate-400 italic text-sm">
-                        {t.no_product_matches}
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-rose-700">
-                      <TrendingDown className="w-5 h-5" />
-                      {t.low_performance}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {data?.worstProducts.map((p: any, i: number) => (
-                        <div key={i} className="flex justify-between items-center text-sm p-3 rounded-lg border bg-slate-50/50">
-                          <div>
-                            <p className="font-semibold">{p.name}</p>
-                          </div>
-                          <p className="font-bold text-rose-600">{p.sold} sales</p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-rose-200">
-                  <CardHeader className="">
-                    <CardTitle className="flex items-center gap-2 text-rose-800">
-                      <AlertTriangle className="w-5 h-5" />
-                      {t.trash_items}
-                    </CardTitle>
-                    <CardDescription>{t.trash_items_desc}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-4">
-                    <div className="grid grid-cols-2 gap-2">
-                      {data?.zeroSales.map((p: any, i: number) => (
-                        <div key={i} className="p-2 text-xs bg-muted rounded flex justify-between">
-                          <span className="truncate mr-2">{p.name}</span>
-                          <span className="text-muted-foreground">{formatMoney(p.price)}</span>
-                        </div>
-                      ))}
-                      {data?.zeroSales.length === 0 && <p className="text-sm text-green-600">{t.great_all_items_sold}</p>}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+            <ProductPerformance sold={data?.productPerformance ?? []} unsold={data?.zeroSales ?? []} />
 
             {/* Sugar level and extra shot used to be reported here. They are a
                 cafe's modifier axis - one drink sold four ways - and this bar
@@ -1162,43 +1047,7 @@ export default function ReportsPage() {
                 </Button>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b bg-muted/30 text-slate-500 font-bold">
-                        <th className="py-2 px-3 text-left">{t.date_label}</th>
-                        <th className="py-2 px-3 text-left">{t.type_label}</th>
-                        <th className="py-2 px-3 text-left">{t.item}</th>
-                        <th className="py-2 px-3 text-right">{t.qty}</th>
-                        <th className="py-2 px-3 text-left">{t.staff}</th>
-                        <th className="py-2 px-3 text-left">{t.reason}</th>
-                        <th className="py-2 px-3 text-left">{t.notes}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data?.inventoryStats?.recentTransactions?.slice(0, invRows || undefined).map((tx: any) => (
-                        <tr key={tx.id} className="border-b hover:bg-muted/20">
-                          <td className="py-2 px-3 text-muted-foreground">{new Date(tx.createdAt).toLocaleDateString('en-GB')}</td>
-                          <td className="py-2 px-3">
-                            <Badge variant={tx.type === 'TRANSFER' ? 'default' : tx.type === 'PURCHASE' ? 'outline' : 'secondary'} className="text-[10px] font-bold">
-                              {tx.type}
-                            </Badge>
-                          </td>
-                          <td className="py-2 px-3 font-medium">{tx.ingredientName}</td>
-                          <td className="py-2 px-3 text-right font-bold">{tx.quantity} {tx.unit}</td>
-                          <td className="py-2 px-3 text-xs font-semibold">{tx.user || '-'}</td>
-                          <td className="py-2 px-3 text-xs italic text-muted-foreground">{tx.reason || '-'}</td>
-                          <td className="py-2 px-3 text-xs text-muted-foreground">{tx.notes || '-'}</td>
-                        </tr>
-                      ))}
-                      {(!data?.inventoryStats?.recentTransactions || data.inventoryStats.recentTransactions.length === 0) && (
-                        <tr>
-                          <td colSpan={7} className="py-10 text-center text-muted-foreground italic">{t.no_transactions_found}</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <StockMovements rows={data?.inventoryStats?.recentTransactions?.slice(0, invRows || undefined) ?? []} two={twoWarehouses} />
               </CardContent>
             </Card>
           </TabsContent>

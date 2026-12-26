@@ -37,6 +37,12 @@ test('moved there and back: both are listed though the transfer comes to nothing
     assert.deepEqual(rows.a.moves, [])
 })
 
+test('a shift that ended before it began (clock put back) does not hand its moves to the next', () => {
+    const rows = shiftStock({ mainStock: 90, subStock: 10 }, [tx(11, 'MOVE', 10, 'MAIN', 'SUB')], [{ ...A, startTime: at(12), endTime: at(2) }, B], true)
+    assert.deepEqual(rows.b.moves, [])
+    assert.equal(rows.b.small.start, 10)
+})
+
 test('moves made after the last shift closed wait for the next one', () => {
     const rows = shiftStock({ mainStock: 90, subStock: 10 }, [tx(16, 'MOVE', 10, 'MAIN', 'SUB')], [A], true)
     assert.deepEqual(rows.a.small, { start: 0, transfer: 0, sold: 0, left: 0 })

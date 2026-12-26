@@ -9,13 +9,13 @@ import { sessionTotal, sessionBillTotal } from '@/lib/sessions'
 // One definition of a countable sale, shared with the export and the Z-report
 // rather than re-decided here. See lib/reporting.ts for what drifted.
 import { COUNTED_ORDER, COUNTED_LINE, periodDiscounts, areaStats, methodTakings } from '@/lib/reporting'
-import { adjustDelta } from '@/lib/stock-out'
+import { adjustDelta, SALE_TYPES } from '@/lib/stock-out'
 import { startOfDay, endOfDay } from 'date-fns'
 import { isWalkIn } from '@/lib/counter'
 import { now as clockNow } from '@/lib/clock'
 
 /** Movement types whose `reason` column holds a reason a person chose. */
-const REASONED_TYPES = new Set(['SHOP_ADJUST', 'WITHDRAW'])
+const REASONED_TYPES = new Set(['SHOP_ADJUST', 'WITHDRAW', 'DEDUCT'])
 
 export async function GET(request: Request) {
     try {
@@ -261,53 +261,27 @@ export async function GET(request: Request) {
         const paymentMethods = Array.from(payMap.values())
 
         // 5. Product Performance
-        const bestSellerMap = new Map()
-        const lowPerfMap = new Map()
-
+        const productMap = new Map()
         orderItems.forEach(item => {
-            const menuName = item.menu?.name || item.name.split(' - ')[0]
-
-            // Best Seller Key: menu name alone. There's one price per item now,
-            // so there's nothing left to vary the key by.
-            const bestSellerKey = menuName
-
-            if (!bestSellerMap.has(bestSellerKey)) {
-                bestSellerMap.set(bestSellerKey, { name: menuName, productName: menuName, sold: 0, revenue: 0 })
+            const name = item.menu?.name || item.name.split(' - ')[0]
+            if (!productMap.has(name)) {
+                productMap.set(name, { name, localName: item.menu?.localName || null, category: item.menu?.category.name || 'Other', sold: 0, revenue: 0 })
             }
-            const bsEntry = bestSellerMap.get(bestSellerKey)
-            bsEntry.sold += item.quantity
-            bsEntry.revenue += item.total
-
-            // Low Performance Key: Menu only (e.g., Latte)
-            const lowPerfKey = menuName
-            if (!lowPerfMap.has(lowPerfKey)) {
-                lowPerfMap.set(lowPerfKey, { name: lowPerfKey, sold: 0, revenue: 0 })
-            }
-            const lpEntry = lowPerfMap.get(lowPerfKey)
-            lpEntry.sold += item.quantity
-            lpEntry.revenue += item.total
+            const entry = productMap.get(name)
+            entry.sold += item.quantity
+            entry.revenue += item.total
         })
+        const productPerformance = Array.from(productMap.values()).sort((a, b) => b.sold - a.sold)
 
-        const productPerformance = Array.from(bestSellerMap.values())
-            .sort((a, b) => b.sold - a.sold)
-
-        const worstProducts = Array.from(lowPerfMap.values())
-            .filter(p => p.sold > 0)
-            .sort((a, b) => a.sold - b.sold)
-            .slice(0, 10)
-
-        // Zero Sales / Trash Items: Count by Menu (Only for ACTIVE/AVAILABLE menus)
+        // On the menu, and nobody bought it.
         const allAvailableMenus = await prisma.menu.findMany({
-            where: { isAvailable: true }
+            where: { isAvailable: true },
+            include: { category: true },
+            orderBy: [{ category: { name: 'asc' } }, { displayOrder: 'asc' }],
         })
-
-        const soldMenuNames = new Set(Array.from(lowPerfMap.keys()))
-        const trashItems = allAvailableMenus
-            .filter(m => !soldMenuNames.has(m.name))
-            .map(m => ({
-                name: m.name,
-                price: 0 // Price varies
-            }))
+        const zeroSales = allAvailableMenus
+            .filter(m => !productMap.has(m.name))
+            .map(m => ({ name: m.name, localName: m.localName, category: m.category.name, price: m.price }))
 
         // Takeaway, sugar level and shot type used to be computed here. All
         // three were the cafe's questions and none of them has an answer in a
@@ -768,10 +742,8 @@ export async function GET(request: Request) {
             categoryShare,
             hourlySales,
             paymentMethods,
-            topProducts: productPerformance.slice(0, 10),
             productPerformance,
-            worstProducts,
-            zeroSales: trashItems,
+            zeroSales,
             serviceStats,
             areaStats: areaRows,
             promoImpact,
@@ -789,6 +761,9 @@ export async function GET(request: Request) {
                     ingredientName: t.ingredient.name,
                     quantity: t.quantity,
                     unit: t.ingredient.unit,
+                    measureType: t.ingredient.measureType,
+                    purchaseUnit: t.ingredient.purchaseUnit,
+                    purchaseMultiplier: t.ingredient.purchaseMultiplier,
                     fromStore: t.fromStore,
                     toStore: t.toStore,
                     user: t.user?.name || null,
@@ -798,7 +773,8 @@ export async function GET(request: Request) {
                     // showing staff a raw UUID is worse than showing them
                     // nothing - it reads as a fault in the system.
                     reason: REASONED_TYPES.has(t.type) ? t.reason : null,
-                    notes: t.notes,
+                    // The till writes the bill's id there, not a note.
+                    notes: SALE_TYPES.has(t.type) ? null : t.notes,
                     createdAt: t.createdAt
                 }))
             },

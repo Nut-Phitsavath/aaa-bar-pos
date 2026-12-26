@@ -25,12 +25,12 @@ export async function GET(request: Request) {
         })
         if (!shifts.length) return NextResponse.json({ shifts, items: {} })
 
-        const before = await prisma.shift.findFirst({
-            where: { startTime: { lt: shifts[0].startTime } },
-            orderBy: { startTime: 'desc' },
-            select: { endTime: true },
+        // The last time the bar closed before these shifts, whatever the clock did in between.
+        const { _max: before } = await prisma.shift.aggregate({
+            where: { startTime: { lt: shifts[0].startTime }, endTime: { lte: shifts[0].startTime } },
+            _max: { startTime: true, endTime: true },
         })
-        const since = before ? before.endTime ?? shifts[0].startTime : undefined
+        const since = before.endTime && before.startTime ? new Date(Math.max(+before.startTime, +before.endTime)) : undefined
         const two = (await getStockMode()) === 'two'
         // Together, so a sale between the two reads cannot be in one and not the other.
         const [items, txs] = await prisma.$transaction([
