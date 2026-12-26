@@ -52,7 +52,7 @@ test('O1 Inventory by shift: start, transfer, sold, left; a range adds them up a
         await page.goto('/inventory')
         await page.getByRole('button', { name: 'By shift', exact: true }).tap()
         await expect(row(page, 'Red Bull (can)')).toBeVisible()
-        expect(await figures(row(page, 'Red Bull (can)'))).toEqual(['12', '+4', '2', '14'])
+        expect(await figures(row(page, 'Red Bull (can)'))).toEqual(['12', '+4', '−2', '14'])
         await page.screenshot({ path: 'test-results/o1-shift.png' })
 
         await page.getByRole('tab', { name: 'Big warehouse' }).tap()
@@ -66,22 +66,31 @@ test('O1 Inventory by shift: start, transfer, sold, left; a range adds them up a
         await page.keyboard.press('Escape')
         const total = row(page, 'Red Bull (can)')
         await expect(total.getByRole('button')).toBeVisible()
-        expect(await figures(total)).toEqual([startOfFirst, '+4', '5', '14'])
+        expect(await figures(total)).toEqual([startOfFirst, '+4', '−5', '14'])
         await total.getByRole('button').tap()
-        expect(await figures(page.getByRole('row', { name: /^01\/03/ }))).toEqual([startOfFirst, '-', '3', '7'])
-        expect(await figures(page.getByRole('row', { name: /^02\/03/ }))).toEqual(['12', '+4', '2', '14'])
+        expect(await figures(page.getByRole('row', { name: /^01\/03/ }))).toEqual([startOfFirst, '-', '−3', '7'])
+        expect(await figures(page.getByRole('row', { name: /^02\/03/ }))).toEqual(['12', '+4', '−2', '14'])
 
         // One of them, from the list.
         await page.getByRole('group', { name: 'Shift' }).getByRole('button', { name: /^01\/03/ }).tap()
         await expect(row(page, 'Red Bull (can)')).toBeVisible()
         await expect(row(page, 'Red Bull (can)').getByRole('button')).toHaveCount(0)
-        expect((await figures(row(page, 'Red Bull (can)')))[2]).toBe('3')
+        expect((await figures(row(page, 'Red Bull (can)')))[2]).toBe('−3')
 
         // In Lao there is no MAIN or SUB left, also under an item in the current list.
         await setLanguage(api, 'lo')
         await page.goto('/inventory')
         await page.getByRole('button', { name: 'ປະຫວັດສິນຄ້າ' }).first().tap()
         await expect(page.getByRole('columnheader', { name: 'ໂອນຈາກສາງໃຫຍ່' })).toBeVisible()
+        // One item opens on the shift that is open; the older ones are a tap away.
+        const itemShifts = page.getByRole('region', { name: /^ປະຫວັດສິນຄ້າ/ }).getByRole('row', { name: /^\d\d\/\d\d/ })
+        await expect(itemShifts).toHaveCount(1)
+        await expect(itemShifts).toContainText('– ປັດຈຸບັນ')
+        const left = (await itemShifts.getByRole('cell').last().boundingBox())!
+        expect(left.x + left.width, 'the last figure is on the screen').toBeLessThanOrEqual(1366)
+        await page.screenshot({ path: 'test-results/o1-item.png' })
+        await page.getByRole('button', { name: '30 ມື້' }).tap()
+        expect(await itemShifts.count()).toBeGreaterThan(1)
         await expect(page.getByText(/\b(MAIN|SUB)\b/)).toHaveCount(0)
         for (const [width, height] of [[1366, 768], [820, 1180], [390, 844]]) {
             await page.setViewportSize({ width, height })
@@ -128,6 +137,7 @@ test('O3 Reports open on today, one tap shows the open shift, dates list their s
     const now = page.getByRole('button', { name: /^Open shift/ })
     await now.tap()
     await expect(now).toHaveAttribute('aria-pressed', 'true')
+    await expect(now).toContainText(/\d\d:\d\d – now$/)
     await expect(page.getByText('Shift sales')).toBeVisible()
     await page.screenshot({ path: 'test-results/o3-reports.png' })
 

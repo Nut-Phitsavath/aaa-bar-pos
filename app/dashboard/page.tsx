@@ -163,7 +163,7 @@ export default function DashboardPage() {
             <h1 className="text-3xl font-bold text-slate-900">{t.dashboard}</h1>
             <p className="text-slate-500 mt-1">{t.dashboard_welcome || "Welcome back! Here's what's happening today."}</p>
             {data?.shift && (
-              <p className="text-slate-600 mt-1 text-sm font-semibold">{data.shift.endTime ? t.last_shift : t.active_shift} · {shiftLabel(data.shift)}</p>
+              <p className="text-slate-600 mt-1 text-sm font-semibold">{data.shift.endTime ? t.last_shift : t.active_shift} · {shiftLabel(data.shift, t.until_now)}</p>
             )}
           </div>
           <div className="items-center align-center justify-center">

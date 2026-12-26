@@ -717,14 +717,7 @@ export default function ReportsPage() {
                       ?.filter((p: any) => p.productName.toLowerCase().includes(productSearch.toLowerCase()))
                       .map((p: any, i: number) => (
                       <div key={i} className="flex justify-between items-center p-3 rounded-lg border bg-white hover:bg-slate-50 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <div className="w-6 h-6 rounded bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400 border border-slate-200">
-                            {i + 1}
-                          </div>
-                          <div>
-                            <p className="font-bold text-sm text-slate-800 leading-tight">{p.productName}</p>
-                          </div>
-                        </div>
+                        <p className="font-bold text-sm text-slate-800 leading-tight">{p.productName}</p>
                         <div className="text-right">
                           <p className="font-black text-amber-800">{p.sold}</p>
                           <p className="text-[10px] font-bold text-slate-400">{formatMoney(p.revenue)}</p>

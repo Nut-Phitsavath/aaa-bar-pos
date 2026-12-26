@@ -80,6 +80,10 @@ export function useShiftWindow(initial: ShiftChoice = "current") {
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 
-/** "25/12 18:02 – 02:10" */
-export const shiftLabel = (s: { startTime: string; endTime: string | null }) =>
-    `${new Date(s.startTime).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" })} ${clock(s.startTime)} – ${s.endTime ? clock(s.endTime) : "…"}`
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" })
+
+/** "25/12 18:02 – 26/12 02:10"; the end date only when it is another day. `now` stands in for an open shift's end. */
+export const shiftLabel = (s: { startTime: string; endTime: string | null }, now: string) => {
+    const end = !s.endTime ? now : day(s.endTime) === day(s.startTime) ? clock(s.endTime) : `${day(s.endTime)} ${clock(s.endTime)}`
+    return `${day(s.startTime)} ${clock(s.startTime)} – ${end}`
+}

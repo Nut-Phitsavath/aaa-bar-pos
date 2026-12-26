@@ -789,7 +789,7 @@ export default function InventoryPage() {
 
           {/* Inventory Table */}
           <Card className="p-6">
-            <div className="rounded-md border">
+            <div className="@container rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>

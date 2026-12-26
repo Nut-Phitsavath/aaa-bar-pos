@@ -32,7 +32,7 @@ export function ShiftPicker({ value }: { value: ReturnType<typeof useShiftWindow
                         )}
                     >
                         {open && <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />}
-                        {open ? t.active_shift : t.last_shift} · {shiftLabel(current)}
+                        {open ? t.active_shift : t.last_shift} · {shiftLabel(current, t.until_now)}
                     </Button>
                 )}
                 {[0, 7, 30, 90].map((n) => (
@@ -56,7 +56,7 @@ export function ShiftPicker({ value }: { value: ReturnType<typeof useShiftWindow
             {byDates && shifts.length > 0 && (
                 <div role="group" aria-label={t.pick_shift} className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
                     {[{ id: "all", label: t.all_shifts }, ...[...shifts].reverse().map((s) => ({
-                        id: s.id, label: shiftLabel(s) + (s.responsiblePerson ? ` · ${s.responsiblePerson}` : ""),
+                        id: s.id, label: shiftLabel(s, t.until_now) + (s.responsiblePerson ? ` · ${s.responsiblePerson}` : ""),
                     }))].map((s) => (
                         <Button key={s.id} variant="outline" aria-pressed={choice === s.id} onClick={() => setChoice(s.id)}
                             className={cn("h-auto min-h-11 max-w-full whitespace-normal leading-[1.7]", choice === s.id && PICKED)}>

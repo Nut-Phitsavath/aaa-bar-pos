@@ -1,8 +1,7 @@
 "use client"
 
-import { Fragment, useEffect, useState } from "react"
-import { ChevronRight } from "lucide-react"
-import { Card } from "@/components/ui/card"
+import { Fragment, useEffect, useState, type ReactNode } from "react"
+import { ChevronRight, History } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ShiftPicker } from "@/components/shift-picker"
@@ -34,6 +33,25 @@ function useShiftStock(query: string | null) {
     return { data, failed }
 }
 
+/** Shift history sits in its own dark frame, so it is not read as the current stock around it. */
+function HistoryFrame({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+    return (
+        <section aria-label={title} className="overflow-hidden rounded-xl border-2 border-slate-800 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-800 px-4 py-2 text-white">
+                <h2 className="flex min-h-11 items-center gap-2 font-bold leading-[1.7]"><History aria-hidden className="h-5 w-5 shrink-0" />{title}</h2>
+                {actions}
+            </div>
+            <div className="space-y-4 p-2 sm:p-4">{children}</div>
+        </section>
+    )
+}
+
+/** A signed quantity; what left the warehouse is red. */
+function Change({ n, item }: { n: number; item: Item }) {
+    if (n === 0) return "-"
+    return <span className={n < 0 ? "text-rose-700" : undefined}>{n < 0 ? "−" : "+"}{formatStockOf(Math.abs(n), item)}</span>
+}
+
 /** The four figures. Transfers only exist with two warehouses; sales only leave Small. */
 function Figures({ line, item, two, big }: { line: StockLine; item: Item; two: boolean; big: boolean }) {
     const cell = "tabular-nums text-right whitespace-nowrap"
@@ -42,9 +60,9 @@ function Figures({ line, item, two, big }: { line: StockLine; item: Item; two: b
         <>
             <TableCell className={cell}>{qty(line.start)}</TableCell>
             {two && (
-                <TableCell className={cell}>{line.transfer === 0 ? "-" : `${line.transfer > 0 ? "+" : "−"}${qty(Math.abs(line.transfer))}`}</TableCell>
+                <TableCell className={cell}><Change n={line.transfer} item={item} /></TableCell>
             )}
-            {!big && <TableCell className={`${cell} font-bold`}>{line.sold === 0 ? "-" : qty(line.sold)}</TableCell>}
+            {!big && <TableCell className={`${cell} font-bold`}><Change n={-line.sold} item={item} /></TableCell>}
             <TableCell className={`${cell} font-bold ${line.left < 0 ? "text-rose-600" : ""}`}>{qty(line.left)}</TableCell>
         </>
     )
@@ -80,12 +98,11 @@ export function ShiftStockHistory({ items, two, big, search, onSearch }: {
     const cols = 3 + (two ? 1 : 0) + (big ? 0 : 1)
 
     return (
-        <div className="space-y-4">
+        <HistoryFrame title={t.stock_by_shift}>
             <div className="flex flex-wrap items-center gap-2">
                 <ShiftPicker value={picker} />
                 <Input placeholder={t.search_items} className="h-11 w-full sm:w-64" value={search} onChange={(e) => onSearch(e.target.value)} />
             </div>
-            <Card className="p-2 sm:p-6">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -120,7 +137,7 @@ export function ShiftStockHistory({ items, two, big, search, onSearch }: {
                                     </TableRow>
                                     {open && [...shifts].reverse().map((s) => (
                                         <TableRow key={s.id} className="bg-slate-50">
-                                            <TableCell className="pl-8 text-slate-600 whitespace-nowrap">{shiftLabel(s)}</TableCell>
+                                            <TableCell className="pl-8 text-slate-600 whitespace-nowrap">{shiftLabel(s, t.until_now)}</TableCell>
                                             <Figures line={line(item.id, s.id)!} item={item} two={two} big={big} />
                                         </TableRow>
                                     ))}
@@ -129,37 +146,53 @@ export function ShiftStockHistory({ items, two, big, search, onSearch }: {
                         })}
                     </TableBody>
                 </Table>
-            </Card>
-        </div>
+        </HistoryFrame>
     )
 }
 
 const DAYS = 30
 
-/** The same figures for one item, opened under its row in the current list: its shifts of the last 30 days. */
+/** The same figures for one item, opened under its row in the current list: the open (or last) shift, or 30 days of them. */
 export function ItemShiftRow({ item, colSpan, two, big }: { item: Item; colSpan: number; two: boolean; big: boolean }) {
     const { t } = useTranslation()
     const [query] = useState(() => {
         const now = Date.now()
         return `startDate=${new Date(now - DAYS * 86_400_000).toISOString()}&endDate=${new Date(now + 86_400_000).toISOString()}&ingredientId=${item.id}`
     })
+    const [all, setAll] = useState(false)
     const { data, failed } = useShiftStock(query)
+    const newest = data?.shifts.at(-1)
+    const views = [[false, newest?.endTime ? t.last_shift : t.active_shift], [true, `${DAYS} ${t.days}`]] as const
     return (
-        <TableRow className="bg-slate-50 hover:bg-slate-50">
+        <TableRow className="hover:bg-transparent">
             <TableCell colSpan={colSpan} className="p-3">
+                {/* As wide as the table's visible part (@container), however far it scrolls sideways. */}
+                <div className="sticky left-3 w-[calc(100cqw-1.5rem)]">
+                <HistoryFrame title={`${t.stock_history} · ${item.name}`} actions={newest && (
+                    <div className="flex gap-1">
+                        {views.map(([on, label]) => (
+                            <button key={label} type="button" aria-pressed={all === on} onClick={() => setAll(on)}
+                                className={`h-11 rounded-md px-4 text-sm font-bold leading-[1.7] ${all === on ? "bg-white text-slate-900" : "text-white hover:bg-slate-700"}`}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                )}>
                 {failed ? t.could_not_load : !data ? t.loading : !data.shifts.length ? t.no_shifts_found : (
                     <Table>
                         <TableHeader><TableRow><TableHead>{t.shift_word}</TableHead><FigureHeads two={two} big={big} /></TableRow></TableHeader>
                         <TableBody>
-                            {[...data.shifts].reverse().map((s) => (
+                            {(all ? [...data.shifts].reverse() : data.shifts.slice(-1)).map((s) => (
                                 <TableRow key={s.id}>
-                                    <TableCell className="whitespace-nowrap">{shiftLabel(s)}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{shiftLabel(s, t.until_now)}</TableCell>
                                     <Figures line={data.items[item.id][s.id][big ? "big" : "small"]} item={item} two={two} big={big} />
                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
                 )}
+                </HistoryFrame>
+                </div>
             </TableCell>
         </TableRow>
     )
