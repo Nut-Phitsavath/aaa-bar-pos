@@ -17,10 +17,10 @@
  * non-zero value is exactly the thing a manager needs to see: a bill that
  * closed without accounting for its money.
  *
- * Money taken in the window against a bill that has NOT closed in it - a table
- * still sitting there, or a tab from another night - is its own line,
- * `onOpenBills`. It is in the drawer but it is not a sale yet, and folding it
- * into takings would make the figures irreconcilable the next night.
+ * Money taken in the window against a bill that has NOT closed in it is never
+ * takings, or the figures would not reconcile the next night. `onOpenBills` is
+ * a table still sitting there; `debtCollected` is a debt from an earlier night
+ * being paid, whose sale that night already booked.
  *
  * Everything is derived from payment rows rather than from an order's
  * paymentMethod, because a split-tendered bill has no single method. Comped
@@ -50,10 +50,14 @@ export type ZSession = {
 
 export type ZWalkIn = { total: number; tax: number | null; paymentMethod: string; items: Item[] }
 
+/** A payment as it stood at the end of the window: a later refund had not happened yet. */
+const asOf = (p: ZPayment, end: Date): ZPayment => (p.voidedAt && p.voidedAt > end ? { ...p, voidedAt: null } : p)
+
 /**
  * The debt (ໜີ້) a window ran up: bills closed in it with a balance still on
  * a customer's tab. One rule for the Z, the dashboard and the reports page, so
- * the three never show different figures for the same night.
+ * the three never show different figures for the same night. Counted as it stood
+ * when the window ended, so a debt paid later does not rewrite an old report.
  */
 export function owedIn(
     sessions: Pick<ZSession, 'closedAt' | 'customerId' | 'discountType' | 'discountValue' | 'promoDiscount' | 'table' | 'customer' | 'orders' | 'payments'>[],
@@ -64,7 +68,7 @@ export function owedIn(
     const tabs: { table: string; customer: string; amount: number }[] = []
     for (const s of sessions) {
         if (!s.closedAt || s.closedAt < start || s.closedAt > end || !s.customerId) continue
-        const balance = balanceOf(sessionBillTotal(s), s.payments)
+        const balance = balanceOf(sessionBillTotal(s), s.payments.filter((p) => p.createdAt <= end).map((p) => asOf(p, end)))
         if (balance <= 0) continue
         total += balance
         tabs.push({ table: s.table.name, customer: s.customer?.name ?? '—', amount: balance })
@@ -89,6 +93,7 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
     let comped = 0
     let cashTaken = 0
     let onOpenBills = 0
+    let debtCollected = 0
     let tax = 0
     let tickets = 0
     let voidedCount = 0
@@ -137,13 +142,13 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
         for (const p of s.payments) {
             // A tender refunded after this night ended was still taken tonight;
             // the refund is the later night's cash out (below).
-            const asOfEnd = p.voidedAt && p.voidedAt > end ? { ...p, voidedAt: null } : p
-            if (!isConfirmed(asOfEnd) || !inWindow(p.createdAt)) continue
+            if (!isConfirmed(asOf(p, end)) || !inWindow(p.createdAt)) continue
             // Cash is cash the moment it is taken, so the drawer counts it
             // whether or not its bill has closed.
             if (p.method === 'CASH') cashTaken += p.amount
             if (!closedHere) {
-                onOpenBills += p.amount
+                if (s.closedAt && s.closedAt < start) debtCollected += p.amount
+                else onOpenBills += p.amount
                 continue
             }
             add(p.method, p.amount)
@@ -183,6 +188,7 @@ export function buildZ({ sessions, walkIns, refunds, start, end }: {
         comped,
         owed,
         onOpenBills,
+        debtCollected,
         unreconciled: net - received - comped - owed,
         tax,
         tickets,

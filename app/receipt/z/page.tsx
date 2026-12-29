@@ -22,7 +22,7 @@ const PRINT_CSS = `
 
 type Z = {
     gross: number; discounts: number; net: number; received: number; comped: number; owed: number
-    onOpenBills: number; unreconciled: number; tax: number; tickets: number
+    onOpenBills: number; debtCollected: number; unreconciled: number; tax: number; tickets: number
     voids: { count: number; value: number }; refunds: { count: number; value: number }
     byMethod: Record<string, { amount: number; count: number }>
     tabs: { table: string; customer: string; amount: number }[]
@@ -142,8 +142,9 @@ function ZSlip() {
             {methods.map(([m, r]) => <Row key={m} label={`${methodLabel(m)} ×${r.count}`} value={formatMoney(r.amount)} indent />)}
             <Row label={t.received} value={formatMoney(z.received)} />
             {z.comped > 0 && <Row label={t.comped} value={formatMoney(z.comped)} />}
-            {z.owed > 0 && <Row label={`${t.tabs} · ${t.still_owed}`} value={formatMoney(z.owed)} />}
+            {z.owed > 0 && <Row label={t.debt_shift} value={formatMoney(z.owed)} />}
             {z.tabs.map((tab, i) => <Row key={i} label={`${tab.table} · ${tab.customer}`} value={formatMoney(tab.amount)} indent />)}
+            {z.debtCollected > 0 && <Row label={t.debt_collected} value={formatMoney(z.debtCollected)} />}
             {z.onOpenBills > 0 && <Row label={t.on_open_bills} value={formatMoney(z.onOpenBills)} />}
             {z.unreconciled !== 0 && (
                 <div className="mt-1 border-2 border-slate-900 p-1.5 text-xs font-bold">

@@ -191,6 +191,24 @@ test('A5 a regular runs a tab on pay-later and settles it the next night', async
     await soft(till, 'A5 night 1 books the 420 sale; night 2 books 420 cash and no sale', async () => {
         expect({ n1gross: z1.gross, n2gross: z2.gross, n2cash: z2.cashTaken }).toEqual({ n1gross: 420, n2gross: 0, n2cash: 420 })
     })
+    await soft(till, 'A5 night 1 still reports the 420 debt; night 2 reports it collected', async () => {
+        expect({ owed: z1.owed, off: z1.unreconciled, collected: z2.debtCollected, openTables: z2.onOpenBills })
+            .toEqual({ owed: 420, off: 0, collected: 420, openTables: 0 })
+    })
+    await setLanguage(api, 'lo')
+    await till.goto(`/receipt/z?shift=${night2.id}`)
+    await soft(till, 'A5 the night 2 slip calls it old debt, not an open table', async () => {
+        await expect(till.getByText('ຮັບຊຳລະໜີ້ເກົ່າ')).toBeVisible()
+        await expect(till.getByText('ຮັບຈາກໂຕະທີ່ຍັງເປີດຢູ່')).toHaveCount(0)
+    })
+    await till.goto(`/receipt/z?shift=${night1.id}`)
+    await expect(till.getByText('ໜີ້ຂອງກະນີ້')).toBeVisible()
+    await setLanguage(api, 'en')
+    await expectStatus(await closeShift(api, night2.id, 420), 200)
+    const noShift = await api.post(`/api/customers/${customer.id ?? customer.customer?.id}/settle-tab`, { data: { amount: 1 } })
+    await soft(till, 'A5 debt money is refused while no shift is open', async () => {
+        expect({ status: noShift.status(), error: (await noShift.json()).error }).toEqual({ status: 409, error: 'NO_OPEN_SHIFT' })
+    })
 })
 
 test('A6 the night runs past midnight: sales at 00:30 land in the same night', async ({ api, till }) => {

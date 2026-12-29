@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { outstandingForCustomer } from '@/lib/customer-tabs'
 import { allocateOldestFirst } from '@/lib/tabs'
+import { requireOpenShift } from '@/lib/shift-guard'
 import { oneAtATime } from '@/lib/one-at-a-time'
 
 export const dynamic = 'force-dynamic'
@@ -53,13 +54,19 @@ async function post(request: Request, { params }: { params: Promise<{ id: string
             }
         }
 
+        // Money taken outside a shift lands in no drawer count.
+        const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
+        const shiftCheck = requireOpenShift(openShift)
+        if (!shiftCheck.ok) {
+            return NextResponse.json({ error: shiftCheck.reason }, { status: 409 })
+        }
+
         const { total, bills } = await outstandingForCustomer(id)
         if (total <= 0) {
             return NextResponse.json({ error: 'NOTHING_OUTSTANDING' }, { status: 409 })
         }
 
         const plan = allocateOldestFirst(requested, bills)
-        const openShift = await prisma.shift.findFirst({ where: { status: 'OPEN' } })
 
         await prisma.$transaction(async (tx) => {
             for (const [i, part] of plan.parts.entries()) {

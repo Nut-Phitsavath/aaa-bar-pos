@@ -59,6 +59,24 @@ test('money taken on a table still open is in the drawer but not a sale yet', ()
     assert.equal(r.unreconciled, 0)
 })
 
+test('an old debt paid tonight is its own line, not money from an open table', () => {
+    const r = z([
+        bill({ total: 2500, closedAt: at(19, 23), customer: 'Noy', paid: [{ method: 'CASH', amount: 2500, at: at(20, 20) }] }),
+        bill({ total: 2240, closedAt: at(20, 23), customer: 'Somchai' }),
+    ])
+    assert.equal(r.debtCollected, 2500)
+    assert.equal(r.onOpenBills, 0)
+    assert.equal(r.owed, 2240)
+    assert.equal(r.cashTaken, 2500)
+    assert.equal(r.unreconciled, 0)
+})
+
+test('a debt paid on a later night leaves this night\'s report as it was printed', () => {
+    const r = z([bill({ total: 2500, closedAt: at(20, 23), customer: 'Noy', paid: [{ method: 'CASH', amount: 2500, at: at(21, 20) }] })])
+    assert.equal(r.owed, 2500)
+    assert.equal(r.unreconciled, 0)
+})
+
 test('a QR that never confirmed and a refunded tender are not counted', () => {
     const r = z([bill({
         total: 700, closedAt: at(20, 22), paid: [
