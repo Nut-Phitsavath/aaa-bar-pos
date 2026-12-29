@@ -198,12 +198,22 @@ test('A5 a regular runs a tab on pay-later and settles it the next night', async
     await setLanguage(api, 'lo')
     await till.goto(`/receipt/z?shift=${night2.id}`)
     await soft(till, 'A5 the night 2 slip calls it old debt, not an open table', async () => {
-        await expect(till.getByText('ຮັບຊຳລະໜີ້ເກົ່າ')).toBeVisible()
+        await expect(till.getByText('ຮັບຈາກໜີ້ເກົ່າ')).toBeVisible()
         await expect(till.getByText('ຮັບຈາກໂຕະທີ່ຍັງເປີດຢູ່')).toHaveCount(0)
     })
     await till.goto(`/receipt/z?shift=${night1.id}`)
     await expect(till.getByText('ໜີ້ຂອງກະນີ້')).toBeVisible()
     await setLanguage(api, 'en')
+    const [debtPayment] = (await bill(api, sessionId)).payments
+    await expectStatus(await api.post(`/api/payments/${debtPayment.id}/refund`, { data: { reason: 'x', ...MGR } }), 200)
+    const z1Refunded = await zReport(api, night1.id)
+    const z2Refunded = await zReport(api, night2.id)
+    await soft(till, 'A5 refunding the debt payment leaves the sale and the debt on night 1', async () => {
+        expect({ gross: z1Refunded.gross, owed: z1Refunded.owed, n2gross: z2Refunded.gross, n2cash: z2Refunded.cashTaken })
+            .toEqual({ gross: 420, owed: 420, n2gross: 0, n2cash: 0 })
+    })
+    // Still a debt, not a table: it can be collected again, and the shift can close.
+    await expectStatus(await api.post(`/api/customers/${customer.id ?? customer.customer?.id}/settle-tab`, { data: { amount: 420 } }), 200)
     await expectStatus(await closeShift(api, night2.id, 420), 200)
     const noShift = await api.post(`/api/customers/${customer.id ?? customer.customer?.id}/settle-tab`, { data: { amount: 1 } })
     await soft(till, 'A5 debt money is refused while no shift is open', async () => {

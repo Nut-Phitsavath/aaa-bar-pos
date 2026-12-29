@@ -73,8 +73,10 @@ async function post(request: Request, { params }: { params: Promise<{ id: string
 
             // Tonight's bill owes again, so it is no longer a settled one. An
             // earlier night's bill stays closed: its night is counted and signed,
-            // and the customer is getting money back, not drinking on.
-            if (payment.shiftId === openShift?.id) {
+            // and the customer is getting money back, not drinking on. That holds
+            // for an old debt paid tonight too: it goes back to being owed.
+            const { closedAt } = await tx.tableSession.findUniqueOrThrow({ where: { id: payment.sessionId }, select: { closedAt: true } })
+            if (openShift && payment.shiftId === openShift.id && (!closedAt || closedAt >= openShift.startTime)) {
                 await tx.tableSession.update({
                     where: { id: payment.sessionId },
                     data: { status: 'OPEN', closedAt: null },
