@@ -2052,7 +2052,7 @@ export const translations = {
         counted: "ນັບໄດ້",
         no_shift_today: "ບໍ່ມີກະໃນມື້ນີ້",
         on_open_bills: "ຮັບຈາກໂຕະທີ່ຍັງເປີດຢູ່",
-        debt_collected: "ຮັບຈາກໜີ້ເກົ່າ",
+        debt_collected: "ຮັບຈາກໜີ້ຄ້າງຈ່າຍ",
         unreconciled: "ຍອດບໍ່ກົງ",
         unreconciled_help: "ມີບິນປິດໂດຍບໍ່ມີການບັນທຶກເງິນ. ກະລຸນາກວດອໍເດີຂອງມື້ນັ້ນ.",
         charged: "ຈ່າຍ",

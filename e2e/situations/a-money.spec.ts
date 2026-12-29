@@ -198,7 +198,7 @@ test('A5 a regular runs a tab on pay-later and settles it the next night', async
     await setLanguage(api, 'lo')
     await till.goto(`/receipt/z?shift=${night2.id}`)
     await soft(till, 'A5 the night 2 slip calls it old debt, not an open table', async () => {
-        await expect(till.getByText('ຮັບຈາກໜີ້ເກົ່າ')).toBeVisible()
+        await expect(till.getByText('ຮັບຈາກໜີ້ຄ້າງຈ່າຍ')).toBeVisible()
         await expect(till.getByText('ຮັບຈາກໂຕະທີ່ຍັງເປີດຢູ່')).toHaveCount(0)
     })
     await till.goto(`/receipt/z?shift=${night1.id}`)
